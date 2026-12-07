@@ -295,8 +295,26 @@ X-KnowFlow-Client: extension/<version>
   "data": {
     "video": {"id": "uuid", "title": "...", "video_key": "bilibili:BV...:2"},
     "analysis": {"id": "uuid", "pipeline_version": "v1", "status": "succeeded"},
-    "guide": {"topic": "...", "highlights": [], "watch_path": []},
-    "chapters": [],
+    "quick_summary": {
+      "headline": "这一讲用可达窗口解释 TCP 拥塞控制为什么必须存在",
+      "bullets": ["慢启动每 RTT 翻倍", "拥塞避免线性增长", "超时后窗口回到 1"],
+      "key_terms": ["cwnd", "ssthresh", "AIMD"]
+    },
+    "detailed_summary": {
+      "overview": "300–500 字总览，必须来自字幕内容，不得补充视频外知识。",
+      "chapters": [
+        {
+          "index": 1,
+          "title": "为什么需要拥塞控制",
+          "summary": "章节讲解…",
+          "start_seconds": 5.0,
+          "end_seconds": 42.6,
+          "evidence": [
+            {"segment_id": "uuid", "start_seconds": 5.0, "end_seconds": 9.4, "text": "..."}
+          ]
+        }
+      ]
+    },
     "cards": [
       {
         "id": "uuid",
@@ -305,6 +323,9 @@ X-KnowFlow-Client: extension/<version>
         "explanation": "...",
         "key_points": [],
         "status": "suggested",
+        "starred": false,
+        "user_title": null,
+        "user_note": null,
         "evidence": [
           {"segment_id": "uuid", "start_seconds": 12.4, "end_seconds": 15.8, "text": "..."}
         ]
@@ -316,6 +337,8 @@ X-KnowFlow-Client: extension/<version>
 }
 ```
 
+`quick_summary` 即产品界面的「快速总结」，用于列表与详情首屏；`detailed_summary` 即「详细总结」，含章节与章节证据。两档都只表达字幕内容，章节与卡片的时间只能取自 `segment_id` 对应片段，**不接受模型自报时间**。`cards[].status` 取 `suggested | published | hidden`；`starred` 与 `user_*` 为用户字段，AI 生成值为 `null`。
+
 ### 5.4 卡片更新
 
 | 方法 | 路径 | 说明 |
@@ -323,7 +346,51 @@ X-KnowFlow-Client: extension/<version>
 | PATCH | `/cards/{card_id}` | 编辑用户字段、收藏或隐藏 |
 | GET | `/cards/{card_id}/evidence` | 完整证据与视频上下文 |
 
-只允许修改 `user_title`、`user_explanation`、`user_note`、`status`；AI 原值和原字幕不可通过此接口覆盖。
+`PATCH /cards/{card_id}` 请求体（只允许这些字段，全部可选，至少传一个）：
+
+```json
+{
+  "user_title": "我自己起的标题",
+  "user_explanation": null,
+  "user_note": "复习时注意这里",
+  "starred": true,
+  "status": "published"
+}
+```
+
+只允许修改 `user_title`、`user_explanation`、`user_note`、`starred`、`status`；AI 原值和原字幕不可通过此接口覆盖。未授权访问他人卡片返回 404，不泄露存在性。
+
+### 5.5 视频列表
+
+`GET /videos?limit=20&offset=0&q=&status=`
+
+```json
+{
+  "data": {
+    "items": [
+      {
+        "id": "uuid",
+        "title": "计算机网络 第 2 讲",
+        "video_key": "bilibili:BV1xx411c7XX:2",
+        "part_number": 2,
+        "duration_seconds": 165.0,
+        "segment_count": 12,
+        "subtitle_status": "ready",
+        "analysis_status": "succeeded",
+        "active_job": null,
+        "quick_summary": {"headline": "…", "bullets": ["…"], "key_terms": ["…"]},
+        "updated_at": "2026-12-08T10:00:00Z"
+      }
+    ],
+    "total": 1,
+    "limit": 20,
+    "offset": 0
+  },
+  "request_id": "req_..."
+}
+```
+
+`analysis_status` 取 `none | queued | processing | succeeded | failed`；存在进行中任务时 `active_job` 返回 `{"id","status","stage","progress"}`，否则 `null`，列表页据此显示“分析中 42%”。列表**只返回 `quick_summary`**，不返回章节与卡片正文，避免首屏过重。
 
 ## 6. 知识库接口
 
