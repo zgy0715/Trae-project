@@ -237,6 +237,8 @@ X-KnowFlow-Client: extension/<version>
 | GET | `/jobs/{job_id}` | 任务状态、阶段、进度与错误 |
 | POST | `/jobs/{job_id}/retry` | 对可重试失败任务重试 |
 
+> 第七轮 C-1 已实现：`POST /videos/{video_id}/analyses`、`GET /videos/{video_id}/learning`、`GET /jobs/{job_id}`、`POST /jobs/{job_id}/retry`、`PATCH /cards/{card_id}`、`GET /cards/{card_id}/evidence`。`GET /videos/{video_id}/analyses`、`GET /analyses/{analysis_id}`、`POST /analyses/{analysis_id}/publish` 尚未实现，按后续任务排期。
+
 ### 5.1 创建分析
 
 `POST /videos/{video_id}/analyses`
@@ -256,7 +258,7 @@ X-KnowFlow-Client: extension/<version>
 {
   "data": {
     "job_id": "uuid",
-    "analysis_id": "uuid",
+    "analysis_id": null,
     "status": "queued",
     "poll_after_ms": 1500
   },
@@ -264,7 +266,9 @@ X-KnowFlow-Client: extension/<version>
 }
 ```
 
-同一幂等键返回原任务；同键不同请求体返回 409。
+创建任务时 `analysis_id` 为 `null`，任务成功后再通过 `GET /jobs/{job_id}` 的 `result.analysis_id` 取得；失败任务不留下空壳 analysis。`target_kb_id` 本轮按契约接收但暂不落库，知识库范围在 Task D 接入。
+
+同一幂等键返回原任务（`200`）；同键不同请求体返回 `409 IDEMPOTENCY_CONFLICT`；同一视频已有 `queued` 或 `running` 任务时返回该任务（`200`）；`client_page_key` 与视频不一致返回 `409 VIDEO_CONTEXT_MISMATCH`；无可用字幕返回 `422 SUBTITLE_NOT_FOUND`。未配置模型 Key 时任务以 `failed + LLM_NOT_CONFIGURED` 返回，不进入队列。
 
 ### 5.2 任务状态
 
@@ -284,7 +288,7 @@ X-KnowFlow-Client: extension/<version>
 }
 ```
 
-进度是阶段估算，不伪装模型内部精确百分比；无法估计时 `progress=null`，只显示阶段。
+进度是阶段估算，不伪装模型内部精确百分比；无法估计时 `progress=null`，只显示阶段。`GET /jobs/{job_id}` 还返回 `max_attempts`、`created_at`、`started_at`、`finished_at`；数据库中的 `running` 对外统一映射为 `processing`。仅 `failed` 且 `attempts < max_attempts` 的任务可调用重试，否则返回 `409 JOB_NOT_RETRYABLE`。
 
 ### 5.3 学习结果
 
@@ -339,6 +343,8 @@ X-KnowFlow-Client: extension/<version>
 
 `quick_summary` 即产品界面的「快速总结」，用于列表与详情首屏；`detailed_summary` 即「详细总结」，含章节与章节证据。两档都只表达字幕内容，章节与卡片的时间只能取自 `segment_id` 对应片段，**不接受模型自报时间**。`cards[].status` 取 `suggested | published | hidden`；`starred` 与 `user_*` 为用户字段，AI 生成值为 `null`。
 
+实现补充：`video` 对象还包含 `part_number` 与 `original_url`，供证据抽屉跳回原视频；`analysis.status` 固定为 `published`，`model` 记录实际使用的模型名（fake 通道为 `fake`）。无已发布版本时返回 `200`，`analysis` 与 `quick_summary` 为 `null`，`detailed_summary` 为 `{"overview":"","chapters":[]}`，`cards` 与 `warnings` 为空数组。`warnings` 是字符串数组，记录被丢弃的章节或卡片原因。
+
 ### 5.4 卡片更新
 
 | 方法 | 路径 | 说明 |
@@ -358,7 +364,7 @@ X-KnowFlow-Client: extension/<version>
 }
 ```
 
-只允许修改 `user_title`、`user_explanation`、`user_note`、`starred`、`status`；AI 原值和原字幕不可通过此接口覆盖。未授权访问他人卡片返回 404，不泄露存在性。
+只允许修改 `user_title`、`user_explanation`、`user_note`、`starred`、`status`；AI 原值和原字幕不可通过此接口覆盖。未授权访问他人卡片返回 404，不泄露存在性。空对象返回 `400 INVALID_CARD_PATCH`；出现上述五个字段之外的字段返回 `422 VALIDATION_ERROR`。`GET /cards/{card_id}/evidence` 返回 `{"card": {...含完整 evidence...}, "video": {...}}`。
 
 ### 5.5 视频列表
 
