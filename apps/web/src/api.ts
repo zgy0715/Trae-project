@@ -1,3 +1,13 @@
+import type {
+  AnalysisCreateResult,
+  CardPatch,
+  JobInfo,
+  LearningCard,
+  LearningResult,
+  LearningVideo,
+  VideoListResult,
+} from "@knowflow/contracts";
+
 export interface WebUser {
   id: string;
   username: string;
@@ -18,6 +28,43 @@ export interface PairingCode {
   expires_at: string;
 }
 
+export interface HealthLlm {
+  provider: string;
+  model: string;
+  configured: boolean;
+}
+
+export interface HealthData {
+  status: string;
+  service: string;
+  version: string;
+  phase: string;
+  database: string;
+  llm: HealthLlm;
+}
+
+export interface HealthSnapshot {
+  data: HealthData;
+  requestId: string;
+}
+
+export interface SubtitleTrackInfo {
+  track_id: string;
+  video_id: string;
+  source_type: string;
+  track_hash: string;
+  file_name: string;
+  segment_count: number;
+  quality: Record<string, unknown>;
+  pipeline_version: string;
+  created_at: string;
+}
+
+export interface CardEvidenceSnapshot {
+  card: LearningCard;
+  video: LearningVideo;
+}
+
 export class ApiRequestError extends Error {
   constructor(
     public readonly code: string,
@@ -34,6 +81,12 @@ function readCookie(name: string): string | null {
     .split("; ")
     .find((cookie) => cookie.startsWith(prefix));
   return item ? decodeURIComponent(item.slice(prefix.length)) : null;
+}
+
+function notifyUnauthorized(code: string | undefined): void {
+  if (code === "AUTH_REQUIRED" || code === "TOKEN_REVOKED") {
+    window.dispatchEvent(new Event("knowflow:unauthorized"));
+  }
 }
 
 async function request<T>(
@@ -69,13 +122,25 @@ async function request<T>(
     | { data?: T; error?: { code?: string; message?: string } }
     | null;
   if (!response.ok) {
+    const code = body?.error?.code ?? "HTTP_ERROR";
+    if (response.status === 401) {
+      notifyUnauthorized(code);
+    }
     throw new ApiRequestError(
-      body?.error?.code ?? "HTTP_ERROR",
+      code,
       body?.error?.message ?? `HTTP ${response.status}`,
       response.status,
     );
   }
   return body?.data;
+}
+
+async function requestData<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const data = await request<T>(path, options);
+  if (data === undefined) {
+    throw new ApiRequestError("EMPTY_RESPONSE", "服务端返回了空响应。", 200);
+  }
+  return data;
 }
 
 export function login(username: string, password: string) {
@@ -93,14 +158,93 @@ export function logout() {
   return request<void>("/api/v1/auth/logout", { method: "POST" });
 }
 
+export async function fetchHealth(): Promise<HealthSnapshot> {
+  const response = await fetch("/api/v1/health", { credentials: "same-origin" });
+  const body = (await response.json().catch(() => null)) as
+    | { data?: HealthData; request_id?: string }
+    | null;
+  if (!response.ok || !body?.data) {
+    throw new ApiRequestError("HEALTH_UNAVAILABLE", `HTTP ${response.status}`, response.status);
+  }
+  return { data: body.data, requestId: body.request_id ?? "" };
+}
+
+export function listVideos(
+  params: { limit?: number; offset?: number; q?: string; status?: string } = {},
+) {
+  const search = new URLSearchParams();
+  if (params.limit !== undefined) {
+    search.set("limit", String(params.limit));
+  }
+  if (params.offset !== undefined) {
+    search.set("offset", String(params.offset));
+  }
+  if (params.q) {
+    search.set("q", params.q);
+  }
+  if (params.status) {
+    search.set("status", params.status);
+  }
+  const suffix = search.toString() ? `?${search.toString()}` : "";
+  return requestData<VideoListResult>(`/api/v1/videos${suffix}`);
+}
+
+export function listTranscripts(videoId: string) {
+  return requestData<SubtitleTrackInfo[]>(
+    `/api/v1/videos/${encodeURIComponent(videoId)}/transcripts`,
+  );
+}
+
+export function getLearning(videoId: string) {
+  return requestData<LearningResult>(
+    `/api/v1/videos/${encodeURIComponent(videoId)}/learning`,
+  );
+}
+
+export function createAnalysis(videoId: string, idempotencyKey: string) {
+  return requestData<AnalysisCreateResult>(
+    `/api/v1/videos/${encodeURIComponent(videoId)}/analyses`,
+    {
+      method: "POST",
+      body: JSON.stringify({ idempotency_key: idempotencyKey }),
+    },
+  );
+}
+
+export function getJob(jobId: string) {
+  return requestData<JobInfo>(`/api/v1/jobs/${encodeURIComponent(jobId)}`);
+}
+
+export function retryJob(jobId: string) {
+  return requestData<JobInfo>(`/api/v1/jobs/${encodeURIComponent(jobId)}/retry`, {
+    method: "POST",
+  });
+}
+
+export function patchCard(cardId: string, patch: CardPatch) {
+  return requestData<LearningCard>(
+    `/api/v1/cards/${encodeURIComponent(cardId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    },
+  );
+}
+
+export function getCardEvidence(cardId: string) {
+  return requestData<CardEvidenceSnapshot>(
+    `/api/v1/cards/${encodeURIComponent(cardId)}/evidence`,
+  );
+}
+
 export function createPairingCode() {
-  return request<PairingCode>("/api/v1/extension/pairing-codes", {
+  return requestData<PairingCode>("/api/v1/extension/pairing-codes", {
     method: "POST",
   });
 }
 
 export function listExtensionTokens() {
-  return request<ExtensionTokenInfo[]>("/api/v1/extension/tokens");
+  return requestData<ExtensionTokenInfo[]>("/api/v1/extension/tokens");
 }
 
 export function revokeExtensionToken(tokenId: string) {
