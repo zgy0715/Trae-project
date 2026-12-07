@@ -1,0 +1,19 @@
+{
+  "extends": "./.wxt/tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "jsx": "react-jsx",
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": [
+    "entrypoints/**/*",
+    "adapters/**/*",
+    "components/**/*",
+    "lib/**/*",
+    "wxt.config.ts",
+    "vitest.config.ts",
+    ".wxt/**/*"
+  ]
+}

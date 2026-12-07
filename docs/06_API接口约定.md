@@ -1,0 +1,503 @@
+# 06｜API 接口约定
+
+- 版本：V3.0（视频插件定稿版）
+- Base URL：`/api/v1`
+- 格式：JSON；字幕文件使用 `multipart/form-data`
+- ID：UUID 字符串；时间：ISO 8601 UTC；视频时间：秒（number）
+- 长任务：`202 Accepted + job_id`，客户端轮询，不使用 WebSocket
+- 契约来源：FastAPI OpenAPI 为服务端事实源；前端共享类型由它生成或做一致校验
+
+## 1. 通用约定
+
+### 1.1 成功响应
+
+单对象：
+
+```json
+{
+  "data": {"id": "7d5f...", "name": "计算机网络"},
+  "request_id": "req_01J..."
+}
+```
+
+列表：
+
+```json
+{
+  "data": [],
+  "meta": {"page": 1, "page_size": 20, "total": 0},
+  "request_id": "req_01J..."
+}
+```
+
+图谱采用游标或截断标记：
+
+```json
+{
+  "data": {"nodes": [], "edges": []},
+  "meta": {"next_cursor": null, "truncated": false, "limit": 200},
+  "request_id": "req_01J..."
+}
+```
+
+### 1.2 错误响应
+
+```json
+{
+  "error": {
+    "code": "VIDEO_CONTEXT_MISMATCH",
+    "message": "当前页面已经切换到其他分 P，请重新识别后再操作。",
+    "details": {"expected_video_id": "...", "current_video_key": "bilibili:BV...:2"}
+  },
+  "request_id": "req_01J..."
+}
+```
+
+`message` 可展示给用户；堆栈、密钥和内部路径只能进入受保护日志。
+
+### 1.3 状态码
+
+| 状态码 | 用途 |
+|---|---|
+| 200 | 查询或同步更新成功 |
+| 201 | 创建资源成功 |
+| 202 | 长任务已接收 |
+| 204 | 删除/退出成功，无响应体 |
+| 400 | 字段或业务参数错误 |
+| 401 | 未登录、令牌过期或撤销 |
+| 403 | 已认证但无权执行，或 CSRF/Origin 校验失败 |
+| 404 | 资源不存在；为避免越权探测也可用于他人资源 |
+| 409 | 状态冲突、重复成员、幂等冲突 |
+| 413 | 字幕/导出超过限制 |
+| 422 | Schema 或字幕语义校验失败 |
+| 429 | 请求或模型限流 |
+| 500 | 未预期服务端错误 |
+| 503 | 模型 Provider、Worker 等依赖不可用 |
+
+## 2. 认证与安全
+
+### 2.1 Web
+
+- 使用 HttpOnly 会话 Cookie。
+- 写操作校验 Origin，并采用 SameSite + CSRF Token 或等价保护。
+- 公网部署必须 HTTPS 与 `Secure` Cookie。
+
+### 2.2 扩展
+
+```http
+Authorization: Bearer <opaque-extension-token>
+X-KnowFlow-Client: extension/<version>
+```
+
+- 服务端只保存令牌哈希。
+- CORS 仅允许配置的扩展 Origin 和 Web Origin。
+- 扩展不获取 Web 会话 Cookie，不使用模型 Key。
+
+## 3. 认证与配对接口
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/auth/login` | 本地账号登录 |
+| POST | `/auth/logout` | 退出并撤销当前会话 |
+| GET | `/auth/me` | 当前用户与能力状态 |
+| POST | `/extension/pairing-codes` | Web 创建一次性配对码 |
+| POST | `/extension/pair` | 扩展使用配对码换令牌 |
+| GET | `/extension/tokens` | 当前用户扩展客户端列表 |
+| DELETE | `/extension/tokens/{token_id}` | 撤销指定客户端 |
+
+### 3.1 创建配对码
+
+`POST /extension/pairing-codes`
+
+```json
+{
+  "data": {
+    "code": "<one-time-high-entropy-code>",
+    "expires_at": "2026-12-08T10:10:00Z"
+  },
+  "request_id": "req_..."
+}
+```
+
+### 3.2 扩展配对
+
+`POST /extension/pair`
+
+```json
+{
+  "code": "<one-time-code>",
+  "client_name": "赵广雨的 Chrome",
+  "extension_version": "0.1.0"
+}
+```
+
+响应 `201`：
+
+```json
+{
+  "data": {
+    "token": "<shown-only-once>",
+    "token_id": "uuid",
+    "api_base_url": "http://localhost:8000/api/v1"
+  },
+  "request_id": "req_..."
+}
+```
+
+令牌不写入日志；配对码失败次数需限制。
+
+## 4. 视频与字幕接口
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/videos/resolve` | 根据当前页面上下文获得或创建视频 |
+| GET | `/videos` | 视频库列表、搜索与状态筛选 |
+| GET | `/videos/{video_id}` | 视频元数据、字幕与当前分析摘要 |
+| PATCH | `/videos/{video_id}` | 更新用户可编辑名称/备注 |
+| DELETE | `/videos/{video_id}` | 二次确认后删除及关联数据 |
+| POST | `/videos/{video_id}/subtitle-tracks` | 上传 SRT/VTT 或提交页面可见字幕 |
+| GET | `/videos/{video_id}/subtitle-tracks` | 字幕版本与质量列表 |
+| GET | `/subtitle-tracks/{track_id}/segments` | 分页读取证据片段 |
+
+### 4.1 解析当前视频
+
+`POST /videos/resolve`
+
+```json
+{
+  "platform": "bilibili",
+  "platform_video_id": "BV1xx411c7XX",
+  "part_key": "2",
+  "cid": null,
+  "part_number": 2,
+  "title": "计算机网络 第 2 讲",
+  "uploader_name": "示例 UP 主",
+  "original_url": "https://www.bilibili.com/video/BV1xx411c7XX/?p=2",
+  "client_page_key": "bilibili:BV1xx411c7XX:2"
+}
+```
+
+响应：
+
+```json
+{
+  "data": {
+    "video_id": "uuid",
+    "video_key": "bilibili:BV1xx411c7XX:2",
+    "is_new": true,
+    "current_analysis_id": null,
+    "subtitle_status": "missing"
+  },
+  "request_id": "req_..."
+}
+```
+
+`platform` 非已支持值返回 `PLATFORM_NOT_SUPPORTED`；未提供稳定分 P 身份时返回 `VIDEO_IDENTITY_INCOMPLETE`，不得默认写入第一分 P。
+
+### 4.2 上传字幕文件
+
+`POST /videos/{video_id}/subtitle-tracks`
+
+`multipart/form-data`：
+
+- `file`：`.srt` 或 `.vtt`。
+- `language`：可选，如 `zh-CN`。
+- `client_request_id`：防重复提交。
+
+响应 `201`，包含 `track_id`、`quality_status`、`segment_count` 和 `quality_report`。
+
+### 4.3 提交页面可见字幕
+
+同一路径，`application/json`：
+
+```json
+{
+  "source_type": "page_visible",
+  "format": "json",
+  "language": "zh-CN",
+  "captured_at": "2026-12-08T10:00:00Z",
+  "client_request_id": "uuid",
+  "segments": [
+    {"index": 0, "start_seconds": 12.4, "end_seconds": 15.8, "text": "今天介绍拥塞控制。"}
+  ]
+}
+```
+
+服务端仍按统一规则校验，不信任扩展提交的所有权与时间。来源必须明确，不得将上传字幕标成页面自动字幕。
+
+## 5. 分析与任务接口
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/videos/{video_id}/analyses` | 创建导学、章节、卡片和图关系任务 |
+| GET | `/videos/{video_id}/learning` | 当前已发布学习结果 |
+| GET | `/videos/{video_id}/analyses` | 历史版本 |
+| GET | `/analyses/{analysis_id}` | 指定版本完整结果 |
+| POST | `/analyses/{analysis_id}/publish` | 将合格历史版本切为当前，需确认 |
+| GET | `/jobs/{job_id}` | 任务状态、阶段、进度与错误 |
+| POST | `/jobs/{job_id}/retry` | 对可重试失败任务重试 |
+
+### 5.1 创建分析
+
+`POST /videos/{video_id}/analyses`
+
+```json
+{
+  "subtitle_track_id": "uuid",
+  "target_kb_id": "uuid",
+  "idempotency_key": "extension:uuid",
+  "client_page_key": "bilibili:BV1xx411c7XX:2"
+}
+```
+
+响应 `202`：
+
+```json
+{
+  "data": {
+    "job_id": "uuid",
+    "analysis_id": "uuid",
+    "status": "queued",
+    "poll_after_ms": 1500
+  },
+  "request_id": "req_..."
+}
+```
+
+同一幂等键返回原任务；同键不同请求体返回 409。
+
+### 5.2 任务状态
+
+```json
+{
+  "data": {
+    "id": "uuid",
+    "job_type": "video_analysis",
+    "status": "processing",
+    "stage": "validating",
+    "progress": 0.82,
+    "attempts": 1,
+    "error": null,
+    "result": {"analysis_id": "uuid"}
+  },
+  "request_id": "req_..."
+}
+```
+
+进度是阶段估算，不伪装模型内部精确百分比；无法估计时 `progress=null`，只显示阶段。
+
+### 5.3 学习结果
+
+`GET /videos/{video_id}/learning`
+
+```json
+{
+  "data": {
+    "video": {"id": "uuid", "title": "...", "video_key": "bilibili:BV...:2"},
+    "analysis": {"id": "uuid", "pipeline_version": "v1", "status": "succeeded"},
+    "guide": {"topic": "...", "highlights": [], "watch_path": []},
+    "chapters": [],
+    "cards": [
+      {
+        "id": "uuid",
+        "type": "concept",
+        "title": "拥塞控制",
+        "explanation": "...",
+        "key_points": [],
+        "status": "suggested",
+        "evidence": [
+          {"segment_id": "uuid", "start_seconds": 12.4, "end_seconds": 15.8, "text": "..."}
+        ]
+      }
+    ],
+    "warnings": []
+  },
+  "request_id": "req_..."
+}
+```
+
+### 5.4 卡片更新
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| PATCH | `/cards/{card_id}` | 编辑用户字段、收藏或隐藏 |
+| GET | `/cards/{card_id}/evidence` | 完整证据与视频上下文 |
+
+只允许修改 `user_title`、`user_explanation`、`user_note`、`status`；AI 原值和原字幕不可通过此接口覆盖。
+
+## 6. 知识库接口
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/knowledge-bases` | 知识库列表 |
+| POST | `/knowledge-bases` | 创建 |
+| GET | `/knowledge-bases/{kb_id}` | 详情与统计 |
+| PATCH | `/knowledge-bases/{kb_id}` | 重命名/描述 |
+| DELETE | `/knowledge-bases/{kb_id}` | 删除知识库，不默认删除视频 |
+| GET | `/knowledge-bases/{kb_id}/videos` | 库内视频 |
+| PUT | `/knowledge-bases/{kb_id}/videos/{video_id}` | 加入成员，幂等 |
+| DELETE | `/knowledge-bases/{kb_id}/videos/{video_id}` | 移出成员 |
+| GET | `/knowledge-bases/{kb_id}/concepts` | 概念列表与证据计数 |
+
+加入时响应可返回 `already_member=true`，不重复创建。
+
+## 7. 图谱与跨库接口
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/knowledge-bases/{kb_id}/graph` | 2D 图谱，支持查询、类型和游标 |
+| GET | `/concepts/{concept_id}` | 概念、卡片、视频与证据 |
+| POST | `/relations/{relation_id}/review` | 接受/拒绝库内 AI 关系 |
+| POST | `/cross-kb/candidates` | 创建/刷新两库候选任务 |
+| GET | `/cross-kb/links` | 按两库和状态查询候选 |
+| GET | `/cross-kb/links/{link_id}` | 双侧证据与理由 |
+| POST | `/cross-kb/links/{link_id}/review` | accepted/rejected/later |
+
+### 7.1 图谱查询参数
+
+- `q`：概念/视频搜索。
+- `types`：默认 `video,concept`，选中后才展开 `card`。
+- `status`：默认显示 active/accepted，按需要包含 proposed。
+- `limit`：默认与上限由配置控制，P0 首屏最多 200 节点。
+- `cursor`：分页游标。
+
+### 7.2 审核请求
+
+```json
+{"status": "accepted", "review_note": "两边都在讨论缓冲区，但应用场景不同。"}
+```
+
+跨库接受只建立连接；响应不得返回“已合并概念”。
+
+## 8. 问答接口
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/qa/threads` | 创建视频/单库/双库问答会话 |
+| GET | `/qa/threads` | 历史会话 |
+| GET | `/qa/threads/{thread_id}` | 会话、范围与消息 |
+| POST | `/qa/threads/{thread_id}/messages` | 创建问答任务 |
+| GET | `/qa/messages/{message_id}` | 单条回答、引用与状态 |
+
+### 8.1 创建会话
+
+```json
+{
+  "scope_type": "two_kbs",
+  "kb_ids": ["uuid-a", "uuid-b"],
+  "title": "操作系统与网络中的缓存"
+}
+```
+
+`scope_type=video` 时使用 `video_id`；one_kb 必须一个 `kb_id`，two_kbs 必须两个不同 ID。
+
+### 8.2 提问
+
+```json
+{
+  "content": "两个知识库中的缓存概念有什么联系和区别？",
+  "client_request_id": "uuid"
+}
+```
+
+响应 `202`：`job_id + message_id + status=queued`。
+
+### 8.3 回答引用
+
+```json
+{
+  "data": {
+    "message_id": "uuid",
+    "status": "succeeded",
+    "answer": "...",
+    "scope": {"type": "two_kbs", "kb_ids": ["uuid-a", "uuid-b"]},
+    "citations": [
+      {
+        "index": 1,
+        "kb_id": "uuid-a",
+        "video_id": "uuid",
+        "video_title": "...",
+        "part_number": 2,
+        "segment_id": "uuid",
+        "start_seconds": 12.4,
+        "end_seconds": 15.8,
+        "quoted_text": "..."
+      }
+    ],
+    "warnings": []
+  },
+  "request_id": "req_..."
+}
+```
+
+无证据时 `answer` 使用明确说明，`citations=[]`，`warnings` 包含 `INSUFFICIENT_EVIDENCE`，不得用通用知识填充后仍称“视频回答”。
+
+## 9. 导出、健康与设置
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/exports` | 创建视频或知识库导出任务 |
+| GET | `/exports/{export_id}` | 导出状态 |
+| GET | `/exports/{export_id}/download` | 授权后下载 |
+| GET | `/health` | 服务存活，不泄露配置 |
+| GET | `/settings/capabilities` | Worker、模型、Embedding、字幕适配状态 |
+| GET | `/audit-logs` | 当前用户处理与审核记录 |
+
+创建导出：
+
+```json
+{"scope_type": "knowledge_base", "scope_id": "uuid", "formats": ["markdown", "json"]}
+```
+
+下载使用短效授权或当前认证；不包含服务器绝对路径。
+
+## 10. 扩展与 Web 的能力差异
+
+- `seek` 不在服务端执行；扩展 Content Script 本地完成。
+- 服务端只提供 `video_key`、原始 URL、目标秒数与证据。
+- Web 手机端不调用扩展专用接口，除非功能本身与配对/管理相关。
+- 当前视频问答可由扩展创建，但结果必须能从 Web 重新读取。
+- 扩展 API 与 Web API 共用 Service，不允许两套不同的视频身份逻辑。
+
+## 11. 标准错误码
+
+| 错误码 | 含义 |
+|---|---|
+| `AUTH_REQUIRED` | 未认证 |
+| `TOKEN_REVOKED` | 扩展令牌已撤销 |
+| `PAIRING_CODE_INVALID` | 配对码无效、过期或已使用 |
+| `PLATFORM_NOT_SUPPORTED` | 平台未支持 |
+| `VIDEO_IDENTITY_INCOMPLETE` | 视频/分 P 身份不足 |
+| `VIDEO_CONTEXT_MISMATCH` | 当前页面与目标视频不一致 |
+| `SUBTITLE_NOT_FOUND` | 无可用字幕 |
+| `SUBTITLE_INVALID` | 字幕格式或时间轴不可用 |
+| `SUBTITLE_QUALITY_BLOCKED` | 质量不足，不允许分析 |
+| `JOB_DUPLICATE_CONFLICT` | 同幂等键不同请求 |
+| `JOB_NOT_RETRYABLE` | 当前任务不可重试 |
+| `MODEL_UNAVAILABLE` | 模型配置或服务不可用 |
+| `MODEL_OUTPUT_INVALID` | 结构化输出失败 |
+| `EVIDENCE_VALIDATION_FAILED` | 引用未知、越界或时间非法 |
+| `INSUFFICIENT_EVIDENCE` | 无法根据当前资料回答 |
+| `KB_MEMBERSHIP_REQUIRED` | 视频不在目标知识库 |
+| `CROSS_KB_SAME_KB` | 跨库候选两侧是同一库 |
+| `RESOURCE_GONE` | 原视频/知识库已删除 |
+| `RATE_LIMITED` | 请求过频 |
+
+## 12. 分页、限流与版本
+
+- 默认页大小 20，最大 100；字幕和图谱使用专门上限。
+- 登录、配对、分析、问答和导出分别限流；限制不泄露其他用户信息。
+- 客户端必须处理 `request_id`，便于联调与审计。
+- P0 只提供 `/api/v1`；不兼容变更升级主版本，不静默改字段含义。
+- OpenAPI diff 进入 CI；共享 TS 类型不得手改到与服务端不一致。
+
+## 13. API 验收清单
+
+1. 扩展与 Web 对同一视频获得相同 ID 和分析版本。
+2. 所有受保护接口都有认证与 owner/scope 测试。
+3. 分析、问答、导出均支持刷新后恢复状态。
+4. 同幂等键重复请求不重复扣费或创建卡片。
+5. 字幕、图证据与问答引用不能跨视频/跨范围。
+6. 所有错误响应包含稳定错误码和可执行下一步。
+7. 手机 Web 不依赖任何扩展专用能力完成查看与问答。
+8. OpenAPI、共享 TS 类型和本文核心字段一致。

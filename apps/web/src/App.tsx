@@ -1,0 +1,188 @@
+import { useCallback, useEffect, useState } from "react";
+
+import { CONTRACT_VERSION } from "@knowflow/contracts";
+
+interface HealthData {
+  status: string;
+  service: string;
+  version: string;
+  phase: string;
+  database: string;
+}
+
+interface HealthEnvelope {
+  data: HealthData;
+  request_id: string;
+}
+
+type HealthState =
+  | { phase: "loading" }
+  | { phase: "ok"; data: HealthData; requestId: string }
+  | { phase: "error"; message: string };
+
+const BUILT_ITEMS = [
+  {
+    title: "apps/extension",
+    detail: "WXT + React + TypeScript + MV3；B 站 BV/分 P 识别、SPA 状态失效、Shadow DOM 面板",
+  },
+  {
+    title: "apps/web",
+    detail: "React + TypeScript + Vite；本页只验证 Web 启动与 API 连通，尚未实现业务页面",
+  },
+  {
+    title: "server",
+    detail: "FastAPI + SQLAlchemy + SQLite；提供 /api/v1/health 并执行真实数据库查询",
+  },
+  {
+    title: "packages/contracts",
+    detail: "共享视频身份类型、video_key 生成与扩展消息契约",
+  },
+];
+
+const NEXT_ITEMS = [
+  "SRT/VTT 字幕解析与证据片段",
+  "登录、扩展配对与视频/字幕 API",
+  "AI 导学、章节、卡片与证据校验",
+  "插件播放器 seek 与学习面板",
+];
+
+export function App() {
+  const [health, setHealth] = useState<HealthState>({ phase: "loading" });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setHealth({ phase: "loading" });
+
+    fetch("/api/v1/health", { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        return (await response.json()) as HealthEnvelope;
+      })
+      .then((body) => {
+        setHealth({ phase: "ok", data: body.data, requestId: body.request_id });
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+        setHealth({
+          phase: "error",
+          message: error instanceof Error ? error.message : "未知网络错误",
+        });
+      });
+
+    return () => controller.abort();
+  }, [attempt]);
+
+  const retry = useCallback(() => setAttempt((value) => value + 1), []);
+
+  return (
+    <div className="page">
+      <header className="hero">
+        <p className="eyebrow">TRAE AI 创造力大赛 · 学习科研赛道</p>
+        <h1>KnowFlow</h1>
+        <p className="tagline">
+          把正在看的课程视频，变成能跳回证据、能持续关联的学习知识库。
+        </p>
+        <p className="phase-note">
+          当前为 2026-12-08 阶段：工程骨架与 B 站视频身份适配器第一版。业务功能尚未实现。
+        </p>
+      </header>
+
+      <main className="grid">
+        <section className="card" aria-labelledby="api-status-title">
+          <div className="card-head">
+            <h2 id="api-status-title">后端连通</h2>
+            {health.phase === "ok" ? (
+              <span className="badge badge-ok">已连接</span>
+            ) : health.phase === "loading" ? (
+              <span className="badge badge-pending">检测中</span>
+            ) : (
+              <span className="badge badge-error">未连接</span>
+            )}
+          </div>
+
+          {health.phase === "loading" && <p className="muted">正在请求 /api/v1/health…</p>}
+
+          {health.phase === "error" && (
+            <div className="error-box">
+              <p>无法访问 FastAPI：{health.message}</p>
+              <p className="muted">
+                请先运行后端启动命令；页面不会把连接失败显示成成功。
+              </p>
+              <button type="button" onClick={retry}>
+                重试
+              </button>
+            </div>
+          )}
+
+          {health.phase === "ok" && (
+            <>
+              <dl className="kv">
+                <div>
+                  <dt>服务</dt>
+                  <dd>{health.data.service}</dd>
+                </div>
+                <div>
+                  <dt>版本</dt>
+                  <dd>{health.data.version}</dd>
+                </div>
+                <div>
+                  <dt>阶段</dt>
+                  <dd>{health.data.phase}</dd>
+                </div>
+                <div>
+                  <dt>数据库</dt>
+                  <dd>
+                    {health.data.database === "ok"
+                      ? "SQLite 查询正常"
+                      : health.data.database}
+                  </dd>
+                </div>
+                <div>
+                  <dt>request_id</dt>
+                  <dd className="mono">{health.requestId}</dd>
+                </div>
+              </dl>
+              <button type="button" className="secondary" onClick={retry}>
+                重新检查
+              </button>
+            </>
+          )}
+        </section>
+
+        <section className="card" aria-labelledby="built-title">
+          <h2 id="built-title">本轮已建立</h2>
+          <ul className="item-list">
+            {BUILT_ITEMS.map((item) => (
+              <li key={item.title}>
+                <strong>{item.title}</strong>
+                <span>{item.detail}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="card" aria-labelledby="next-title">
+          <h2 id="next-title">尚未实现</h2>
+          <ul className="plain-list">
+            {NEXT_ITEMS.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+          <p className="muted">
+            共享契约版本：<span className="mono">{CONTRACT_VERSION}</span>
+          </p>
+        </section>
+      </main>
+
+      <footer className="footer">
+        <span>扩展只读取当前 B 站视频页 DOM，不下载视频、不绕过登录或付费限制。</span>
+        <span>真实 B 站页面与 CID 识别尚未完成人工验证。</span>
+      </footer>
+    </div>
+  );
+}
