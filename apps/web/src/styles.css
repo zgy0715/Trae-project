@@ -606,7 +606,7 @@ button {
   border-radius: 999px;
   background: var(--bg-soft);
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.5;
   white-space: nowrap;
@@ -947,7 +947,7 @@ button {
 
 .card-type {
   color: var(--accent-ink);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -984,7 +984,7 @@ button {
   border-radius: 8px;
   background: none;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .text-btn:hover {
@@ -1037,7 +1037,7 @@ button {
   border-radius: 999px;
   background: var(--bg-soft);
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1097,7 +1097,7 @@ button {
 .state-panel .error-code {
   margin: calc(var(--s1) * -1) 0 var(--s3);
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .state-actions {
@@ -1228,7 +1228,7 @@ button {
 .drawer-kicker {
   margin: 0 0 4px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -1287,7 +1287,7 @@ button {
 .drawer-hint {
   margin: var(--s1) 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
   text-align: center;
 }
 
