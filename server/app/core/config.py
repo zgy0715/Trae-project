@@ -23,9 +23,21 @@ class Settings(BaseSettings):
     app_env: str = "development"
     data_dir: Path = REPO_DIR / "data"
     database_url: str | None = None
-    web_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
-    # 扩展 ID 只有在浏览器加载 unpacked 扩展后才能确定，未配置时不允许扩展 Origin。
-    extension_origins: str = ""
+    web_origins: str = "http://127.0.0.1:5173"
+    extension_origins: str = "chrome-extension://gfoljookdpabgjajgahknggpbeabifia"
+
+    api_base_url: str = "http://127.0.0.1:8000/api/v1"
+    session_cookie_name: str = "knowflow_session"
+    csrf_cookie_name: str = "knowflow_csrf"
+    session_days: int = 7
+    cookie_secure: bool = False
+    pairing_code_ttl_minutes: int = 5
+    pairing_max_attempts: int = 5
+    max_transcript_segments: int = 20_000
+
+    @property
+    def session_max_age_seconds(self) -> int:
+        return self.session_days * 24 * 60 * 60
 
     @property
     def resolved_database_url(self) -> str:
@@ -42,3 +54,7 @@ class Settings(BaseSettings):
         return [
             origin.strip() for origin in self.extension_origins.split(",") if origin.strip()
         ]
+
+    @property
+    def allowed_origins(self) -> list[str]:
+        return self.allowed_web_origins + self.allowed_extension_origins

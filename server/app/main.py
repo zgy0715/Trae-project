@@ -5,14 +5,24 @@ uv run --project server uvicorn app.main:app --app-dir server --host 127.0.0.1 -
 """
 
 from contextlib import asynccontextmanager
+import logging
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from .api.auth import router as auth_router
+from .api.extension import router as extension_router
 from .api.health import router as health_router
+from .api.responses import error_response
+from .api.videos import router as videos_router
 from .core.config import Settings
+from .core.errors import ApiError
 from .db import create_db_engine, create_session_factory
+
+logger = logging.getLogger("knowflow.api")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -30,20 +40,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title="KnowFlow API",
         version="0.1.0",
-        description="KnowFlow 视频学习原型后端（阶段 2：仍只有健康检查骨架）",
+        description="KnowFlow 视频学习原型后端（Task B：账号、配对、视频与字幕事实层）",
         lifespan=lifespan,
     )
     app.state.settings = resolved_settings
     app.state.engine = engine
     app.state.session_factory = session_factory
+    app.state.pairing_attempts = {}
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=resolved_settings.allowed_web_origins
-        + resolved_settings.allowed_extension_origins,
+        allow_origins=resolved_settings.allowed_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "X-KnowFlow-Client"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "X-KnowFlow-Client",
+            "X-CSRF-Token",
+        ],
     )
 
     @app.middleware("http")
@@ -53,7 +68,49 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers["X-Request-Id"] = request.state.request_id
         return response
 
+    @app.exception_handler(ApiError)
+    async def handle_api_error(request: Request, exc: ApiError):
+        return error_response(
+            request, exc.status_code, exc.code, exc.message, exc.details
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def handle_validation_error(request: Request, exc: RequestValidationError):
+        details = [
+            {"loc": list(item.get("loc", [])), "msg": item.get("msg", ""), "type": item.get("type", "")}
+            for item in exc.errors()
+        ]
+        return error_response(
+            request, 422, "VALIDATION_ERROR", "请求参数校验失败。", {"items": details}
+        )
+
+    @app.exception_handler(StarletteHTTPException)
+    async def handle_http_error(request: Request, exc: StarletteHTTPException):
+        code_map = {
+            401: "AUTH_REQUIRED",
+            403: "FORBIDDEN",
+            404: "NOT_FOUND",
+            405: "METHOD_NOT_ALLOWED",
+            429: "RATE_LIMITED",
+        }
+        return error_response(
+            request,
+            exc.status_code,
+            code_map.get(exc.status_code, "HTTP_ERROR"),
+            str(exc.detail),
+        )
+
+    @app.exception_handler(Exception)
+    async def handle_unexpected(request: Request, exc: Exception):
+        logger.exception("unhandled api error", exc_info=exc)
+        return error_response(
+            request, 500, "INTERNAL_ERROR", "服务器内部错误，请稍后重试。"
+        )
+
     app.include_router(health_router, prefix="/api/v1")
+    app.include_router(auth_router, prefix="/api/v1")
+    app.include_router(extension_router, prefix="/api/v1")
+    app.include_router(videos_router, prefix="/api/v1")
     return app
 
 
