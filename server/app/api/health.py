@@ -20,7 +20,7 @@ def health(request: Request) -> dict:
             "status": "ok" if database_ok else "degraded",
             "service": "knowflow-api",
             "version": request.app.version,
-            "phase": "2026-12-08-skeleton",
+            "phase": request.app.state.settings.phase,
             "database": "ok" if database_ok else "unavailable",
         },
         "request_id": request.state.request_id,

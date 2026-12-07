@@ -128,15 +128,20 @@ def pair_extension(
         raise ApiError(400, "PAIRING_CODE_INVALID", "配对码无效或已过期。")
 
     now = utcnow()
-    if pairing.consumed_at is not None:
-        recent.append(now)
-        raise ApiError(400, "PAIRING_CODE_INVALID", "配对码已使用。")
-    if pairing.expires_at <= now:
-        recent.append(now)
-        raise ApiError(400, "PAIRING_CODE_INVALID", "配对码已过期。")
     if pairing.attempts >= max_attempts:
         recent.append(now)
+        db.commit()
         raise ApiError(429, "PAIRING_CODE_LOCKED", "配对码错误次数过多，请重新生成。")
+    if pairing.consumed_at is not None:
+        pairing.attempts += 1
+        recent.append(now)
+        db.commit()
+        raise ApiError(400, "PAIRING_CODE_INVALID", "配对码已使用。")
+    if pairing.expires_at <= now:
+        pairing.attempts += 1
+        recent.append(now)
+        db.commit()
+        raise ApiError(400, "PAIRING_CODE_INVALID", "配对码已过期。")
 
     raw_token = generate_opaque_token()
     token = ExtensionToken(
@@ -172,7 +177,7 @@ def resolve_extension_token(db: Session, raw_token: str) -> tuple[ExtensionToken
     if not user:
         raise ApiError(401, "TOKEN_REVOKED", "扩展令牌已失效，请重新配对。")
     token.last_used_at = utcnow()
-    db.flush()
+    db.commit()  # GET 请求不会在路由层提交；令牌活跃时间必须在这里持久化。
     return token, user
 
 

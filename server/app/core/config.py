@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     )
 
     app_env: str = "development"
+    phase: str = "task-b-fact-layer"
     data_dir: Path = REPO_DIR / "data"
     database_url: str | None = None
     web_origins: str = "http://127.0.0.1:5173"

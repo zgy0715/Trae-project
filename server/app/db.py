@@ -1,6 +1,6 @@
-"""SQLite 引擎与基础会话工厂。
+"""SQLite 引擎与会话工厂。
 
-本阶段不创建业务表，只建立可验证的连接层，避免提前实现数据库业务。
+业务表由 Alembic 迁移创建；测试可用 metadata.create_all 建立临时库。
 """
 
 from sqlalchemy import create_engine, event, text

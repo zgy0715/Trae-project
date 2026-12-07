@@ -67,6 +67,36 @@ def test_pairing_code_is_hashed_and_expires(client, app, make_user):
     assert pair.status_code == 400
     assert pair.json()["error"]["code"] == "PAIRING_CODE_INVALID"
 
+    # D-12：失败次数必须持久化，而不是只读字段。
+    with app.state.session_factory() as db:
+        pairing = db.scalar(select(ExtensionPairing))
+        assert pairing is not None
+        assert pairing.attempts == 1
+        pairing.attempts = 5
+        db.commit()
+
+    locked = client.post(
+        "/api/v1/extension/pair",
+        json={"code": code, "client_name": "chrome", "extension_version": "0.1.0"},
+        headers={"Origin": EXTENSION_ORIGIN},
+    )
+    assert locked.status_code == 429
+    assert locked.json()["error"]["code"] == "PAIRING_CODE_LOCKED"
+
+
+def test_extension_get_persists_last_used_at(client, app, make_user):
+    make_user("alice")
+    csrf = login(client, "alice")
+    token = pair_extension(client, csrf)
+
+    me = client.get("/api/v1/auth/me", headers=extension_headers(token))
+    assert me.status_code == 200
+
+    with app.state.session_factory() as db:
+        row = db.scalar(select(ExtensionToken))
+        assert row is not None
+        assert row.last_used_at is not None
+
 
 def test_token_list_and_revoke_are_immediate(client, app, make_user):
     make_user("alice")

@@ -28,4 +28,4 @@ def test_health_response_uses_envelope(tmp_path) -> None:
         body = client.get("/api/v1/health").json()
 
     assert set(body) == {"data", "request_id"}
-    assert body["data"]["phase"] == "2026-12-08-skeleton"
+    assert body["data"]["phase"] == "task-b-fact-layer"
