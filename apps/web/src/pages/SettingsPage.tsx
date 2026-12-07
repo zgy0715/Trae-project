@@ -324,6 +324,10 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
                 <dd>{health.data.llm.configured ? "已配置" : "未配置"}</dd>
               </div>
               <div className="diag-row">
+                <dt>技术栈</dt>
+                <dd>React 19 + TypeScript + Vite · FastAPI + SQLite · WXT MV3</dd>
+              </div>
+              <div className="diag-row">
                 <dt>request_id</dt>
                 <dd>{health.requestId || "—"}</dd>
               </div>
