@@ -1,7 +1,12 @@
 from .entities import (
+    Analysis,
+    AnalysisJob,
     AuditLog,
+    CardEvidence,
     ExtensionPairing,
     ExtensionToken,
+    KnowledgeCard,
+    LlmCall,
     SubtitleTrack,
     TranscriptSegment,
     User,
@@ -12,9 +17,14 @@ from .entities import (
 )
 
 __all__ = [
+    "Analysis",
+    "AnalysisJob",
     "AuditLog",
+    "CardEvidence",
     "ExtensionPairing",
     "ExtensionToken",
+    "KnowledgeCard",
+    "LlmCall",
     "SubtitleTrack",
     "TranscriptSegment",
     "User",

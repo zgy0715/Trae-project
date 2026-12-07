@@ -15,6 +15,7 @@ from ..api.responses import envelope, json_response
 from ..core.errors import ApiError, not_found
 from ..models import SubtitleTrack, TranscriptSegment, Video
 from ..models.entities import utcnow
+from ..services.analysis_service import video_list_item
 from ..services.auth import add_audit
 
 router = APIRouter(tags=["videos"])
@@ -202,17 +203,42 @@ def create_video(
 @router.get("/videos")
 def list_videos(
     request: Request,
+    limit: int = 20,
+    offset: int = 0,
+    q: str = "",
+    status: str = "",
     context: AuthContext = Depends(get_auth_context),
     db: Session = Depends(get_db_session),
 ) -> dict:
+    limit = max(1, min(limit, 100))
+    offset = max(0, offset)
+
     videos = db.scalars(
         select(Video)
         .where(Video.owner_id == context.user.id)
         .order_by(Video.created_at.desc())
     ).all()
+    items = [video_list_item(db, video) for video in videos]
+
+    keyword = q.strip().casefold()
+    if keyword:
+        items = [
+            item
+            for item in items
+            if keyword in item["title"].casefold()
+            or keyword in item["video_key"].casefold()
+        ]
+    if status:
+        items = [item for item in items if item["analysis_status"] == status]
+
+    total = len(items)
     return {
-        "data": [video_out(video) for video in videos],
-        "meta": {"total": len(videos)},
+        "data": {
+            "items": items[offset : offset + limit],
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+        },
         "request_id": request.state.request_id,
     }
 

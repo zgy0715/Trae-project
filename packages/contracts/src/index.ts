@@ -5,7 +5,7 @@
  * 当前包含视频身份、video_key 与扩展消息；不预造后续数据库/API 业务 DTO。
  */
 
-export const CONTRACT_VERSION = "0.1.0";
+export const CONTRACT_VERSION = "0.2.0";
 
 /** 首版只承诺 B 站；其他平台必须实现并通过 Spike 后才可加入。 */
 export type PlatformId = "bilibili";
@@ -70,8 +70,179 @@ export type ErrorCode =
   | "VIDEO_CONTEXT_MISMATCH"
   | "SUBTITLE_NOT_FOUND"
   | "SUBTITLE_INVALID"
+  | "TRANSCRIPT_TOO_LONG"
   | "JOB_NOT_RETRYABLE"
+  | "IDEMPOTENCY_CONFLICT"
+  | "INVALID_CARD_PATCH"
+  | "LLM_NOT_CONFIGURED"
+  | "LLM_TIMEOUT"
+  | "LLM_HTTP_ERROR"
+  | "JSON_INVALID"
+  | "EVIDENCE_INVALID"
   | "RATE_LIMITED";
+
+/** 任务对外状态：数据库 running 统一映射为 processing。 */
+export type JobStatus =
+  | "queued"
+  | "processing"
+  | "succeeded"
+  | "failed"
+  | "canceled";
+
+export type JobStage =
+  | "loading_transcript"
+  | "quick"
+  | "detailed"
+  | "cards"
+  | "validating";
+
+/** 视频列表中的分析状态（docs/06 5.5）。 */
+export type AnalysisStatus =
+  | "none"
+  | "queued"
+  | "processing"
+  | "succeeded"
+  | "failed";
+
+export interface EvidenceSegment {
+  segment_id: string;
+  start_seconds: number;
+  end_seconds: number;
+  text: string;
+}
+
+/** 快速总结：列表与详情首屏使用。 */
+export interface QuickSummary {
+  headline: string;
+  bullets: string[];
+  key_terms: string[];
+}
+
+export interface Chapter {
+  index: number;
+  title: string;
+  summary: string;
+  start_seconds: number;
+  end_seconds: number;
+  evidence: EvidenceSegment[];
+}
+
+/** 详细总结：300–500 字总览 + 3–10 个章节。 */
+export interface DetailedSummary {
+  overview: string;
+  chapters: Chapter[];
+}
+
+export type CardType = "fact" | "concept" | "method" | "pitfall";
+export type CardStatus = "suggested" | "published" | "hidden";
+
+export interface LearningCard {
+  id: string;
+  type: CardType;
+  title: string;
+  explanation: string;
+  key_points: string[];
+  status: CardStatus;
+  starred: boolean;
+  user_title: string | null;
+  user_explanation: string | null;
+  user_note: string | null;
+  evidence: EvidenceSegment[];
+}
+
+export interface LearningVideo {
+  id: string;
+  title: string;
+  video_key: string;
+  part_number: number | null;
+  original_url: string;
+}
+
+export interface LearningAnalysis {
+  id: string;
+  pipeline_version: string;
+  model: string;
+  status: "published";
+  created_at: string;
+  published_at: string | null;
+}
+
+/** GET /videos/{video_id}/learning */
+export interface LearningResult {
+  video: LearningVideo;
+  analysis: LearningAnalysis | null;
+  quick_summary: QuickSummary | null;
+  detailed_summary: DetailedSummary;
+  cards: LearningCard[];
+  warnings: string[];
+}
+
+export interface JobError {
+  code: string;
+  message: string;
+}
+
+/** GET /jobs/{job_id} */
+export interface JobInfo {
+  id: string;
+  job_type: string;
+  status: JobStatus;
+  stage: JobStage | null;
+  progress: number | null;
+  attempts: number;
+  max_attempts: number;
+  error: JobError | null;
+  result: { analysis_id: string } | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface ActiveJob {
+  id: string;
+  status: "queued" | "processing";
+  stage: JobStage | null;
+  progress: number | null;
+}
+
+/** GET /videos 列表项：只带快速总结，不带章节与卡片正文。 */
+export interface VideoListItem {
+  id: string;
+  title: string;
+  video_key: string;
+  part_number: number | null;
+  duration_seconds: number | null;
+  segment_count: number;
+  subtitle_status: "ready" | "missing";
+  analysis_status: AnalysisStatus;
+  active_job: ActiveJob | null;
+  quick_summary: QuickSummary | null;
+  updated_at: string;
+}
+
+export interface VideoListResult {
+  items: VideoListItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+/** POST /videos/{video_id}/analyses 响应 */
+export interface AnalysisCreateResult {
+  job_id: string;
+  analysis_id: string | null;
+  status: JobStatus;
+  poll_after_ms: number;
+}
+
+/** PATCH /cards/{card_id}：只允许用户字段。 */
+export interface CardPatch {
+  user_title?: string | null;
+  user_explanation?: string | null;
+  user_note?: string | null;
+  starred?: boolean;
+  status?: CardStatus;
+}
 
 /** 扩展与 Background 之间的最小消息集合（docs/04 4.3）。 */
 export interface GetPageContextMessage {

@@ -11,9 +11,12 @@ from uuid import uuid4
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from .api.analyses import router as analyses_router
 from .api.auth import router as auth_router
+from .api.cards import router as cards_router
 from .api.extension import router as extension_router
 from .api.health import router as health_router
 from .api.responses import error_response
@@ -111,6 +114,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_router, prefix="/api/v1")
     app.include_router(extension_router, prefix="/api/v1")
     app.include_router(videos_router, prefix="/api/v1")
+    app.include_router(analyses_router, prefix="/api/v1")
+    app.include_router(cards_router, prefix="/api/v1")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def spa_fallback(full_path: str):
+        """非 /api/* 的 GET 交给 Web 单页应用；dist 不存在时保持 404。"""
+        if full_path == "api" or full_path.startswith("api/"):
+            raise StarletteHTTPException(status_code=404, detail="Not Found")
+        dist = resolved_settings.web_dist_dir
+        index = dist / "index.html"
+        if not index.is_file():
+            raise StarletteHTTPException(status_code=404, detail="Not Found")
+        if full_path:
+            candidate = (dist / full_path).resolve()
+            try:
+                candidate.relative_to(dist.resolve())
+            except ValueError:
+                return FileResponse(index)
+            if candidate.is_file():
+                return FileResponse(candidate)
+        return FileResponse(index)
+
     return app
 
 

@@ -13,6 +13,7 @@ router = APIRouter(tags=["system"])
 @router.get("/health")
 def health(request: Request) -> dict:
     engine = request.app.state.engine
+    settings = request.app.state.settings
     database_ok = check_database(engine)
 
     return {
@@ -20,8 +21,13 @@ def health(request: Request) -> dict:
             "status": "ok" if database_ok else "degraded",
             "service": "knowflow-api",
             "version": request.app.version,
-            "phase": request.app.state.settings.phase,
+            "phase": settings.phase,
             "database": "ok" if database_ok else "unavailable",
+            "llm": {
+                "provider": settings.llm_provider,
+                "model": settings.llm_model,
+                "configured": settings.llm_configured,
+            },
         },
         "request_id": request.state.request_id,
     }

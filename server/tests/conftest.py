@@ -18,6 +18,8 @@ def app(tmp_path):
         database_url=f"sqlite:///{(tmp_path / 'test.db').as_posix()}",
         web_origins=WEB_ORIGIN,
         extension_origins=EXTENSION_ORIGIN,
+        llm_provider="fake",
+        deepseek_api_key="",
     )
     application = create_app(settings)
     Base.metadata.create_all(application.state.engine)

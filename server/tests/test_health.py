@@ -5,7 +5,12 @@ from app.main import create_app
 
 
 def build_client(tmp_path) -> TestClient:
-    settings = Settings(data_dir=tmp_path)
+    settings = Settings(
+        data_dir=tmp_path,
+        database_url=f"sqlite:///{(tmp_path / 'knowflow.db').as_posix()}",
+        llm_provider="fake",
+        deepseek_api_key="",
+    )
     return TestClient(create_app(settings))
 
 
@@ -28,4 +33,10 @@ def test_health_response_uses_envelope(tmp_path) -> None:
         body = client.get("/api/v1/health").json()
 
     assert set(body) == {"data", "request_id"}
-    assert body["data"]["phase"] == "task-b-fact-layer"
+    assert body["data"]["phase"] == "task-c-analysis"
+    assert body["data"]["llm"] == {
+        "provider": "fake",
+        "model": "deepseek-chat",
+        "configured": False,
+    }
+    assert "key" not in str(body).lower()

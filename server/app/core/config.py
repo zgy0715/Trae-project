@@ -15,17 +15,18 @@ REPO_DIR = SERVER_DIR.parent
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=REPO_DIR / ".env",
+        env_file=(REPO_DIR / ".env", SERVER_DIR / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
 
     app_env: str = "development"
-    phase: str = "task-b-fact-layer"
+    phase: str = "task-c-analysis"
     data_dir: Path = REPO_DIR / "data"
     database_url: str | None = None
     web_origins: str = "http://127.0.0.1:5173"
     extension_origins: str = "chrome-extension://gfoljookdpabgjajgahknggpbeabifia"
+    web_dist_dir: Path = REPO_DIR / "apps" / "web" / "dist"
 
     api_base_url: str = "http://127.0.0.1:8000/api/v1"
     session_cookie_name: str = "knowflow_session"
@@ -35,6 +36,17 @@ class Settings(BaseSettings):
     pairing_code_ttl_minutes: int = 5
     pairing_max_attempts: int = 5
     max_transcript_segments: int = 20_000
+
+    llm_provider: str = "deepseek"
+    deepseek_api_key: str = ""
+    llm_base_url: str = "https://api.deepseek.com/v1"
+    llm_model: str = "deepseek-chat"
+    llm_timeout_seconds: int = 60
+    llm_max_retries: int = 1
+
+    @property
+    def llm_configured(self) -> bool:
+        return bool(self.deepseek_api_key.strip())
 
     @property
     def session_max_age_seconds(self) -> int:
