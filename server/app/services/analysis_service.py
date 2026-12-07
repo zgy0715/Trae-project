@@ -494,14 +494,14 @@ def card_out(card: KnowledgeCard, segments: list[TranscriptSegment]) -> dict[str
 
 
 def cards_with_evidence(
-    db: Session, analysis_id: str
+    db: Session, analysis_id: str, *, include_hidden: bool = False
 ) -> list[dict[str, Any]]:
+    """读取卡片与证据。learning 默认排除用户隐藏的卡片；单卡证据接口不受影响。"""
+    query = select(KnowledgeCard).where(KnowledgeCard.analysis_id == analysis_id)
+    if not include_hidden:
+        query = query.where(KnowledgeCard.status != "hidden")
     cards = list(
-        db.scalars(
-            select(KnowledgeCard)
-            .where(KnowledgeCard.analysis_id == analysis_id)
-            .order_by(KnowledgeCard.card_index.asc())
-        ).all()
+        db.scalars(query.order_by(KnowledgeCard.card_index.asc())).all()
     )
     if not cards:
         return []

@@ -341,9 +341,9 @@ X-KnowFlow-Client: extension/<version>
 }
 ```
 
-`quick_summary` 即产品界面的「快速总结」，用于列表与详情首屏；`detailed_summary` 即「详细总结」，含章节与章节证据。两档都只表达字幕内容，章节与卡片的时间只能取自 `segment_id` 对应片段，**不接受模型自报时间**。`cards[].status` 取 `suggested | published | hidden`；`starred` 与 `user_*` 为用户字段，AI 生成值为 `null`。
+`quick_summary` 即产品界面的「快速总结」，用于列表与详情首屏；`detailed_summary` 即「详细总结」，含章节与章节证据。两档都只表达字幕内容，章节与卡片的时间只能取自 `segment_id` 对应片段，**不接受模型自报时间**。`cards[].status` 取 `suggested | published | hidden`；`starred` 与 `user_*` 为用户字段，AI 生成值为 `null`。`cards` 数组**不含 `status=hidden`** 的卡片；`GET /cards/{card_id}/evidence` 仍可读取已隐藏卡片，供用户恢复。
 
-实现补充：`video` 对象还包含 `part_number` 与 `original_url`，供证据抽屉跳回原视频；`analysis.status` 固定为 `published`，`model` 记录实际使用的模型名（fake 通道为 `fake`）。无已发布版本时返回 `200`，`analysis` 与 `quick_summary` 为 `null`，`detailed_summary` 为 `{"overview":"","chapters":[]}`，`cards` 与 `warnings` 为空数组。`warnings` 是字符串数组，记录被丢弃的章节或卡片原因。
+实现补充：`video` 对象还包含 `part_number` 与 `original_url`，供证据抽屉跳回原视频；`analysis.status` 固定为 `published`，`model` 记录实际使用的模型名（fake 通道为 `fake`）。无已发布版本时返回 `200`，`analysis` 与 `quick_summary` 为 `null`，`detailed_summary` 为 `{"overview":"","chapters":[]}`，`cards` 与 `warnings` 为空数组。`warnings` 是字符串数组，记录被丢弃的章节或卡片原因。章节当前按开始时间排序，但叠章检测尚未实现（见 D-17），UI 需容忍相邻章节时间区间重叠。
 
 ### 5.4 卡片更新
 

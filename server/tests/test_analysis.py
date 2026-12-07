@@ -534,6 +534,39 @@ def test_card_patch_only_touches_user_fields(workspace, app, make_user) -> None:
         assert denied.status_code == 404
 
 
+def test_hidden_card_is_excluded_from_learning_but_evidence_remains(
+    workspace, app
+) -> None:
+    """D-16：用户隐藏的卡片不得再出现在 learning 结果里，但单卡证据仍可读。"""
+    client = workspace["client"]
+    submit(client, workspace["csrf"], workspace["video_id"], key="hidden-1")
+    _, ok = run_next(app, segment_ids=workspace["segment_ids"])
+    assert ok is True
+
+    cards = client.get(
+        f"/api/v1/videos/{workspace['video_id']}/learning"
+    ).json()["data"]["cards"]
+    target = cards[0]["id"]
+    response = client.patch(
+        f"/api/v1/cards/{target}",
+        json={"status": "hidden"},
+        headers=web_headers(workspace["csrf"]),
+    )
+    assert response.status_code == 200
+    assert response.json()["data"]["status"] == "hidden"
+
+    visible = client.get(
+        f"/api/v1/videos/{workspace['video_id']}/learning"
+    ).json()["data"]["cards"]
+    assert target not in [item["id"] for item in visible]
+    assert len(visible) == len(cards) - 1
+
+    evidence = client.get(f"/api/v1/cards/{target}/evidence")
+    assert evidence.status_code == 200
+    assert evidence.json()["data"]["card"]["status"] == "hidden"
+    assert evidence.json()["data"]["card"]["evidence"]
+
+
 def test_list_videos_returns_quick_only_and_active_job(workspace, app) -> None:
     client = workspace["client"]
     submit(client, workspace["csrf"], workspace["video_id"], key="list-1")
