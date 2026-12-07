@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   LocalSeekController,
+  SEEK_TIMEOUT_MS,
   SEEK_TOLERANCE_SECONDS,
 } from "./player-seek";
 import type {
@@ -45,6 +46,12 @@ class FakePlayer implements SeekablePlayer {
   setTimeSilently(value: number): void {
     this.time = value;
     this.seeking = false;
+  }
+
+  /** 模拟跳入未缓冲区域：位置已到目标，但 seeking 长期为 true。 */
+  setTimeWhileSeeking(value: number): void {
+    this.time = value;
+    this.seeking = true;
   }
 
   completeSeek(actual?: number): void {
@@ -103,11 +110,14 @@ describe("LocalSeekController", () => {
 
     expect(player.currentTime).toBe(10);
     player.completeSeek(10);
-    await settleTimers(0);
+    await settleTimers(100);
     const result = await promise;
 
     expect(result).toMatchObject({
       targetSeconds: 10,
+      positionReached: true,
+      mediaReady: true,
+      buffering: false,
       completed: true,
       actualSeconds: 10,
       errorSeconds: 0,
@@ -126,10 +136,13 @@ describe("LocalSeekController", () => {
     const promise = controller.seek(10);
 
     player.completeSeek(13);
-    await settleTimers(0);
+    await settleTimers(100);
     const result = await promise;
 
     expect(result.completed).toBe(true);
+    expect(result.positionReached).toBe(false);
+    expect(result.mediaReady).toBe(true);
+    expect(result.buffering).toBe(false);
     expect(result.errorSeconds).toBe(3);
     expect(result.withinTolerance).toBe(false);
     expect(result.success).toBe(false);
@@ -175,25 +188,68 @@ describe("LocalSeekController", () => {
     nanDuration.player.duration = Number.NaN;
     const nanPromise = nanDuration.controller.seek(50);
     nanDuration.player.completeSeek(50);
-    await settleTimers(0);
+    await settleTimers(100);
     await expect(nanPromise).resolves.toMatchObject({ success: true });
 
     const infiniteDuration = createHarness();
     infiniteDuration.player.duration = Number.POSITIVE_INFINITY;
     const infinitePromise = infiniteDuration.controller.seek(50);
     infiniteDuration.player.completeSeek(50);
-    await settleTimers(0);
+    await settleTimers(100);
     await expect(infinitePromise).resolves.toMatchObject({ success: true });
   });
 
-  it("超时返回 TIMEOUT，不伪造成功", async () => {
-    const { controller } = createHarness();
+  it("冷缓冲：落点稳定但媒体未就绪时 success=true 且 buffering=true", async () => {
+    const { player, controller } = createHarness();
     const promise = controller.seek(10);
 
-    await settleTimers(3000);
+    expect(player.currentTime).toBe(10);
+    expect(player.seeking).toBe(true);
+    await settleTimers(100);
     const result = await promise;
 
+    expect(result).toMatchObject({
+      positionReached: true,
+      mediaReady: false,
+      buffering: true,
+      completed: false,
+      actualSeconds: 10,
+      errorSeconds: 0,
+      withinTolerance: true,
+      success: true,
+      reason: null,
+    });
+    expect(player.play).not.toHaveBeenCalled();
+    expect(player.paused).toBe(true);
+  });
+
+  it("落点达标后回弹则不认为 positionReached", async () => {
+    const { player, controller } = createHarness();
+    const promise = controller.seek(10);
+
+    await settleTimers(25);
+    player.setTimeWhileSeeking(20);
+    await settleTimers(SEEK_TIMEOUT_MS);
+    const result = await promise;
+
+    expect(result.positionReached).toBe(false);
+    expect(result.mediaReady).toBe(false);
+    expect(result.success).toBe(false);
+    expect(result.reason).toBe("TIMEOUT");
+  });
+
+  it("8000ms 超时且落点从未达标时失败", async () => {
+    const { player, controller } = createHarness();
+    const promise = controller.seek(10);
+    player.setTimeWhileSeeking(0);
+
+    await settleTimers(SEEK_TIMEOUT_MS);
+    const result = await promise;
+
+    expect(SEEK_TIMEOUT_MS).toBe(8000);
     expect(result.completed).toBe(false);
+    expect(result.positionReached).toBe(false);
+    expect(result.mediaReady).toBe(false);
     expect(result.success).toBe(false);
     expect(result.reason).toBe("TIMEOUT");
   });
@@ -238,10 +294,11 @@ describe("LocalSeekController", () => {
     player.setTimeSilently(10);
 
     const promise = controller.seek(10);
-    await settleTimers(0);
+    await settleTimers(100);
     const result = await promise;
 
     expect(result.completed).toBe(true);
+    expect(result.positionReached).toBe(true);
     expect(result.success).toBe(true);
     expect(player.currentTime).toBe(10);
   });
@@ -253,11 +310,11 @@ describe("LocalSeekController", () => {
 
     expect(player.currentTime).toBe(10);
     player.completeSeek(10);
-    await settleTimers(0);
+    await settleTimers(100);
     expect(player.currentTime).toBe(20);
 
     player.completeSeek(20);
-    await settleTimers(0);
+    await settleTimers(100);
     const [firstResult, secondResult] = await Promise.all([first, second]);
 
     expect(firstResult.requestCurrent).toBe(false);
@@ -280,11 +337,11 @@ describe("LocalSeekController", () => {
     expect(player.currentTime).toBe(10);
 
     player.completeSeek(10);
-    await settleTimers(0);
+    await settleTimers(100);
     expect(player.currentTime).toBe(30);
 
     player.completeSeek(30);
-    await settleTimers(0);
+    await settleTimers(100);
     const [firstResult, thirdResult] = await Promise.all([first, third]);
     expect(firstResult.reason).toBe("STALE_REQUEST");
     expect(thirdResult.success).toBe(true);
@@ -300,7 +357,7 @@ describe("LocalSeekController", () => {
     expect(secondResult.reason).toBe("STALE_REQUEST");
 
     player.completeSeek(10);
-    await settleTimers(0);
+    await settleTimers(100);
     const firstResult = await first;
     expect(firstResult.requestCurrent).toBe(false);
     expect(firstResult.success).toBe(false);
@@ -338,7 +395,7 @@ describe("LocalSeekController", () => {
     const { player, controller } = createHarness();
     const promise = controller.seek(5);
     player.completeSeek(5);
-    await settleTimers(0);
+    await settleTimers(100);
     const result: LocalSeekResult = await promise;
 
     expect(result.requestId).toBe(1);

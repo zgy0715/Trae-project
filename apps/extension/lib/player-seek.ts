@@ -32,7 +32,13 @@ export interface LocalSeekResult {
   generation: number;
   pageVideoKey: string;
   targetSeconds: number;
-  /** 浏览器完成 seek 并稳定回读；不代表误差达标。 */
+  /** 物理位置已到达目标并连续 3 次稳定采样；成功判定基于此字段。 */
+  positionReached: boolean;
+  /** 媒体已就绪（收到 seeked 或 seeking=false）；不要求它成立才成功。 */
+  mediaReady: boolean;
+  /** positionReached && !mediaReady。 */
+  buffering: boolean;
+  /** 保留旧字段语义：等价于 mediaReady，不是落点判定。 */
   completed: boolean;
   actualSeconds: number | null;
   errorSeconds: number | null;
@@ -54,7 +60,12 @@ export interface SeekControllerDeps {
 export const SEEK_TOLERANCE_SECONDS = 1.5;
 export const SEEK_TIME_EPSILON_SECONDS = 0.001;
 export const SEEK_POLL_INTERVAL_MS = 25;
-export const SEEK_TIMEOUT_MS = 3000;
+/**
+ * 8000 ms 是 TV-04 修复的工程初始值，不是实测最优值。
+ * 冷缓冲首次跳转可能超过旧 3 秒上限；超时不再直接等于失败。
+ */
+export const SEEK_TIMEOUT_MS = 8000;
+export const SEEK_STABLE_SAMPLE_COUNT = 3;
 
 interface QueuedRequest {
   requestId: number;
@@ -64,7 +75,8 @@ interface QueuedRequest {
 }
 
 interface SeekWaitResult {
-  completed: boolean;
+  positionReached: boolean;
+  mediaReady: boolean;
   actualSeconds: number | null;
   reason: SeekReason | null;
 }
@@ -74,7 +86,8 @@ interface SeekWaitResult {
  *
  * - 每次请求捕获 generation + pageVideoKey，并分配单调递增 requestId；
  * - 同页连续请求 last-request-wins：旧请求必须等当前物理 seek 结束后才执行最新请求；
- * - 旧请求即使物理落点准确，也以 requestCurrent=false / STALE_REQUEST 返回。
+ * - 旧请求即使物理落点准确，也以 requestCurrent=false / STALE_REQUEST 返回；
+ * - “落点已达标”与“媒体已就绪”分离，冷缓冲不再拖垮 success。
  */
 export class LocalSeekController {
   private latestRequestId = 0;
@@ -117,13 +130,17 @@ export class LocalSeekController {
 
     if (
       expectedIdentity &&
-      (!currentIdentity || !this.identityMatchesIdentity(expectedIdentity, currentIdentity))
+      (!currentIdentity ||
+        !this.identityMatchesIdentity(expectedIdentity, currentIdentity))
     ) {
       return Promise.resolve({
         requestId,
         generation: expectedIdentity.generation,
         pageVideoKey: expectedIdentity.pageVideoKey,
         targetSeconds,
+        positionReached: false,
+        mediaReady: false,
+        buffering: false,
         completed: false,
         actualSeconds: null,
         errorSeconds: null,
@@ -141,6 +158,9 @@ export class LocalSeekController {
         generation: 0,
         pageVideoKey: "",
         targetSeconds,
+        positionReached: false,
+        mediaReady: false,
+        buffering: false,
         completed: false,
         actualSeconds: null,
         errorSeconds: null,
@@ -199,6 +219,9 @@ export class LocalSeekController {
       generation: identity.generation,
       pageVideoKey: identity.pageVideoKey,
       targetSeconds: queued.targetSeconds,
+      positionReached: false,
+      mediaReady: false,
+      buffering: false,
       completed: false,
       actualSeconds: null,
       errorSeconds: null,
@@ -256,16 +279,23 @@ export class LocalSeekController {
     const requestCurrent = this.latestRequestId === queued.requestId;
     const withinTolerance =
       errorSeconds !== null && errorSeconds <= SEEK_TOLERANCE_SECONDS;
+    const buffering = wait.positionReached && !wait.mediaReady;
 
     let reason: SeekReason | null = null;
     if (!requestCurrent) {
       reason = "STALE_REQUEST";
     } else if (!identityMatched) {
       reason = "VIDEO_CONTEXT_MISMATCH";
-    } else if (!wait.completed) {
-      reason = wait.reason ?? "TIMEOUT";
-    } else if (actualSeconds === null) {
-      reason = "SEEK_FAILED";
+    } else if (wait.reason === "PLAYER_REPLACED") {
+      reason = "PLAYER_REPLACED";
+    } else if (wait.reason === "VIDEO_CONTEXT_MISMATCH") {
+      reason = "VIDEO_CONTEXT_MISMATCH";
+    } else if (!wait.positionReached) {
+      reason =
+        wait.reason ??
+        (errorSeconds !== null && errorSeconds > SEEK_TOLERANCE_SECONDS
+          ? "TOLERANCE_EXCEEDED"
+          : "SEEK_FAILED");
     } else if (!withinTolerance) {
       reason = "TOLERANCE_EXCEEDED";
     }
@@ -273,13 +303,17 @@ export class LocalSeekController {
     const success =
       requestCurrent &&
       identityMatched &&
-      wait.completed &&
+      wait.positionReached &&
+      wait.reason === null &&
       actualSeconds !== null &&
       errorSeconds !== null &&
       withinTolerance;
 
     return build({
-      completed: wait.completed,
+      positionReached: wait.positionReached,
+      mediaReady: wait.mediaReady,
+      buffering,
+      completed: wait.mediaReady,
       actualSeconds,
       errorSeconds,
       withinTolerance,
@@ -296,13 +330,16 @@ export class LocalSeekController {
   ): Promise<SeekWaitResult> {
     return new Promise<SeekWaitResult>((resolve) => {
       let settled = false;
+      let mediaReady = false;
+      let positionReached = false;
+      let consecutiveHits = 0;
+      let samplesSinceMediaReady = 0;
       let timeoutId: ReturnType<typeof setTimeout> | undefined;
       let pollId: ReturnType<typeof setTimeout> | undefined;
 
       const finish = (
-        completed: boolean,
         reason: SeekReason | null,
-        actualSeconds?: number | null,
+        actualOverride?: number | null,
       ): void => {
         if (settled) {
           return;
@@ -316,11 +353,10 @@ export class LocalSeekController {
           clearTimeout(pollId);
         }
         const current =
-          actualSeconds === undefined
-            ? player.currentTime
-            : actualSeconds;
+          actualOverride === undefined ? player.currentTime : actualOverride;
         resolve({
-          completed,
+          positionReached,
+          mediaReady,
           actualSeconds:
             current !== null && Number.isFinite(current) ? current : null,
           reason,
@@ -329,45 +365,17 @@ export class LocalSeekController {
 
       const checkEnvironment = (): boolean => {
         if (!player.isConnected || this.deps.resolvePlayer() !== player) {
-          finish(false, "PLAYER_REPLACED", null);
+          finish("PLAYER_REPLACED", null);
           return false;
         }
         if (!this.identityMatches(queued.identity)) {
-          finish(false, "VIDEO_CONTEXT_MISMATCH", null);
+          finish("VIDEO_CONTEXT_MISMATCH", null);
           return false;
         }
         return true;
       };
 
-      const onSeeked = (): void => {
-        setTimeout(() => {
-          if (checkEnvironment()) {
-            finish(true, null);
-          }
-        }, 0);
-      };
-
-      if (
-        !player.seeking &&
-        Math.abs(player.currentTime - queued.targetSeconds) <=
-          SEEK_TIME_EPSILON_SECONDS
-      ) {
-        setTimeout(() => {
-          if (checkEnvironment()) {
-            finish(true, null);
-          }
-        }, 0);
-        return;
-      }
-
-      player.addEventListener("seeked", onSeeked);
-      timeoutId = setTimeout(() => {
-        if (checkEnvironment()) {
-          finish(false, "TIMEOUT");
-        }
-      }, this.timeoutMs);
-
-      const poll = (): void => {
+      const tick = (): void => {
         if (settled) {
           return;
         }
@@ -375,13 +383,61 @@ export class LocalSeekController {
           return;
         }
         if (!player.seeking) {
-          finish(true, null);
+          mediaReady = true;
+        }
+
+        const current = player.currentTime;
+        const hit =
+          Number.isFinite(current) &&
+          Math.abs(current - queued.targetSeconds) <= SEEK_TIME_EPSILON_SECONDS;
+        consecutiveHits = hit ? consecutiveHits + 1 : 0;
+
+        if (consecutiveHits >= SEEK_STABLE_SAMPLE_COUNT) {
+          positionReached = true;
+          // 落点已稳定：即使媒体仍在缓冲，也允许 success=true + buffering=true。
+          finish(null);
           return;
         }
-        pollId = setTimeout(poll, this.pollIntervalMs);
+
+        if (mediaReady) {
+          samplesSinceMediaReady += 1;
+          if (
+            samplesSinceMediaReady >= SEEK_STABLE_SAMPLE_COUNT &&
+            consecutiveHits === 0
+          ) {
+            // 媒体已就绪但连续 3 次都不在目标；由 perform 区分误差过大/落点未达。
+            finish(null);
+            return;
+          }
+        }
+
+        pollId = setTimeout(tick, this.pollIntervalMs);
       };
 
-      pollId = setTimeout(poll, this.pollIntervalMs);
+      const onSeeked = (): void => {
+        if (settled) {
+          return;
+        }
+        mediaReady = true;
+        if (pollId !== undefined) {
+          clearTimeout(pollId);
+        }
+        pollId = setTimeout(tick, 0);
+      };
+
+      player.addEventListener("seeked", onSeeked);
+      timeoutId = setTimeout(() => {
+        if (settled) {
+          return;
+        }
+        if (!checkEnvironment()) {
+          return;
+        }
+        // 超时只在落点未稳定时失败；已稳定但仍在缓冲由 positionReached 分支提前返回。
+        finish(positionReached ? null : "TIMEOUT");
+      }, this.timeoutMs);
+
+      pollId = setTimeout(tick, this.pollIntervalMs);
     });
   }
 
@@ -410,6 +466,9 @@ export class LocalSeekController {
       generation: queued.identity.generation,
       pageVideoKey: queued.identity.pageVideoKey,
       targetSeconds: queued.targetSeconds,
+      positionReached: false,
+      mediaReady: false,
+      buffering: false,
       completed: false,
       actualSeconds: null,
       errorSeconds: null,
@@ -430,6 +489,9 @@ export class LocalSeekController {
       generation: queued.identity.generation,
       pageVideoKey: queued.identity.pageVideoKey,
       targetSeconds: queued.targetSeconds,
+      positionReached: false,
+      mediaReady: false,
+      buffering: false,
       completed: false,
       actualSeconds: null,
       errorSeconds: null,

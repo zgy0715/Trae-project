@@ -7,6 +7,7 @@ import {
   parseSubtitleText,
   splitSubtitleBlocks,
 } from "./index";
+import { countInformativeChars } from "./normalize";
 import type {
   SubtitleFileLike,
   SubtitleParseResult,
@@ -231,6 +232,17 @@ describe("SUB-08 音乐/无意义内容", () => {
     expect(track.quality.informativeCueRatio).toBeCloseTo(0.2, 6);
     expect(track.quality.informativeCharCount).toBeLessThan(20);
     expect(track.quality.validSegmentCount).toBe(5);
+  });
+
+  it("扩展非语音标记集合，且不误删正常正文", () => {
+    expect(countInformativeChars("[Applause]")).toBe(0);
+    expect(countInformativeChars("[Laughter]")).toBe(0);
+    expect(countInformativeChars("[掌声]")).toBe(0);
+    expect(countInformativeChars("（笑声）")).toBe(0);
+    expect(countInformativeChars("[背景音乐]")).toBe(0);
+    expect(countInformativeChars("[Music]")).toBe(0);
+    expect(countInformativeChars("掌声持续了很久")).toBe(7);
+    expect(countInformativeChars("音乐是这门课的主题")).toBe(9);
   });
 });
 

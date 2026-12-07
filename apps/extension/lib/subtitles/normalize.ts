@@ -6,6 +6,8 @@
  * - VTT 去标签、实体只解码一次，并统一空白。
  */
 
+import { NON_SPEECH_MARKERS } from "./constants";
+
 const VTT_TAG_PATTERN = /<[^>]*>/g;
 const VTT_ENTITY_PATTERN = /&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|nbsp);/g;
 
@@ -67,11 +69,16 @@ export function normalizeSrtText(rawText: string): string {
   return normalizeWhitespace(rawText);
 }
 
-/** 质量统计前剥离常见音乐标记；不改动 rawText / normalizedText 展示值。 */
+/** 质量统计前剥离常见非语音标记；正常正文中的同名词不删。 */
 export function stripMusicMarkers(text: string): string {
-  return text
-    .replace(/\[(?:music|音乐)\]/gi, " ")
-    .replace(/[（(]\s*(?:music|音乐)\s*[）)]/gi, " ");
+  let result = text;
+  for (const marker of NON_SPEECH_MARKERS) {
+    const escaped = marker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    result = result
+      .replace(new RegExp(`\\[\\s*${escaped}\\s*\\]`, "gi"), " ")
+      .replace(new RegExp(`[（(]\\s*${escaped}\\s*[）)]`, "gi"), " ");
+  }
+  return result;
 }
 
 /** 有效信息字符 = Unicode 字母或数字；音乐符号、标点、空白不计。 */

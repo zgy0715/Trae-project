@@ -59,6 +59,46 @@ export function formatClock(seconds: number): string {
   return hours > 0 ? `${hours}:${mm}:${ss}.${mmm}` : `${mm}:${ss}.${mmm}`;
 }
 
+function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) {
+    return "未知大小";
+  }
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function seekOutcomeLabel(result: LocalSeekResult): string {
+  if (!result.requestCurrent) {
+    return "被取代";
+  }
+  if (result.success) {
+    return result.buffering ? "成功（已定位，缓冲中）" : "成功";
+  }
+  return "失败";
+}
+
+function historyOutcomeLabel(result: LocalSeekResult): string {
+  if (!result.requestCurrent) {
+    return "被取代";
+  }
+  if (result.success) {
+    return result.buffering ? "成功·缓冲" : "成功";
+  }
+  return "失败";
+}
+
+function historyPositionLabel(result: LocalSeekResult): string {
+  if (!result.requestCurrent) {
+    return "—/—";
+  }
+  return `${result.positionReached ? "是" : "否"}/${result.mediaReady ? "是" : "否"}`;
+}
+
 function captureIdentity(session: VideoContextSession): DraftIdentity | null {
   const context = session.currentContext;
   if (!context) {
@@ -97,7 +137,13 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
   const [seekHistory, setSeekHistory] = useState<LocalSeekResult[]>([]);
   const [manualTarget, setManualTarget] = useState("");
   const [visibleCount, setVisibleCount] = useState(100);
+  const [issuesExpanded, setIssuesExpanded] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<{
+    name: string;
+    size: number;
+  } | null>(null);
   const mountedRef = useRef(true);
+  const seekEpochRef = useRef(0);
 
   useEffect(() => {
     const unsubscribe = draftController.subscribe(setDraftState);
@@ -118,6 +164,7 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
 
   useEffect(() => {
     setVisibleCount(100);
+    setIssuesExpanded(false);
   }, [track?.trackHash]);
 
   const hasIdentity = Boolean(session.currentContext);
@@ -128,6 +175,8 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
     if (!file) {
       return;
     }
+    seekEpochRef.current += 1;
+    setSelectedFile({ name: file.name, size: file.size });
     seekController.invalidate();
     setSeekResult(null);
     setSeekPending(false);
@@ -139,24 +188,39 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
     targetSeconds: number,
     expectedIdentity?: DraftIdentity,
   ) => {
+    const epoch = seekEpochRef.current;
     setSeekPending(true);
     setSeekResult(null);
     const result = await seekController.seek(targetSeconds, expectedIdentity);
-    if (!mountedRef.current) {
+    if (!mountedRef.current || epoch !== seekEpochRef.current) {
       return;
     }
-    if (
-      !seekController.isLatestRequest(result.requestId) ||
-      !result.requestCurrent
-    ) {
+
+    const isLatest = seekController.isLatestRequest(result.requestId);
+    if (!isLatest || !result.requestCurrent) {
+      // D-03：stale 请求仍写入记录表，但绝不覆盖当前结果区。
+      const staleResult: LocalSeekResult =
+        result.requestCurrent && !isLatest
+          ? {
+              ...result,
+              requestCurrent: false,
+              success: false,
+              reason: "STALE_REQUEST",
+            }
+          : result;
+      setSeekHistory((history) => [staleResult, ...history].slice(0, 30));
       return;
     }
+
     setSeekPending(false);
     setSeekResult(result);
     setSeekHistory((history) => [result, ...history].slice(0, 30));
   };
 
   const handleManualSeek = () => {
+    if (!hasIdentity) {
+      return;
+    }
     const trimmed = manualTarget.trim();
     void requestSeek(trimmed === "" ? Number.NaN : Number(trimmed));
   };
@@ -188,6 +252,11 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
               aria-label="选择本地 SRT 或 VTT 字幕"
             />
           </div>
+          {selectedFile && (
+            <p style={styles.selectedFile}>
+              已选择：{selectedFile.name}（{formatFileSize(selectedFile.size)}）
+            </p>
+          )}
           <p style={styles.hint}>
             本地验证，不会上传字幕或提交 AI 分析。选择新文件会立即替换当前草稿，不追加合并。
           </p>
@@ -253,8 +322,14 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
 
               {track.quality.issues.length > 0 && (
                 <div style={styles.issueList}>
-                  {track.quality.issues.slice(0, 5).map((issue, index) => (
-                    <div key={`${issue.code}-${issue.sourceBlockIndex}-${index}`} style={styles.issueRow}>
+                  {(issuesExpanded
+                    ? track.quality.issues
+                    : track.quality.issues.slice(0, 5)
+                  ).map((issue, index) => (
+                    <div
+                      key={`${issue.code}-${issue.sourceBlockIndex}-${index}`}
+                      style={styles.issueRow}
+                    >
                       <span style={styles.issueCode}>{issue.code}</span>
                       <span>
                         {issue.message}（块 {issue.sourceBlockIndex + 1}）
@@ -262,9 +337,15 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
                     </div>
                   ))}
                   {track.quality.issues.length > 5 && (
-                    <div style={styles.muted}>
-                      还有 {track.quality.issues.length - 5} 条质量问题未展开。
-                    </div>
+                    <button
+                      type="button"
+                      style={styles.issueToggle}
+                      onClick={() => setIssuesExpanded((expanded) => !expanded)}
+                    >
+                      {issuesExpanded
+                        ? "收起问题"
+                        : `展开全部（共 ${track.quality.issues.length} 条）`}
+                    </button>
                   )}
                 </div>
               )}
@@ -303,18 +384,20 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
                 placeholder="目标秒数，例如 12.5"
                 style={styles.seekInput}
                 aria-label="TV-04 验证目标秒数"
+                disabled={!hasIdentity}
               />
               <button
                 type="button"
                 style={styles.primaryButton}
                 onClick={handleManualSeek}
-                disabled={!hasIdentity || seekPending}
+                disabled={!hasIdentity}
               >
                 跳转
               </button>
             </div>
             <p style={styles.hint}>
-              只操作当前 HTML5 播放器；不调用 play()，不改变用户原有暂停状态。成功标准为目标与实际误差 ≤ 1.5 秒。
+              按钮与 Enter 使用同一路径；连续提交由控制器串行化，以最后一次有效请求为准。只操作当前
+              HTML5 播放器；不调用 play()，不改变用户原有暂停状态。成功标准为目标与实际误差 ≤ 1.5 秒。
             </p>
 
             {seekPending && <p style={styles.pendingText}>正在等待播放器完成 seek…</p>}
@@ -337,9 +420,13 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
                     : `${seekResult.errorSeconds.toFixed(3)}s`}
                 </div>
                 <div style={styles.resultLine}>
-                  完成 {seekResult.completed ? "是" : "否"} · 达标{" "}
-                  {seekResult.withinTolerance ? "是" : "否"} · 结果{" "}
-                  <strong>{seekResult.success ? "成功" : "失败"}</strong>
+                  已定位 {seekResult.positionReached ? "是" : "否"} · 媒体就绪{" "}
+                  {seekResult.mediaReady ? "是" : "否"} · 缓冲{" "}
+                  {seekResult.buffering ? "是" : "否"} · 达标{" "}
+                  {seekResult.withinTolerance ? "是" : "否"}
+                </div>
+                <div style={styles.resultLine}>
+                  结果 <strong>{seekOutcomeLabel(seekResult)}</strong>
                 </div>
                 {seekResult.reason && (
                   <div style={styles.resultLine}>
@@ -363,6 +450,7 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
                       <th style={styles.th}>目标</th>
                       <th style={styles.th}>实际</th>
                       <th style={styles.th}>误差</th>
+                      <th style={styles.th}>定位/就绪</th>
                       <th style={styles.th}>结果</th>
                       <th style={styles.th}>原因</th>
                     </tr>
@@ -382,7 +470,10 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
                             ? "—"
                             : result.errorSeconds.toFixed(2)}
                         </td>
-                        <td style={styles.td}>{result.success ? "成功" : "失败"}</td>
+                        <td style={styles.td}>
+                          {historyPositionLabel(result)}
+                        </td>
+                        <td style={styles.td}>{historyOutcomeLabel(result)}</td>
                         <td style={styles.td}>
                           {result.reason ? REASON_LABELS[result.reason] : "—"}
                         </td>
@@ -445,7 +536,11 @@ function SegmentList({
                 回到视频
               </button>
             </div>
-            <div style={styles.segmentText}>{segment.rawText}</div>
+            <div style={styles.segmentText}>{segment.normalizedText}</div>
+            <details style={styles.rawDetails}>
+              <summary style={styles.rawSummary}>查看原文</summary>
+              <div style={styles.rawText}>{segment.rawText}</div>
+            </details>
           </div>
         ))}
       </div>
@@ -483,6 +578,7 @@ const styles: Record<string, CSSProperties> = {
   sectionBody: { marginTop: "8px", display: "grid", gap: "8px" },
   fileRow: { display: "flex" },
   fileInput: { width: "100%", fontSize: "11px", color: "#43535e" },
+  selectedFile: { margin: 0, color: "#43535e", fontSize: "11px", wordBreak: "break-all" },
   hint: { margin: 0, color: "#7a8791", fontSize: "11px", lineHeight: 1.5 },
   muted: { margin: 0, color: "#7a8791", fontSize: "11px", lineHeight: 1.5 },
   pendingText: { margin: 0, color: "#8a5a00", fontSize: "12px" },
@@ -521,6 +617,16 @@ const styles: Record<string, CSSProperties> = {
   issueList: { display: "grid", gap: "3px" },
   issueRow: { display: "grid", gridTemplateColumns: "auto 1fr", gap: "6px", fontSize: "11px" },
   issueCode: { color: "#a12b23", fontFamily: "Consolas, monospace", fontSize: "10px" },
+  issueToggle: {
+    justifySelf: "start",
+    border: "1px dashed #cfe0e3",
+    background: "transparent",
+    color: "#0f6f7a",
+    borderRadius: "6px",
+    padding: "2px 6px",
+    fontSize: "10px",
+    cursor: "pointer",
+  },
   segmentBlock: { display: "grid", gap: "5px" },
   segmentHeader: {
     display: "flex",
@@ -551,6 +657,19 @@ const styles: Record<string, CSSProperties> = {
   segmentText: {
     color: "#1f2933",
     fontSize: "11px",
+    lineHeight: 1.5,
+    whiteSpace: "pre-wrap",
+    wordBreak: "break-word",
+  },
+  rawDetails: { marginTop: "1px" },
+  rawSummary: { color: "#7a8791", fontSize: "10px", cursor: "pointer" },
+  rawText: {
+    marginTop: "2px",
+    padding: "4px 6px",
+    borderRadius: "4px",
+    background: "#f4f7f8",
+    color: "#43535e",
+    fontSize: "10px",
     lineHeight: 1.5,
     whiteSpace: "pre-wrap",
     wordBreak: "break-word",
