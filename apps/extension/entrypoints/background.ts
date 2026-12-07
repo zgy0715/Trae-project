@@ -1,20 +1,94 @@
 import type { ExtensionInfo } from "@knowflow/contracts";
 
-const PHASE = "2026-12-09-phase2-local";
+import {
+  clearAuth,
+  createVideo,
+  ExtensionApiError,
+  loadAuth,
+  pairExtension,
+  publicAuth,
+  uploadTranscript,
+  type ExtensionRequest,
+  type ExtensionResponse,
+} from "../lib/extension-auth";
+
+const PHASE = "2026-12-09-task-b";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+function ok(data: unknown): ExtensionResponse {
+  return { ok: true, data };
+}
+
+function fail(error: unknown): ExtensionResponse {
+  if (error instanceof ExtensionApiError) {
+    return { ok: false, error: { code: error.code, message: error.message } };
+  }
+  return {
+    ok: false,
+    error: {
+      code: "INTERNAL_ERROR",
+      message: error instanceof Error ? error.message : "扩展请求失败。",
+    },
+  };
+}
+
+async function handleRequest(message: ExtensionRequest): Promise<ExtensionResponse> {
+  switch (message.type) {
+    case "GET_AUTH_STATUS": {
+      return ok(publicAuth(await loadAuth()));
+    }
+    case "PAIR_EXTENSION": {
+      const auth = await pairExtension(
+        message.apiBaseUrl,
+        message.code,
+        message.clientName,
+        message.extensionVersion,
+      );
+      return ok(publicAuth(auth));
+    }
+    case "DISCONNECT_EXTENSION": {
+      await clearAuth();
+      return ok({ connected: false });
+    }
+    case "UPLOAD_SUBTITLE": {
+      const auth = await loadAuth();
+      if (!auth) {
+        return {
+          ok: false,
+          error: {
+            code: "NOT_PAIRED",
+            message: "扩展尚未配对，请先在 Web 生成配对码并在面板完成配对。",
+          },
+        };
+      }
+      const video = await createVideo(auth, message.context);
+      const track = await uploadTranscript(auth, video.videoId, message.track);
+      return ok({
+        videoId: video.videoId,
+        videoIsNew: video.isNew,
+        trackId: track.trackId,
+        segmentCount: track.segmentCount,
+        trackIsNew: track.isNew,
+      });
+    }
+    default:
+      return {
+        ok: false,
+        error: { code: "UNKNOWN_MESSAGE", message: "未知扩展消息。" },
+      };
+  }
+}
+
 /**
- * MV3 Background（最小实现）。
- *
- * 阶段 2 仍只提供扩展信息查询；字幕解析与 seek 都在 Content Script 本地完成。
- * 不保存任何密钥或令牌，不接入 API。
+ * MV3 Background：唯一持有扩展令牌并调用 FastAPI 的地方。
+ * Content Script 只发送页面上下文/字幕草稿，不接触令牌。
  */
 export default defineBackground(() => {
   browser.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
-    if (!isRecord(message)) {
+    if (!isRecord(message) || typeof message.type !== "string") {
       return false;
     }
 
@@ -24,8 +98,12 @@ export default defineBackground(() => {
         phase: PHASE,
       };
       sendResponse({ data: info, requestId: message.requestId ?? null });
+      return false;
     }
 
-    return false;
+    void handleRequest(message as ExtensionRequest)
+      .then(sendResponse)
+      .catch((error: unknown) => sendResponse(fail(error)));
+    return true;
   });
 });

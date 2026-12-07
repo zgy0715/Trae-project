@@ -150,7 +150,7 @@ export function KnowFlowPanel() {
         <header style={styles.header}>
           <div>
             <div style={styles.brand}>KnowFlow</div>
-            <div style={styles.subtitle}>阶段 2 · 字幕与 Seek 验证</div>
+            <div style={styles.subtitle}>阶段 2 · 字幕、Seek 与账号同步</div>
           </div>
           <button type="button" style={styles.collapseButton} onClick={() => setCollapsed(true)}>
             收起
@@ -201,7 +201,7 @@ export function KnowFlowPanel() {
           <strong style={styles.guardTitle}>分析提交</strong>
           <span>
             {panelState.guard.allowed
-              ? "身份已确认；本阶段不提交分析，仅做本地字幕与 seek 验证。"
+              ? "身份已确认；本阶段只做本地验证与字幕保存，不提交 AI 分析。"
               : panelState.guard.message}
           </span>
         </div>
@@ -218,8 +218,8 @@ export function KnowFlowPanel() {
         </footer>
 
         <p style={styles.note}>
-          BV、分 P 与 SPA 身份已通过真实 B 站样本验证；CID 获取尚未实现。本轮仅做本地字幕与
-          seek 验证，不上传字幕、不提交 AI 分析。
+          BV、分 P 与 SPA 身份已通过真实 B 站样本验证；CID 获取尚未实现。字幕与 seek
+          用于本地验证；字幕只在你明确点击后上传，不自动提交 AI 分析。
         </p>
       </section>
     </>

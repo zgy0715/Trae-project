@@ -218,6 +218,95 @@ button.secondary:hover {
   line-height: 1.6;
 }
 
+.error-text {
+  margin: 0;
+  color: #a12b23;
+  font-size: 12px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.stack {
+  display: grid;
+  gap: 10px;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: #43535e;
+}
+
+.field input {
+  font: inherit;
+  width: 100%;
+  border: 1px solid #c8d4dc;
+  border-radius: 8px;
+  padding: 7px 9px;
+  color: #1f2933;
+  background: #ffffff;
+}
+
+.field input:focus {
+  outline: 2px solid #9fd3d8;
+  border-color: #0f6f7a;
+}
+
+.code-box {
+  display: grid;
+  gap: 3px;
+  padding: 10px;
+  border-radius: 10px;
+  background: #eef7f5;
+  border: 1px solid #bfe3dd;
+}
+
+.code {
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: #0b6b5f;
+}
+
+.token-list {
+  display: grid;
+  gap: 8px;
+}
+
+.token-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed #e1e9ec;
+}
+
+.token-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.token-row > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.token-row strong {
+  font-size: 13px;
+  color: #1f2933;
+  word-break: break-word;
+}
+
+.token-row button {
+  flex: none;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
 .footer {
   margin-top: 28px;
   display: grid;

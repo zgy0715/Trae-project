@@ -2,6 +2,12 @@ import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties } fro
 
 import type { VideoContextSession } from "../lib/video-context-session";
 import {
+  contextToPayload,
+  trackToPayload,
+  type ExtensionResponse,
+  type PublicAuth,
+} from "../lib/extension-auth";
+import {
   LocalSeekController,
   type LocalSeekResult,
   type SeekablePlayer,
@@ -142,6 +148,18 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
     name: string;
     size: number;
   } | null>(null);
+  const [authInfo, setAuthInfo] = useState<PublicAuth | { connected: false } | null>(null);
+  const [apiBaseUrl, setApiBaseUrl] = useState("http://127.0.0.1:8000/api/v1");
+  const [pairingCode, setPairingCode] = useState("");
+  const [serverBusy, setServerBusy] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [uploadResult, setUploadResult] = useState<{
+    videoId: string;
+    trackId: string;
+    segmentCount: number;
+    videoIsNew: boolean;
+    trackIsNew: boolean;
+  } | null>(null);
   const mountedRef = useRef(true);
   const seekEpochRef = useRef(0);
 
@@ -168,6 +186,149 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
   }, [track?.trackHash]);
 
   const hasIdentity = Boolean(session.currentContext);
+
+  const refreshAuthStatus = async () => {
+    try {
+      const response = (await browser.runtime.sendMessage({
+        type: "GET_AUTH_STATUS",
+        requestId: crypto.randomUUID(),
+      })) as ExtensionResponse;
+      if (response?.ok) {
+        setAuthInfo(response.data as PublicAuth | { connected: false });
+      } else {
+        setAuthInfo({ connected: false });
+      }
+    } catch {
+      setAuthInfo({ connected: false });
+    }
+  };
+
+  useEffect(() => {
+    void refreshAuthStatus();
+  }, []);
+
+  const handlePair = async () => {
+    if (!pairingCode.trim()) {
+      return;
+    }
+    setServerBusy(true);
+    setServerError(null);
+    try {
+      const response = (await browser.runtime.sendMessage({
+        type: "PAIR_EXTENSION",
+        requestId: crypto.randomUUID(),
+        apiBaseUrl,
+        code: pairingCode.trim(),
+        clientName: "KnowFlow Chrome",
+        extensionVersion: browser.runtime.getManifest().version,
+      })) as ExtensionResponse;
+      if (!mountedRef.current) {
+        return;
+      }
+      if (!response.ok) {
+        setServerError(
+          `${response.error?.code ?? "PAIR_FAILED"}：${response.error?.message ?? "配对失败"}`,
+        );
+        return;
+      }
+      setAuthInfo(response.data as PublicAuth);
+      setPairingCode("");
+    } catch (error) {
+      if (mountedRef.current) {
+        setServerError(error instanceof Error ? error.message : "配对失败");
+      }
+    } finally {
+      if (mountedRef.current) {
+        setServerBusy(false);
+      }
+    }
+  };
+
+  const handleDisconnect = async () => {
+    setServerBusy(true);
+    setServerError(null);
+    try {
+      await browser.runtime.sendMessage({
+        type: "DISCONNECT_EXTENSION",
+        requestId: crypto.randomUUID(),
+      });
+      if (mountedRef.current) {
+        setAuthInfo({ connected: false });
+        setUploadResult(null);
+      }
+    } catch (error) {
+      if (mountedRef.current) {
+        setServerError(error instanceof Error ? error.message : "断开失败");
+      }
+    } finally {
+      if (mountedRef.current) {
+        setServerBusy(false);
+      }
+    }
+  };
+
+  const handleUpload = async () => {
+    if (
+      draftState.status !== "ready" ||
+      !trackIdentity ||
+      !session.currentContext
+    ) {
+      return;
+    }
+    const readyTrack = draftState.track;
+    const identity = captureIdentity(session);
+    if (
+      !identity ||
+      identity.generation !== trackIdentity.generation ||
+      identity.pageVideoKey !== trackIdentity.pageVideoKey
+    ) {
+      setServerError("页面身份已变化，拒绝上传旧字幕。");
+      return;
+    }
+    setServerBusy(true);
+    setServerError(null);
+    setUploadResult(null);
+    try {
+      const response = (await browser.runtime.sendMessage({
+        type: "UPLOAD_SUBTITLE",
+        requestId: crypto.randomUUID(),
+        context: contextToPayload(session.currentContext),
+        track: trackToPayload(readyTrack, draftState.fileName),
+      })) as ExtensionResponse;
+      if (!mountedRef.current) {
+        return;
+      }
+      const current = captureIdentity(session);
+      if (
+        !current ||
+        current.generation !== trackIdentity.generation ||
+        current.pageVideoKey !== trackIdentity.pageVideoKey
+      ) {
+        return;
+      }
+      if (!response.ok) {
+        setServerError(
+          `${response.error?.code ?? "UPLOAD_FAILED"}：${response.error?.message ?? "上传失败"}`,
+        );
+        return;
+      }
+      setUploadResult(response.data as {
+        videoId: string;
+        trackId: string;
+        segmentCount: number;
+        videoIsNew: boolean;
+        trackIsNew: boolean;
+      });
+    } catch (error) {
+      if (mountedRef.current) {
+        setServerError(error instanceof Error ? error.message : "上传失败");
+      }
+    } finally {
+      if (mountedRef.current) {
+        setServerBusy(false);
+      }
+    }
+  };
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
@@ -485,6 +646,96 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
               </div>
             )}
           </div>
+
+          <div style={styles.serverBox}>
+            <div style={styles.serverTitle}>服务端保存（Task B）</div>
+            {authInfo === null && <p style={styles.muted}>正在检查扩展配对状态…</p>}
+
+            {authInfo && authInfo.connected && (
+              <div style={styles.serverStack}>
+                <p style={styles.serverLine}>
+                  已配对：{authInfo.clientName} · token {authInfo.tokenId.slice(0, 8)}…
+                </p>
+                <button
+                  type="button"
+                  style={styles.smallButton}
+                  onClick={handleDisconnect}
+                  disabled={serverBusy}
+                >
+                  断开扩展
+                </button>
+              </div>
+            )}
+
+            {authInfo && !authInfo.connected && (
+              <div style={styles.serverStack}>
+                <p style={styles.hint}>
+                  先在 Web 登录并生成一次性配对码，再在这里填写 API 地址和配对码。
+                </p>
+                <label style={styles.serverField}>
+                  <span>API 地址</span>
+                  <input
+                    value={apiBaseUrl}
+                    onChange={(event) => setApiBaseUrl(event.currentTarget.value)}
+                    style={styles.serverInput}
+                    spellCheck={false}
+                  />
+                </label>
+                <label style={styles.serverField}>
+                  <span>配对码</span>
+                  <input
+                    value={pairingCode}
+                    onChange={(event) => setPairingCode(event.currentTarget.value)}
+                    style={styles.serverInput}
+                    placeholder="Web 生成的 8 位配对码"
+                    spellCheck={false}
+                  />
+                </label>
+                <button
+                  type="button"
+                  style={styles.primaryButton}
+                  onClick={handlePair}
+                  disabled={serverBusy || !pairingCode.trim()}
+                >
+                  配对扩展
+                </button>
+              </div>
+            )}
+
+            {track && track.quality.status !== "unusable" && (
+              <div style={styles.serverStack}>
+                <button
+                  type="button"
+                  style={styles.primaryButton}
+                  onClick={handleUpload}
+                  disabled={serverBusy || !authInfo?.connected}
+                >
+                  {serverBusy ? "上传中…" : "保存字幕到服务端"}
+                </button>
+                <p style={styles.hint}>
+                  只在你明确点击后上传；未配对会明确失败。不会自动提交 AI 分析。
+                </p>
+              </div>
+            )}
+
+            {track?.quality.status === "unusable" && (
+              <p style={styles.errorText}>字幕质量不可用，禁止上传为证据。</p>
+            )}
+
+            {uploadResult && (
+              <div style={styles.uploadResult}>
+                <div>video_id：{uploadResult.videoId}</div>
+                <div>track_id：{uploadResult.trackId}</div>
+                <div>
+                  片段 {uploadResult.segmentCount} · 视频
+                  {uploadResult.videoIsNew ? "新建" : "复用"} · 字幕
+                  {uploadResult.trackIsNew ? "新建" : "复用"}
+                </div>
+              </div>
+            )}
+
+            {serverError && <p style={styles.errorText}>{serverError}</p>}
+          </div>
         </div>
       )}
     </section>
@@ -740,6 +991,35 @@ const styles: Record<string, CSSProperties> = {
     borderCollapse: "collapse",
     fontSize: "10px",
     tableLayout: "fixed",
+  },
+  serverBox: {
+    marginTop: "4px",
+    paddingTop: "8px",
+    borderTop: "1px dashed #d9e2e8",
+    display: "grid",
+    gap: "6px",
+  },
+  serverTitle: { fontSize: "12px", fontWeight: 700, color: "#0f6f7a" },
+  serverStack: { display: "grid", gap: "6px" },
+  serverLine: { margin: 0, color: "#43535e", fontSize: "11px", wordBreak: "break-all" },
+  serverField: { display: "grid", gap: "2px", color: "#61707b", fontSize: "10px" },
+  serverInput: {
+    width: "100%",
+    border: "1px solid #c8d4dc",
+    borderRadius: "6px",
+    padding: "5px 7px",
+    fontSize: "11px",
+    color: "#1f2933",
+  },
+  uploadResult: {
+    display: "grid",
+    gap: "2px",
+    padding: "7px 9px",
+    borderRadius: "8px",
+    background: "#eef7f5",
+    color: "#0b6b5f",
+    fontSize: "10px",
+    wordBreak: "break-all",
   },
   th: {
     textAlign: "left",
