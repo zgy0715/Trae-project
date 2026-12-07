@@ -90,7 +90,8 @@ export function App() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [pairing, setPairing] = useState<PairingCode | null>(null);
   const [tokens, setTokens] = useState<ExtensionTokenInfo[]>([]);
-  const [extensionBusy, setExtensionBusy] = useState(false);
+  const [pairingBusy, setPairingBusy] = useState(false);
+  const [revokingTokenId, setRevokingTokenId] = useState<string | null>(null);
   const [extensionError, setExtensionError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -195,7 +196,7 @@ export function App() {
   };
 
   const handleCreatePairingCode = async () => {
-    setExtensionBusy(true);
+    setPairingBusy(true);
     setExtensionError(null);
     try {
       const data = await createPairingCode();
@@ -205,12 +206,12 @@ export function App() {
     } catch (error) {
       setExtensionError(errorMessage(error));
     } finally {
-      setExtensionBusy(false);
+      setPairingBusy(false);
     }
   };
 
   const handleRevokeToken = async (tokenId: string) => {
-    setExtensionBusy(true);
+    setRevokingTokenId(tokenId);
     setExtensionError(null);
     try {
       await revokeExtensionToken(tokenId);
@@ -218,7 +219,7 @@ export function App() {
     } catch (error) {
       setExtensionError(errorMessage(error));
     } finally {
-      setExtensionBusy(false);
+      setRevokingTokenId(null);
     }
   };
 
@@ -300,8 +301,8 @@ export function App() {
             <p className="muted">登录后可生成一次性配对码，供浏览器扩展换取令牌。</p>
           ) : (
             <div className="stack">
-              <button type="button" onClick={handleCreatePairingCode} disabled={extensionBusy}>
-                {extensionBusy ? "处理中…" : "生成配对码"}
+              <button type="button" onClick={handleCreatePairingCode} disabled={pairingBusy}>
+                {pairingBusy ? "处理中…" : "生成配对码"}
               </button>
               {pairing && (
                 <div className="code-box">
@@ -326,9 +327,9 @@ export function App() {
                         type="button"
                         className="secondary"
                         onClick={() => handleRevokeToken(token.token_id)}
-                        disabled={extensionBusy}
+                        disabled={revokingTokenId === token.token_id}
                       >
-                        撤销
+                        {revokingTokenId === token.token_id ? "撤销中…" : "撤销"}
                       </button>
                     )}
                   </div>

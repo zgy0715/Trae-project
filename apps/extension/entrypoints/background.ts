@@ -64,15 +64,23 @@ async function handleRequest(message: ExtensionRequest): Promise<ExtensionRespon
           },
         };
       }
-      const video = await createVideo(auth, message.context);
-      const track = await uploadTranscript(auth, video.videoId, message.track);
-      return ok({
-        videoId: video.videoId,
-        videoIsNew: video.isNew,
-        trackId: track.trackId,
-        segmentCount: track.segmentCount,
-        trackIsNew: track.isNew,
-      });
+      try {
+        const video = await createVideo(auth, message.context);
+        const track = await uploadTranscript(auth, video.videoId, message.track);
+        return ok({
+          videoId: video.videoId,
+          videoIsNew: video.isNew,
+          trackId: track.trackId,
+          segmentCount: track.segmentCount,
+          trackIsNew: track.isNew,
+        });
+      } catch (error) {
+        // D-14：令牌被撤销后本地不能继续显示“已配对”。
+        if (error instanceof ExtensionApiError && error.status === 401) {
+          await clearAuth();
+        }
+        throw error;
+      }
     }
     default:
       return {

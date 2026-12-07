@@ -307,6 +307,9 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
         return;
       }
       if (!response.ok) {
+        if (response.error?.code === "TOKEN_REVOKED") {
+          setAuthInfo({ connected: false });
+        }
         setServerError(
           `${response.error?.code ?? "UPLOAD_FAILED"}：${response.error?.message ?? "上传失败"}`,
         );
