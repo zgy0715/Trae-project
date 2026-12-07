@@ -1,0 +1,443 @@
+export interface SeekIdentity {
+  generation: number;
+  pageVideoKey: string;
+}
+
+/** HTMLVideoElement 的可测试结构子集。 */
+export interface SeekablePlayer {
+  currentTime: number;
+  duration: number;
+  readyState: number;
+  paused: boolean;
+  isConnected: boolean;
+  seeking?: boolean;
+  addEventListener(type: "seeked", listener: () => void): void;
+  removeEventListener(type: "seeked", listener: () => void): void;
+}
+
+export type SeekReason =
+  | "PLAYER_NOT_FOUND"
+  | "PLAYER_NOT_READY"
+  | "INVALID_TARGET"
+  | "TARGET_OUT_OF_RANGE"
+  | "PLAYER_REPLACED"
+  | "TIMEOUT"
+  | "VIDEO_CONTEXT_MISMATCH"
+  | "STALE_REQUEST"
+  | "SEEK_FAILED"
+  | "TOLERANCE_EXCEEDED";
+
+export interface LocalSeekResult {
+  requestId: number;
+  generation: number;
+  pageVideoKey: string;
+  targetSeconds: number;
+  /** 浏览器完成 seek 并稳定回读；不代表误差达标。 */
+  completed: boolean;
+  actualSeconds: number | null;
+  errorSeconds: number | null;
+  withinTolerance: boolean;
+  identityMatched: boolean;
+  /** generation/pageVideoKey 匹配之外，requestId 仍是该类最新。 */
+  requestCurrent: boolean;
+  success: boolean;
+  reason: SeekReason | null;
+}
+
+export interface SeekControllerDeps {
+  resolvePlayer: () => SeekablePlayer | null;
+  getIdentity: () => SeekIdentity | null;
+  pollIntervalMs?: number;
+  timeoutMs?: number;
+}
+
+export const SEEK_TOLERANCE_SECONDS = 1.5;
+export const SEEK_TIME_EPSILON_SECONDS = 0.001;
+export const SEEK_POLL_INTERVAL_MS = 25;
+export const SEEK_TIMEOUT_MS = 3000;
+
+interface QueuedRequest {
+  requestId: number;
+  targetSeconds: number;
+  identity: SeekIdentity;
+  resolve: (result: LocalSeekResult) => void;
+}
+
+interface SeekWaitResult {
+  completed: boolean;
+  actualSeconds: number | null;
+  reason: SeekReason | null;
+}
+
+/**
+ * 本地 seek 控制器。
+ *
+ * - 每次请求捕获 generation + pageVideoKey，并分配单调递增 requestId；
+ * - 同页连续请求 last-request-wins：旧请求必须等当前物理 seek 结束后才执行最新请求；
+ * - 旧请求即使物理落点准确，也以 requestCurrent=false / STALE_REQUEST 返回。
+ */
+export class LocalSeekController {
+  private latestRequestId = 0;
+  private active: QueuedRequest | null = null;
+  private pending: QueuedRequest | null = null;
+  private readonly pollIntervalMs: number;
+  private readonly timeoutMs: number;
+
+  constructor(private readonly deps: SeekControllerDeps) {
+    this.pollIntervalMs = deps.pollIntervalMs ?? SEEK_POLL_INTERVAL_MS;
+    this.timeoutMs = deps.timeoutMs ?? SEEK_TIMEOUT_MS;
+  }
+
+  get latestId(): number {
+    return this.latestRequestId;
+  }
+
+  isLatestRequest(requestId: number): boolean {
+    return requestId === this.latestRequestId;
+  }
+
+  /** 身份改变、组件卸载或重新选择文件时调用。 */
+  invalidate(): void {
+    this.latestRequestId += 1;
+    if (this.pending) {
+      const queued = this.pending;
+      this.pending = null;
+      queued.resolve(this.staleResult(queued));
+    }
+  }
+
+  seek(
+    targetSeconds: number,
+    expectedIdentity?: SeekIdentity | null,
+  ): Promise<LocalSeekResult> {
+    const requestId = this.latestRequestId + 1;
+    this.latestRequestId = requestId;
+    const currentIdentity = this.deps.getIdentity();
+    const identity = expectedIdentity ?? currentIdentity;
+
+    if (
+      expectedIdentity &&
+      (!currentIdentity || !this.identityMatchesIdentity(expectedIdentity, currentIdentity))
+    ) {
+      return Promise.resolve({
+        requestId,
+        generation: expectedIdentity.generation,
+        pageVideoKey: expectedIdentity.pageVideoKey,
+        targetSeconds,
+        completed: false,
+        actualSeconds: null,
+        errorSeconds: null,
+        withinTolerance: false,
+        identityMatched: false,
+        requestCurrent: true,
+        success: false,
+        reason: "VIDEO_CONTEXT_MISMATCH",
+      });
+    }
+
+    if (!identity) {
+      return Promise.resolve({
+        requestId,
+        generation: 0,
+        pageVideoKey: "",
+        targetSeconds,
+        completed: false,
+        actualSeconds: null,
+        errorSeconds: null,
+        withinTolerance: false,
+        identityMatched: false,
+        requestCurrent: true,
+        success: false,
+        reason: "VIDEO_CONTEXT_MISMATCH",
+      });
+    }
+
+    if (this.pending) {
+      const superseded = this.pending;
+      this.pending = null;
+      superseded.resolve(this.staleResult(superseded));
+    }
+
+    return new Promise<LocalSeekResult>((resolve) => {
+      const queued: QueuedRequest = {
+        requestId,
+        targetSeconds,
+        identity,
+        resolve,
+      };
+
+      if (this.active) {
+        this.pending = queued;
+        return;
+      }
+      void this.run(queued);
+    });
+  }
+
+  private async run(queued: QueuedRequest): Promise<void> {
+    this.active = queued;
+    let result: LocalSeekResult;
+    try {
+      result = await this.perform(queued);
+    } catch {
+      result = this.failureResult(queued, "SEEK_FAILED");
+    }
+    queued.resolve(result);
+    this.active = null;
+
+    const next = this.pending;
+    this.pending = null;
+    if (next) {
+      void this.run(next);
+    }
+  }
+
+  private async perform(queued: QueuedRequest): Promise<LocalSeekResult> {
+    const identity = queued.identity;
+    const build = (partial: Partial<LocalSeekResult>): LocalSeekResult => ({
+      requestId: queued.requestId,
+      generation: identity.generation,
+      pageVideoKey: identity.pageVideoKey,
+      targetSeconds: queued.targetSeconds,
+      completed: false,
+      actualSeconds: null,
+      errorSeconds: null,
+      withinTolerance: false,
+      identityMatched: this.identityMatches(identity),
+      requestCurrent: this.latestRequestId === queued.requestId,
+      success: false,
+      reason: null,
+      ...partial,
+    });
+
+    if (!Number.isFinite(queued.targetSeconds) || queued.targetSeconds < 0) {
+      return build({ reason: "INVALID_TARGET" });
+    }
+
+    const player = this.deps.resolvePlayer();
+    if (!player) {
+      return build({ reason: "PLAYER_NOT_FOUND" });
+    }
+    if (player.readyState < 1) {
+      return build({ reason: "PLAYER_NOT_READY" });
+    }
+    if (
+      Number.isFinite(player.duration) &&
+      player.duration > 0 &&
+      queued.targetSeconds > player.duration
+    ) {
+      return build({ reason: "TARGET_OUT_OF_RANGE" });
+    }
+    if (!this.identityMatches(identity)) {
+      return build({ reason: "VIDEO_CONTEXT_MISMATCH", identityMatched: false });
+    }
+    if (!player.isConnected || this.deps.resolvePlayer() !== player) {
+      return build({ reason: "PLAYER_REPLACED" });
+    }
+
+    const alreadyAtTarget =
+      !player.seeking &&
+      Math.abs(player.currentTime - queued.targetSeconds) <=
+        SEEK_TIME_EPSILON_SECONDS;
+
+    try {
+      if (!alreadyAtTarget) {
+        player.currentTime = queued.targetSeconds;
+      }
+    } catch {
+      return build({ reason: "SEEK_FAILED" });
+    }
+
+    const wait = await this.waitForSeek(player, queued);
+    const actualSeconds = wait.actualSeconds;
+    const errorSeconds =
+      actualSeconds === null ? null : Math.abs(actualSeconds - queued.targetSeconds);
+    const identityMatched = this.identityMatches(identity);
+    const requestCurrent = this.latestRequestId === queued.requestId;
+    const withinTolerance =
+      errorSeconds !== null && errorSeconds <= SEEK_TOLERANCE_SECONDS;
+
+    let reason: SeekReason | null = null;
+    if (!requestCurrent) {
+      reason = "STALE_REQUEST";
+    } else if (!identityMatched) {
+      reason = "VIDEO_CONTEXT_MISMATCH";
+    } else if (!wait.completed) {
+      reason = wait.reason ?? "TIMEOUT";
+    } else if (actualSeconds === null) {
+      reason = "SEEK_FAILED";
+    } else if (!withinTolerance) {
+      reason = "TOLERANCE_EXCEEDED";
+    }
+
+    const success =
+      requestCurrent &&
+      identityMatched &&
+      wait.completed &&
+      actualSeconds !== null &&
+      errorSeconds !== null &&
+      withinTolerance;
+
+    return build({
+      completed: wait.completed,
+      actualSeconds,
+      errorSeconds,
+      withinTolerance,
+      identityMatched,
+      requestCurrent,
+      success,
+      reason: success ? null : reason,
+    });
+  }
+
+  private waitForSeek(
+    player: SeekablePlayer,
+    queued: QueuedRequest,
+  ): Promise<SeekWaitResult> {
+    return new Promise<SeekWaitResult>((resolve) => {
+      let settled = false;
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
+      let pollId: ReturnType<typeof setTimeout> | undefined;
+
+      const finish = (
+        completed: boolean,
+        reason: SeekReason | null,
+        actualSeconds?: number | null,
+      ): void => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        player.removeEventListener("seeked", onSeeked);
+        if (timeoutId !== undefined) {
+          clearTimeout(timeoutId);
+        }
+        if (pollId !== undefined) {
+          clearTimeout(pollId);
+        }
+        const current =
+          actualSeconds === undefined
+            ? player.currentTime
+            : actualSeconds;
+        resolve({
+          completed,
+          actualSeconds:
+            current !== null && Number.isFinite(current) ? current : null,
+          reason,
+        });
+      };
+
+      const checkEnvironment = (): boolean => {
+        if (!player.isConnected || this.deps.resolvePlayer() !== player) {
+          finish(false, "PLAYER_REPLACED", null);
+          return false;
+        }
+        if (!this.identityMatches(queued.identity)) {
+          finish(false, "VIDEO_CONTEXT_MISMATCH", null);
+          return false;
+        }
+        return true;
+      };
+
+      const onSeeked = (): void => {
+        setTimeout(() => {
+          if (checkEnvironment()) {
+            finish(true, null);
+          }
+        }, 0);
+      };
+
+      if (
+        !player.seeking &&
+        Math.abs(player.currentTime - queued.targetSeconds) <=
+          SEEK_TIME_EPSILON_SECONDS
+      ) {
+        setTimeout(() => {
+          if (checkEnvironment()) {
+            finish(true, null);
+          }
+        }, 0);
+        return;
+      }
+
+      player.addEventListener("seeked", onSeeked);
+      timeoutId = setTimeout(() => {
+        if (checkEnvironment()) {
+          finish(false, "TIMEOUT");
+        }
+      }, this.timeoutMs);
+
+      const poll = (): void => {
+        if (settled) {
+          return;
+        }
+        if (!checkEnvironment()) {
+          return;
+        }
+        if (!player.seeking) {
+          finish(true, null);
+          return;
+        }
+        pollId = setTimeout(poll, this.pollIntervalMs);
+      };
+
+      pollId = setTimeout(poll, this.pollIntervalMs);
+    });
+  }
+
+  private identityMatches(identity: SeekIdentity): boolean {
+    const current = this.deps.getIdentity();
+    return (
+      current !== null &&
+      current.generation === identity.generation &&
+      current.pageVideoKey === identity.pageVideoKey
+    );
+  }
+
+  private identityMatchesIdentity(
+    left: SeekIdentity,
+    right: SeekIdentity,
+  ): boolean {
+    return (
+      left.generation === right.generation &&
+      left.pageVideoKey === right.pageVideoKey
+    );
+  }
+
+  private staleResult(queued: QueuedRequest): LocalSeekResult {
+    return {
+      requestId: queued.requestId,
+      generation: queued.identity.generation,
+      pageVideoKey: queued.identity.pageVideoKey,
+      targetSeconds: queued.targetSeconds,
+      completed: false,
+      actualSeconds: null,
+      errorSeconds: null,
+      withinTolerance: false,
+      identityMatched: this.identityMatches(queued.identity),
+      requestCurrent: false,
+      success: false,
+      reason: "STALE_REQUEST",
+    };
+  }
+
+  private failureResult(
+    queued: QueuedRequest,
+    reason: SeekReason,
+  ): LocalSeekResult {
+    return {
+      requestId: queued.requestId,
+      generation: queued.identity.generation,
+      pageVideoKey: queued.identity.pageVideoKey,
+      targetSeconds: queued.targetSeconds,
+      completed: false,
+      actualSeconds: null,
+      errorSeconds: null,
+      withinTolerance: false,
+      identityMatched: this.identityMatches(queued.identity),
+      requestCurrent: this.latestRequestId === queued.requestId,
+      success: false,
+      reason,
+    };
+  }
+}

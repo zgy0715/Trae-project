@@ -10,6 +10,7 @@ import { pageObservationSignature, readPageObservation } from "../adapters/bilib
 import { createBilibiliAdapter } from "../adapters/bilibili";
 import type { IdentityResolution } from "../adapters/types";
 import { VideoContextSession } from "../lib/video-context-session";
+import { LocalValidationSection } from "./LocalValidationSection";
 
 const adapter = createBilibiliAdapter();
 
@@ -149,7 +150,7 @@ export function KnowFlowPanel() {
         <header style={styles.header}>
           <div>
             <div style={styles.brand}>KnowFlow</div>
-            <div style={styles.subtitle}>阶段 1 · 视频身份识别</div>
+            <div style={styles.subtitle}>阶段 2 · 字幕与 Seek 验证</div>
           </div>
           <button type="button" style={styles.collapseButton} onClick={() => setCollapsed(true)}>
             收起
@@ -200,10 +201,15 @@ export function KnowFlowPanel() {
           <strong style={styles.guardTitle}>分析提交</strong>
           <span>
             {panelState.guard.allowed
-              ? "身份已确认，可在下一阶段接入服务端后提交。"
+              ? "身份已确认；本阶段不提交分析，仅做本地字幕与 seek 验证。"
               : panelState.guard.message}
           </span>
         </div>
+
+        <LocalValidationSection
+          key={`${panelState.generation}:${panelState.context?.pageVideoKey ?? "none"}`}
+          session={sessionRef.current}
+        />
 
         <footer style={styles.footer}>
           <span>扩展 v{version}</span>
@@ -212,8 +218,8 @@ export function KnowFlowPanel() {
         </footer>
 
         <p style={styles.note}>
-          本阶段只验证页面识别，不会向任何服务端提交视频或分析。真实 B
-          站页面与 CID 尚未完成人工验证。
+          BV、分 P 与 SPA 身份已通过真实 B 站样本验证；CID 获取尚未实现。本轮仅做本地字幕与
+          seek 验证，不上传字幕、不提交 AI 分析。
         </p>
       </section>
     </>
@@ -251,7 +257,7 @@ const styles: Record<string, CSSProperties> = {
     borderRadius: "12px",
     boxShadow: "0 8px 24px rgba(15, 42, 56, 0.12)",
     padding: "14px",
-    width: "340px",
+    width: "360px",
   },
   header: { display: "flex", justifyContent: "space-between", alignItems: "flex-start" },
   brand: { fontSize: "16px", fontWeight: 700, color: "#0f6f7a", letterSpacing: "0.2px" },

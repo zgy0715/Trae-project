@@ -30,7 +30,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title="KnowFlow API",
         version="0.1.0",
-        description="KnowFlow 视频学习原型后端（阶段 1：工程骨架）",
+        description="KnowFlow 视频学习原型后端（阶段 2：仍只有健康检查骨架）",
         lifespan=lifespan,
     )
     app.state.settings = resolved_settings

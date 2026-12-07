@@ -12,6 +12,7 @@
     "adapters/**/*",
     "components/**/*",
     "lib/**/*",
+    "test-fixtures/**/*",
     "wxt.config.ts",
     "vitest.config.ts",
     ".wxt/**/*"

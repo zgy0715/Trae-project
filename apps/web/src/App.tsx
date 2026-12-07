@@ -23,15 +23,16 @@ type HealthState =
 const BUILT_ITEMS = [
   {
     title: "apps/extension",
-    detail: "WXT + React + TypeScript + MV3；B 站 BV/分 P 识别、SPA 状态失效、Shadow DOM 面板",
+    detail:
+      "WXT + React + TypeScript + MV3；B 站 BV/分 P/SPA 身份已真实验证；本阶段增加本地 SRT/VTT 解析与 HTML5 seek 自动化验证",
   },
   {
     title: "apps/web",
-    detail: "React + TypeScript + Vite；本页只验证 Web 启动与 API 连通，尚未实现业务页面",
+    detail: "React + TypeScript + Vite；本页只验证 Web 启动与 API 连通，业务页面尚未实现",
   },
   {
     title: "server",
-    detail: "FastAPI + SQLAlchemy + SQLite；提供 /api/v1/health 并执行真实数据库查询",
+    detail: "FastAPI + SQLAlchemy + SQLite；只有健康检查，业务表与 API 尚未实现",
   },
   {
     title: "packages/contracts",
@@ -40,10 +41,10 @@ const BUILT_ITEMS = [
 ];
 
 const NEXT_ITEMS = [
-  "SRT/VTT 字幕解析与证据片段",
   "登录、扩展配对与视频/字幕 API",
+  "服务端字幕落库、异步分析任务与 Worker",
   "AI 导学、章节、卡片与证据校验",
-  "插件播放器 seek 与学习面板",
+  "知识库、2D 图谱、引用问答与手机 Web",
 ];
 
 export function App() {
@@ -88,7 +89,7 @@ export function App() {
           把正在看的课程视频，变成能跳回证据、能持续关联的学习知识库。
         </p>
         <p className="phase-note">
-          当前为 2026-12-08 阶段：工程骨架与 B 站视频身份适配器第一版。业务功能尚未实现。
+          阶段 2：字幕证据与播放器 seek 验证。字幕与 seek 仅用于本地技术验证，业务功能尚未实现。
         </p>
       </header>
 
@@ -131,7 +132,7 @@ export function App() {
                   <dd>{health.data.version}</dd>
                 </div>
                 <div>
-                  <dt>阶段</dt>
+                  <dt>后端阶段</dt>
                   <dd>{health.data.phase}</dd>
                 </div>
                 <div>
@@ -180,8 +181,11 @@ export function App() {
       </main>
 
       <footer className="footer">
-        <span>扩展只读取当前 B 站视频页 DOM，不下载视频、不绕过登录或付费限制。</span>
-        <span>真实 B 站页面与 CID 识别尚未完成人工验证。</span>
+        <span>
+          BV、分 P 与 SPA 身份已通过真实 B 站样本验证；CID 获取尚未实现。当前字幕与 seek
+          能力仅用于本地技术验证，不会自动提交分析。
+        </span>
+        <span>页面可见字幕、账号、AI 分析与知识库业务仍未实现。</span>
       </footer>
     </div>
   );
