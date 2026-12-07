@@ -19,14 +19,26 @@ class FakePlayer implements SeekablePlayer {
   seeking = false;
   readonly play = vi.fn(async () => undefined);
 
+  /** 可选的连续读取序列，用于测试采样窗口后的最终复核。 */
+  readSequence: number[] | null = null;
+  private readIndex = 0;
   private time = 0;
   private readonly seekedListeners = new Set<() => void>();
 
   get currentTime(): number {
+    if (this.readSequence) {
+      const value = this.readSequence[this.readIndex] ?? this.time;
+      this.readIndex += 1;
+      return value;
+    }
     return this.time;
   }
 
   set currentTime(value: number) {
+    // 真实播放器把 currentTime 设为当前值时通常不会进入 seeking；这里同样模拟。
+    if (value === this.time) {
+      return;
+    }
     this.time = value;
     this.seeking = true;
   }
@@ -118,6 +130,7 @@ describe("LocalSeekController", () => {
       positionReached: true,
       mediaReady: true,
       buffering: false,
+      exactLanding: true,
       completed: true,
       actualSeconds: 10,
       errorSeconds: 0,
@@ -143,6 +156,9 @@ describe("LocalSeekController", () => {
     expect(result.positionReached).toBe(false);
     expect(result.mediaReady).toBe(true);
     expect(result.buffering).toBe(false);
+    expect(result.exactLanding).toBe(false);
+    expect(result.targetSeconds).toBe(10);
+    expect(result.actualSeconds).toBe(13);
     expect(result.errorSeconds).toBe(3);
     expect(result.withinTolerance).toBe(false);
     expect(result.success).toBe(false);
@@ -212,6 +228,7 @@ describe("LocalSeekController", () => {
       positionReached: true,
       mediaReady: false,
       buffering: true,
+      exactLanding: true,
       completed: false,
       actualSeconds: 10,
       errorSeconds: 0,
@@ -221,6 +238,108 @@ describe("LocalSeekController", () => {
     });
     expect(player.play).not.toHaveBeenCalled();
     expect(player.paused).toBe(true);
+  });
+
+  it("0.4s 偏差且 seeked 正常时按容差判成功，exactLanding=false", async () => {
+    const { player, controller } = createHarness();
+    const promise = controller.seek(10);
+
+    player.completeSeek(10.4);
+    await settleTimers(100);
+    const result = await promise;
+
+    expect(result).toMatchObject({
+      positionReached: true,
+      mediaReady: true,
+      buffering: false,
+      exactLanding: false,
+      withinTolerance: true,
+      success: true,
+      reason: null,
+    });
+    expect(result.errorSeconds).toBeCloseTo(0.4, 6);
+  });
+
+  it("1.2s 偏差的冷缓冲也按容差判成功", async () => {
+    const { player, controller } = createHarness();
+    const promise = controller.seek(10);
+
+    player.setTimeWhileSeeking(11.2);
+    await settleTimers(100);
+    const result = await promise;
+
+    expect(result).toMatchObject({
+      positionReached: true,
+      mediaReady: false,
+      buffering: true,
+      exactLanding: false,
+      withinTolerance: true,
+      success: true,
+      reason: null,
+    });
+    expect(result.errorSeconds).toBeCloseTo(1.1999999999999993, 6);
+  });
+
+  it("恰好 1.5s 成功，1.5001s 返回 TOLERANCE_EXCEEDED", async () => {
+    const boundary = createHarness();
+    const boundaryPromise = boundary.controller.seek(10);
+    boundary.player.completeSeek(11.5);
+    await settleTimers(100);
+    const boundaryResult = await boundaryPromise;
+
+    expect(boundaryResult.positionReached).toBe(true);
+    expect(boundaryResult.withinTolerance).toBe(true);
+    expect(boundaryResult.success).toBe(true);
+    expect(boundaryResult.reason).toBeNull();
+
+    const over = createHarness();
+    const overPromise = over.controller.seek(10);
+    over.player.completeSeek(11.5001);
+    await settleTimers(100);
+    const overResult = await overPromise;
+
+    expect(overResult.positionReached).toBe(false);
+    expect(overResult.withinTolerance).toBe(false);
+    expect(overResult.success).toBe(false);
+    expect(overResult.exactLanding).toBe(false);
+    expect(overResult.reason).toBe("TOLERANCE_EXCEEDED");
+  });
+
+  it("采样期间在容差内抖动仍按稳定采样判成功", async () => {
+    const { player, controller } = createHarness();
+    const promise = controller.seek(10);
+
+    // 三次采样分别为 +0.3 / -0.3 / +0.2，均在 1.5s 容差内。
+    player.setTimeWhileSeeking(10.3);
+    await settleTimers(25);
+    player.setTimeWhileSeeking(9.7);
+    await settleTimers(25);
+    player.setTimeWhileSeeking(10.2);
+    await settleTimers(25);
+    const result = await promise;
+
+    expect(result.positionReached).toBe(true);
+    expect(result.withinTolerance).toBe(true);
+    expect(result.exactLanding).toBe(false);
+    expect(result.success).toBe(true);
+    expect(result.reason).toBeNull();
+  });
+
+  it("返回前最终复核发现回弹到容差外时判失败", async () => {
+    const { player, controller } = createHarness();
+    const promise = controller.seek(10);
+
+    // 前三次采样都在目标，返回前的最终回读变为 12（误差 2s）。
+    player.readSequence = [10, 10, 10, 12];
+    await settleTimers(100);
+    const result = await promise;
+
+    expect(result.positionReached).toBe(false);
+    expect(result.withinTolerance).toBe(false);
+    expect(result.success).toBe(false);
+    expect(result.reason).toBe("TOLERANCE_EXCEEDED");
+    expect(result.exactLanding).toBe(false);
+    expect(result.actualSeconds).toBe(12);
   });
 
   it("落点达标后回弹则不认为 positionReached", async () => {

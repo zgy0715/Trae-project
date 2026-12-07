@@ -32,12 +32,14 @@ export interface LocalSeekResult {
   generation: number;
   pageVideoKey: string;
   targetSeconds: number;
-  /** 物理位置已到达目标并连续 3 次稳定采样；成功判定基于此字段。 */
+  /** 物理位置已到达目标容差内并连续 3 次稳定采样；成功判定基于此字段。 */
   positionReached: boolean;
   /** 媒体已就绪（收到 seeked 或 seeking=false）；不要求它成立才成功。 */
   mediaReady: boolean;
   /** positionReached && !mediaReady。 */
   buffering: boolean;
+  /** 最终回读误差 ≤ 0.001s；仅用于展示“精确落点”，不是成功必要条件。 */
+  exactLanding: boolean;
   /** 保留旧字段语义：等价于 mediaReady，不是落点判定。 */
   completed: boolean;
   actualSeconds: number | null;
@@ -58,6 +60,7 @@ export interface SeekControllerDeps {
 }
 
 export const SEEK_TOLERANCE_SECONDS = 1.5;
+/** 只用于 exactLanding 展示与“已精确在目标”判断；不再参与 positionReached。 */
 export const SEEK_TIME_EPSILON_SECONDS = 0.001;
 export const SEEK_POLL_INTERVAL_MS = 25;
 /**
@@ -141,6 +144,7 @@ export class LocalSeekController {
         positionReached: false,
         mediaReady: false,
         buffering: false,
+        exactLanding: false,
         completed: false,
         actualSeconds: null,
         errorSeconds: null,
@@ -161,6 +165,7 @@ export class LocalSeekController {
         positionReached: false,
         mediaReady: false,
         buffering: false,
+        exactLanding: false,
         completed: false,
         actualSeconds: null,
         errorSeconds: null,
@@ -222,6 +227,7 @@ export class LocalSeekController {
       positionReached: false,
       mediaReady: false,
       buffering: false,
+      exactLanding: false,
       completed: false,
       actualSeconds: null,
       errorSeconds: null,
@@ -258,15 +264,8 @@ export class LocalSeekController {
       return build({ reason: "PLAYER_REPLACED" });
     }
 
-    const alreadyAtTarget =
-      !player.seeking &&
-      Math.abs(player.currentTime - queued.targetSeconds) <=
-        SEEK_TIME_EPSILON_SECONDS;
-
     try {
-      if (!alreadyAtTarget) {
-        player.currentTime = queued.targetSeconds;
-      }
+      player.currentTime = queued.targetSeconds;
     } catch {
       return build({ reason: "SEEK_FAILED" });
     }
@@ -279,7 +278,11 @@ export class LocalSeekController {
     const requestCurrent = this.latestRequestId === queued.requestId;
     const withinTolerance =
       errorSeconds !== null && errorSeconds <= SEEK_TOLERANCE_SECONDS;
-    const buffering = wait.positionReached && !wait.mediaReady;
+    // 返回前做一次最终落点复核：采样窗口后若已回弹到容差外，撤销 positionReached。
+    const positionReached = wait.positionReached && withinTolerance;
+    const exactLanding =
+      errorSeconds !== null && errorSeconds <= SEEK_TIME_EPSILON_SECONDS;
+    const buffering = positionReached && !wait.mediaReady;
 
     let reason: SeekReason | null = null;
     if (!requestCurrent) {
@@ -290,29 +293,28 @@ export class LocalSeekController {
       reason = "PLAYER_REPLACED";
     } else if (wait.reason === "VIDEO_CONTEXT_MISMATCH") {
       reason = "VIDEO_CONTEXT_MISMATCH";
-    } else if (!wait.positionReached) {
+    } else if (!positionReached) {
       reason =
         wait.reason ??
         (errorSeconds !== null && errorSeconds > SEEK_TOLERANCE_SECONDS
           ? "TOLERANCE_EXCEEDED"
           : "SEEK_FAILED");
-    } else if (!withinTolerance) {
-      reason = "TOLERANCE_EXCEEDED";
     }
 
     const success =
       requestCurrent &&
       identityMatched &&
-      wait.positionReached &&
+      positionReached &&
       wait.reason === null &&
       actualSeconds !== null &&
       errorSeconds !== null &&
       withinTolerance;
 
     return build({
-      positionReached: wait.positionReached,
+      positionReached,
       mediaReady: wait.mediaReady,
       buffering,
+      exactLanding,
       completed: wait.mediaReady,
       actualSeconds,
       errorSeconds,
@@ -389,7 +391,7 @@ export class LocalSeekController {
         const current = player.currentTime;
         const hit =
           Number.isFinite(current) &&
-          Math.abs(current - queued.targetSeconds) <= SEEK_TIME_EPSILON_SECONDS;
+          Math.abs(current - queued.targetSeconds) <= SEEK_TOLERANCE_SECONDS;
         consecutiveHits = hit ? consecutiveHits + 1 : 0;
 
         if (consecutiveHits >= SEEK_STABLE_SAMPLE_COUNT) {
@@ -469,6 +471,7 @@ export class LocalSeekController {
       positionReached: false,
       mediaReady: false,
       buffering: false,
+      exactLanding: false,
       completed: false,
       actualSeconds: null,
       errorSeconds: null,
@@ -492,6 +495,7 @@ export class LocalSeekController {
       positionReached: false,
       mediaReady: false,
       buffering: false,
+      exactLanding: false,
       completed: false,
       actualSeconds: null,
       errorSeconds: null,

@@ -422,7 +422,8 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
                 <div style={styles.resultLine}>
                   已定位 {seekResult.positionReached ? "是" : "否"} · 媒体就绪{" "}
                   {seekResult.mediaReady ? "是" : "否"} · 缓冲{" "}
-                  {seekResult.buffering ? "是" : "否"} · 达标{" "}
+                  {seekResult.buffering ? "是" : "否"} · 精确落点{" "}
+                  {seekResult.exactLanding ? "是" : "否"} · 达标{" "}
                   {seekResult.withinTolerance ? "是" : "否"}
                 </div>
                 <div style={styles.resultLine}>
