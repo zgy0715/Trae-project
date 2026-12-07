@@ -7,7 +7,7 @@
 - 设计冻结：2026-12-07
 - 内部验收：2026-12-22
 - 提交缓冲：2026-12-23
-- 当前状态：**第三轮真实浏览器验收：TV-03 通过；TV-04 20/20 通过（D-01 关闭）。D-09 容差判定缺陷已修复并自动化实证，真实 B 站未复现、待外部复验。扩展 82/82、后端 2/2 测试通过；AI 与知识库业务尚未实现。**
+- 当前状态：**Task B 服务端事实层已落地：SQLite/Alembic、账号与会话、一次性扩展配对与撤销、视频/字幕 API；自动化 82/82 + 后端 23/23，本地真实 HTTP 流程通过。TV-06 记“部分通过”，真实 Chrome Web 登录与扩展配对/上传待外部验收。TV-03、TV-04 维持通过；D-09 已修复并自动化实证；AI 与知识库业务尚未实现。**
 
 ## 1. 一句话说清楚要做什么
 
@@ -124,6 +124,10 @@ Trae/
 pnpm install
 uv sync --project server --extra dev
 
+# 数据库迁移与本地账号（不公开注册）
+uv run --project server alembic -c server/alembic.ini upgrade head
+uv run --project server python server/scripts/create_user.py --username demo
+
 # 终端 1：FastAPI + SQLite
 uv run --project server uvicorn app.main:app --app-dir server --host 127.0.0.1 --port 8000
 # 健康检查：http://127.0.0.1:8000/api/v1/health
@@ -145,7 +149,7 @@ pnpm --filter @knowflow/extension test
 uv run --project server pytest
 ```
 
-扩展当前做三件本地事情：B 站页面身份识别、本地 SRT/VTT 解析与质量报告、当前 HTML5 播放器 seek。不访问网络、不上传字幕、不提交分析、不读取页面可见字幕。真实浏览器记录见 [技术验证记录](docs/14_技术验证记录.md)：TV-01、TV-02、TV-03 通过；TV-04 20/20 通过；D-09 已修复并自动化实证，真实 B 站未复现、待外部复验；CID 获取仍未实现。
+扩展当前做：B 站页面身份识别、本地 SRT/VTT 解析与质量报告、当前 HTML5 播放器 seek、一次性配对与显式上传字幕。字幕只在用户点击“保存字幕到服务端”后上传，不自动上传、不读取页面可见字幕、不提交 AI 分析。真实浏览器记录见 [技术验证记录](docs/14_技术验证记录.md)：TV-01、TV-02、TV-03 通过；TV-04 20/20 通过；TV-06 部分通过（真实 Chrome 配对/上传待外部验收）；D-09 已修复并自动化实证；CID 获取仍未实现。
 
 ## 9. 时间与诚实声明
 
