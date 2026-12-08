@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import func, select
 
-from app.models import QaMessage, QaThread, TranscriptSegment
+from app.models import LlmCall, QaMessage, QaThread, TranscriptSegment
 from app.services.qa import FakeQaClient, QaAnswer, run_qa
 
 from conftest import login, web_headers
@@ -468,3 +468,77 @@ def test_pair_scope_thread_reuse(pair_workspace) -> None:
     )
     assert mismatch.status_code == 400
     assert mismatch.json()["error"]["code"] == "SCOPE_INVALID"
+
+
+# --- QA 调用审计 ----------------------------------------------------------
+
+
+class AuditedClient:
+    """模拟真实模型通道：返回带审计字段的回答。"""
+
+    model = "fake-audited"
+
+    def __init__(self, pack_index: int = 1) -> None:
+        self.pack_index = pack_index
+
+    def answer(self, *, question, pack, topics):
+        return QaAnswer(
+            answer=f"审计回答 [{self.pack_index}]",
+            citations=[{"index": self.pack_index}],
+            model=self.model,
+            prompt_tokens=120,
+            completion_tokens=45,
+            raw_response='{"answer":"审计回答 [1]","citations":[{"index":1}]}',
+            prompt_hash="a" * 64,
+            prompt_version="qa-v1",
+            parse_attempts=2,
+            latency_ms=880,
+        )
+
+
+def test_real_channel_writes_llm_call_audit(workspace) -> None:
+    with workspace["app"].state.session_factory() as db:
+        result = run_qa(
+            db,
+            workspace["app"].state.settings,
+            owner_id=workspace["user"].id,
+            scope_type="kb",
+            scope_ids=[workspace["kb_id"]],
+            question="什么是拥塞窗口 cwnd？",
+            client=AuditedClient(),
+        )
+        thread_id = result["thread_id"]
+
+        rows = db.scalars(
+            select(LlmCall).where(LlmCall.qa_thread_id == thread_id)
+        ).all()
+        assert len(rows) == 1, "真实模型通道必须落一条审计"
+        row = rows[0]
+        assert row.job_id is None, "问答调用没有分析任务"
+        assert row.purpose == "qa"
+        assert row.model == "fake-audited"
+        assert row.prompt_version == "qa-v1"
+        assert len(row.prompt_hash) == 64
+        assert row.raw_response.startswith('{"answer"')
+        assert row.parse_attempts == 2
+        assert row.prompt_tokens == 120
+        assert row.completion_tokens == 45
+        assert row.latency_ms == 880
+        assert json.loads(row.params_json)["evidence_count"] > 0
+
+
+def test_fake_channel_writes_no_llm_call(workspace) -> None:
+    with workspace["app"].state.session_factory() as db:
+        result = run_qa(
+            db,
+            workspace["app"].state.settings,
+            owner_id=workspace["user"].id,
+            scope_type="kb",
+            scope_ids=[workspace["kb_id"]],
+            question="什么是拥塞窗口 cwnd？",
+            client=FakeQaClient(),
+        )
+        rows = db.scalars(
+            select(LlmCall).where(LlmCall.qa_thread_id == result["thread_id"])
+        ).all()
+        assert rows == [], "fake 通道不是真实模型调用，不应写入审计"

@@ -599,6 +599,8 @@ X-KnowFlow-Client: extension/<version>
 
 `kb_pair` 会分别检索两个库的成员视频，合并成一个证据包；每条引用都带所属库的 `kb_id`，前端据此标注来源库。会话重建时 `thread_id` 的 `scope_type` 与 `scope_ids` 必须与请求完全一致（含顺序），否则 `400 SCOPE_INVALID`。
 
+真实模型通道会在响应后写一条 `llm_calls` 审计行（`qa_thread_id` 指向本次会话，`purpose=qa`，含 `prompt_hash`、`prompt_version=qa-v1`、`raw_response`、`parse_attempts`、token 用量与耗时）；`LLM_PROVIDER=fake` 不写审计。审计行不通过 API 暴露。
+
 成功响应：
 
 ```json

@@ -276,14 +276,25 @@ class CardEvidence(Base):
 
 
 class LlmCall(Base):
+    """模型调用审计：分析与问答共用；两者分别用 job_id / qa_thread_id 定位。"""
+
     __tablename__ = "llm_calls"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     owner_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
-    job_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("analysis_jobs.id", ondelete="CASCADE"), index=True
+    job_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("analysis_jobs.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    qa_thread_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("qa_threads.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
     )
     purpose: Mapped[str] = mapped_column(String(16))
     model: Mapped[str] = mapped_column(String(64))

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import unicodedata
 from dataclasses import dataclass
+from hashlib import sha256
 from typing import Any, Protocol
 
 from sqlalchemy import select
@@ -19,6 +21,7 @@ from ..models import (
     KnowledgeBase,
     KnowledgeBaseVideo,
     KnowledgeCard,
+    LlmCall,
     QaMessage,
     QaThread,
     SubtitleTrack,
@@ -36,6 +39,9 @@ from .llm import DeepSeekClient, LlmError
 REFUSED_ANSWER = "已检索到的资料不足以回答这个问题"
 QA_MAX_QUESTION = 500
 EVIDENCE_LIMIT = 40
+QA_PROMPT_VERSION = "qa-v1"
+QA_MAX_TOKENS = 900
+QA_TEMPERATURE = 0.2
 
 
 @dataclass
@@ -61,6 +67,12 @@ class QaAnswer:
     model: str
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
+    # 审计字段：仅真实模型通道填充，fake 通道留空。
+    raw_response: str | None = None
+    prompt_hash: str | None = None
+    prompt_version: str | None = None
+    parse_attempts: int = 1
+    latency_ms: int | None = None
 
 
 class QaClient(Protocol):
@@ -143,16 +155,20 @@ class DeepSeekQaClient:
         topics: list[str],
     ) -> QaAnswer:
         user = build_qa_user_prompt(question, pack)
+        prompt_hash = sha256(f"{QA_SYSTEM}\n{user}".encode("utf-8")).hexdigest()
+        parse_attempts = 1
+        started = time.monotonic()
         result = self.client.chat_json(
             system=QA_SYSTEM,
             user=user,
             purpose="qa",
-            max_tokens=900,
-            temperature=0.2,
+            max_tokens=QA_MAX_TOKENS,
+            temperature=QA_TEMPERATURE,
         )
         try:
             payload = json.loads(result.content)
         except ValueError as first_error:
+            parse_attempts = 2
             repair_user = (
                 "你上次的输出无法解析为 JSON。\n"
                 f"上次输出：\n{result.content}\n解析错误：{first_error}\n"
@@ -162,16 +178,28 @@ class DeepSeekQaClient:
                 system=QA_SYSTEM,
                 user=repair_user,
                 purpose="repair",
-                max_tokens=900,
-                temperature=0.2,
+                max_tokens=QA_MAX_TOKENS,
+                temperature=QA_TEMPERATURE,
             )
             try:
                 payload = json.loads(repaired.content)
                 result = repaired
+                # 修复轮的 prompt 与首次不同，哈希以实际送入的修复 prompt 为准。
+                prompt_hash = sha256(
+                    f"{QA_SYSTEM}\n{repair_user}".encode("utf-8")
+                ).hexdigest()
             except ValueError as second_error:
                 raise LlmError(
                     "JSON_INVALID", f"问答模型输出不是合法 JSON：{second_error}"
                 ) from second_error
+        latency_ms = int((time.monotonic() - started) * 1000)
+        audit = {
+            "raw_response": result.raw,
+            "prompt_hash": prompt_hash,
+            "prompt_version": QA_PROMPT_VERSION,
+            "parse_attempts": parse_attempts,
+            "latency_ms": latency_ms,
+        }
         if not isinstance(payload, dict):
             raise LlmError("JSON_INVALID", "问答模型输出不是 JSON 对象。")
         answer = payload.get("answer")
@@ -186,6 +214,7 @@ class DeepSeekQaClient:
             model=self.model,
             prompt_tokens=result.prompt_tokens,
             completion_tokens=result.completion_tokens,
+            **audit,
         )
 
 
@@ -652,6 +681,32 @@ def run_qa(
                 "模型暂时无法生成回答，请稍后重试。",
             ) from exc
         model = generated.model
+        if generated.raw_response is not None:
+            # 真实模型通道：落一条可追溯的调用审计（提示哈希、原始响应、修复次数、用量）。
+            db.add(
+                LlmCall(
+                    owner_id=owner_id,
+                    job_id=None,
+                    qa_thread_id=thread.id,
+                    purpose="qa",
+                    model=generated.model,
+                    prompt_version=generated.prompt_version or QA_PROMPT_VERSION,
+                    prompt_hash=generated.prompt_hash or "",
+                    params_json=json.dumps(
+                        {
+                            "max_tokens": QA_MAX_TOKENS,
+                            "temperature": QA_TEMPERATURE,
+                            "evidence_count": len(pack),
+                        },
+                        ensure_ascii=False,
+                    ),
+                    raw_response=generated.raw_response,
+                    parse_attempts=generated.parse_attempts,
+                    prompt_tokens=generated.prompt_tokens,
+                    completion_tokens=generated.completion_tokens,
+                    latency_ms=generated.latency_ms,
+                )
+            )
         citations = _validate_citations(
             db,
             owner_id=owner_id,
