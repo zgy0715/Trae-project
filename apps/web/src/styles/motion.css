@@ -279,14 +279,11 @@
   align-items: center;
   gap: 2.5rem;
   padding-right: 2.5rem;
-  animation: marquee-run 34s linear infinite;
+  animation: marquee-run 22s linear infinite;
   will-change: transform;
 }
 
-.marquee:hover .marquee-track,
-.marquee:focus-within .marquee-track {
-  animation-play-state: paused;
-}
+/* 装饰性词条不因鼠标经过就停住；需要细看时靠系统"减少动态效果"整体静止。 */
 
 @keyframes marquee-run {
   to {
