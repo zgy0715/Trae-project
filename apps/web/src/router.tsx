@@ -9,6 +9,8 @@ import {
 export type Route =
   | { name: "library" }
   | { name: "video"; id: string }
+  | { name: "knowledge" }
+  | { name: "knowledge_detail"; id: string }
   | { name: "settings" };
 
 type ViewTransitionDocument = Document & {
@@ -18,6 +20,13 @@ type ViewTransitionDocument = Document & {
 function parsePath(pathname: string): Route {
   if (pathname === "/settings" || pathname === "/settings/") {
     return { name: "settings" };
+  }
+  if (pathname === "/knowledge" || pathname === "/knowledge/") {
+    return { name: "knowledge" };
+  }
+  const knowledgeMatch = /^\/knowledge\/([^/]+)\/?$/.exec(pathname);
+  if (knowledgeMatch?.[1]) {
+    return { name: "knowledge_detail", id: decodeURIComponent(knowledgeMatch[1]) };
   }
   const match = /^\/videos\/([^/]+)\/?$/.exec(pathname);
   if (match?.[1]) {

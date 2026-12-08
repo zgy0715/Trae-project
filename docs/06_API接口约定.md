@@ -417,6 +417,7 @@ X-KnowFlow-Client: extension/<version>
 第七轮 KB-1 已实现上表全部接口，并补充：
 
 - `GET /knowledge-bases?video_id=`：只返回包含该视频的知识库，用于视频详情显示“已在某库中”；视频不属于当前用户返回 404。
+- `GET /knowledge-bases` 响应为 `{data:{items:[...]}}`，按 `updated_at` 倒序。
 - 列表项包含 `created_at`；`video_count`、`card_count` 只统计当前 owner 的已发布结果。
 - `GET /knowledge-bases/{kb_id}` 返回：
 

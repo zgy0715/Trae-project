@@ -5,23 +5,27 @@ import type {
   Chapter,
   JobInfo,
   JobStage,
+  KnowledgeBaseSummary,
   LearningCard,
   LearningResult,
 } from "@knowflow/contracts";
 
 import {
   ApiRequestError,
+  addVideoToKnowledgeBase,
   createAnalysis,
   getJob,
   getLearning,
+  listKnowledgeBases,
   listTranscripts,
   listVideos,
   patchCard,
   retryJob,
   type SubtitleTrackInfo,
 } from "../api";
-import { ErrorBar } from "../components/Bars";
+import { ErrorBar, NoticeBar } from "../components/Bars";
 import { EvidenceDrawer } from "../components/EvidenceDrawer";
+import { QaPanel } from "../components/QaPanel";
 import { Reveal } from "../components/Reveal";
 import { DetailSkeleton } from "../components/Skeleton";
 import {
@@ -157,7 +161,14 @@ export function VideoPage({ videoId }: VideoPageProps) {
   const [busy, setBusy] = useState(false);
   const [drawerCard, setDrawerCard] = useState<LearningCard | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [allKbs, setAllKbs] = useState<KnowledgeBaseSummary[]>([]);
+  const [memberships, setMemberships] = useState<KnowledgeBaseSummary[]>([]);
+  const [kbBusy, setKbBusy] = useState<string | null>(null);
+  const [kbNotice, setKbNotice] = useState<string | null>(null);
+  const [kbError, setKbError] = useState<string | null>(null);
+  const [searchTick, setSearchTick] = useState(0);
   const closeTimer = useRef<number | null>(null);
+  const handledTickRef = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -201,6 +212,44 @@ export function VideoPage({ videoId }: VideoPageProps) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const loadKbs = useCallback(async () => {
+    try {
+      const [all, mine] = await Promise.all([
+        listKnowledgeBases(),
+        listKnowledgeBases(videoId),
+      ]);
+      setAllKbs(all.items);
+      setMemberships(mine.items);
+    } catch {
+      // 知识库信息不阻塞视频学习内容。
+    }
+  }, [videoId]);
+
+  useEffect(() => {
+    void loadKbs();
+  }, [loadKbs]);
+
+  useEffect(() => {
+    const handlePop = () => setSearchTick((value) => value + 1);
+    window.addEventListener("popstate", handlePop);
+    return () => window.removeEventListener("popstate", handlePop);
+  }, []);
+
+  const addToKb = async (kb: KnowledgeBaseSummary) => {
+    setKbBusy(kb.id);
+    setKbError(null);
+    setKbNotice(null);
+    try {
+      await addVideoToKnowledgeBase(kb.id, videoId);
+      setKbNotice(`已加入「${kb.name}」。`);
+      await loadKbs();
+    } catch (caught) {
+      setKbError(errorMessage(caught));
+    } finally {
+      setKbBusy(null);
+    }
+  };
 
   const poll = useCallback(async () => {
     if (activeJobId) {
@@ -377,6 +426,48 @@ export function VideoPage({ videoId }: VideoPageProps) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!learning || handledTickRef.current === searchTick) {
+      return;
+    }
+    const raw = new URLSearchParams(window.location.search).get("t");
+    if (!raw) {
+      return;
+    }
+    const seconds = Number(raw);
+    if (!Number.isFinite(seconds)) {
+      return;
+    }
+    let target = learning.cards.find((card) =>
+      card.evidence.some(
+        (item) => seconds >= item.start_seconds - 0.5 && seconds <= item.end_seconds + 0.5,
+      ),
+    );
+    if (!target) {
+      let best: { card: LearningCard; distance: number } | null = null;
+      for (const card of learning.cards) {
+        for (const item of card.evidence) {
+          const distance = Math.abs(item.start_seconds - seconds);
+          if (!best || distance < best.distance) {
+            best = { card, distance };
+          }
+        }
+      }
+      target = best?.card;
+    }
+    if (!target) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      handledTickRef.current = searchTick;
+      document
+        .getElementById(`card-${target.id}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      openDrawer(target);
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [learning, searchTick]);
+
   const jumpToChapter = (chapter: Chapter) => {
     if (!learning) {
       return;
@@ -449,6 +540,52 @@ export function VideoPage({ videoId }: VideoPageProps) {
           </a>
         </div>
       </div>
+
+      <div className="kb-membership-row">
+        {memberships.length > 0 && (
+          <div className="chips">
+            {memberships.map((kb) => (
+              <span className="chip" key={kb.id}>
+                已在「{kb.name}」中
+              </span>
+            ))}
+          </div>
+        )}
+        <details className="kb-add-menu">
+          <summary className="btn btn-secondary btn-small">加入知识库</summary>
+          <div className="kb-add-panel">
+            {allKbs.length === 0 ? (
+              <p className="fineprint">
+                还没有知识库。<Link to="/knowledge">去创建一个</Link>
+              </p>
+            ) : (
+              allKbs
+                .filter((kb) => !memberships.some((member) => member.id === kb.id))
+                .map((kb) => (
+                  <button
+                    type="button"
+                    className="kb-add-option"
+                    key={kb.id}
+                    onClick={() => void addToKb(kb)}
+                    disabled={kbBusy === kb.id}
+                  >
+                    <span>{kb.name}</span>
+                    <span className="fineprint">
+                      {kbBusy === kb.id ? "正在加入" : `${kb.video_count} 个视频`}
+                    </span>
+                  </button>
+                ))
+            )}
+            {allKbs.length > 0 &&
+              allKbs.every((kb) => memberships.some((member) => member.id === kb.id)) && (
+                <p className="fineprint">已经加入所有知识库。</p>
+              )}
+          </div>
+        </details>
+      </div>
+
+      <ErrorBar message={kbError} onDismiss={() => setKbError(null)} />
+      <NoticeBar message={kbNotice} />
 
       <ErrorBar message={actionError} onDismiss={() => setActionError(null)} />
 
@@ -638,6 +775,10 @@ export function VideoPage({ videoId }: VideoPageProps) {
               </ul>
             </details>
           )}
+
+          <Reveal index={3}>
+            <QaPanel scope={{ type: "video", ids: [videoId] }} title="问这节视频" />
+          </Reveal>
         </>
       )}
 

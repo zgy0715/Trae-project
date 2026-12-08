@@ -5,6 +5,8 @@ import { Header } from "./components/Header";
 import { SkeletonBlock } from "./components/Skeleton";
 import { LibraryPage } from "./pages/LibraryPage";
 import { LoginPage } from "./pages/LoginPage";
+import { KnowledgeDetailPage } from "./pages/KnowledgeDetailPage";
+import { KnowledgePage } from "./pages/KnowledgePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { VideoPage } from "./pages/VideoPage";
 import { navigate, useRoute } from "./router";
@@ -53,7 +55,12 @@ export function App() {
     return () => window.removeEventListener("knowflow:unauthorized", handleUnauthorized);
   }, []);
 
-  const routeKey = route.name === "video" ? `video:${route.id}` : route.name;
+  const routeKey =
+    route.name === "video"
+      ? `video:${route.id}`
+      : route.name === "knowledge_detail"
+        ? `knowledge:${route.id}`
+        : route.name;
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [routeKey]);
@@ -104,6 +111,10 @@ export function App() {
           <LibraryPage query={query} onQueryChange={setQuery} />
         )}
         {route.name === "video" && <VideoPage key={route.id} videoId={route.id} />}
+        {route.name === "knowledge" && <KnowledgePage />}
+        {route.name === "knowledge_detail" && (
+          <KnowledgeDetailPage key={route.id} kbId={route.id} />
+        )}
         {route.name === "settings" && (
           <SettingsPage user={auth.user} onLogout={() => void handleLogout()} />
         )}

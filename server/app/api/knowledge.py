@@ -62,7 +62,7 @@ def get_knowledge_bases(
 ) -> dict:
     if video_id:
         get_owned_video(db, context.user.id, video_id)
-    return envelope(list_kbs(db, context.user.id, video_id), request)
+    return envelope({"items": list_kbs(db, context.user.id, video_id)}, request)
 
 
 @router.post("/knowledge-bases", status_code=201)

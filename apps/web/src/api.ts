@@ -1,10 +1,18 @@
 import type {
   AnalysisCreateResult,
   CardPatch,
+  GraphResult,
   JobInfo,
+  KnowledgeBaseDetail,
+  KnowledgeBaseInput,
+  KnowledgeBaseListResult,
+  KnowledgeBasePatchInput,
+  KnowledgeBaseSummary,
   LearningCard,
   LearningResult,
   LearningVideo,
+  QaResponse,
+  QaScope,
   VideoListResult,
 } from "@knowflow/contracts";
 
@@ -234,6 +242,95 @@ export function patchCard(cardId: string, patch: CardPatch) {
 export function getCardEvidence(cardId: string) {
   return requestData<CardEvidenceSnapshot>(
     `/api/v1/cards/${encodeURIComponent(cardId)}/evidence`,
+  );
+}
+
+export function listKnowledgeBases(videoId?: string) {
+  const suffix = videoId ? `?video_id=${encodeURIComponent(videoId)}` : "";
+  return requestData<KnowledgeBaseListResult>(`/api/v1/knowledge-bases${suffix}`);
+}
+
+export function createKnowledgeBase(input: KnowledgeBaseInput) {
+  return requestData<KnowledgeBaseSummary>("/api/v1/knowledge-bases", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function getKnowledgeBase(kbId: string) {
+  return requestData<KnowledgeBaseDetail>(
+    `/api/v1/knowledge-bases/${encodeURIComponent(kbId)}`,
+  );
+}
+
+export function updateKnowledgeBase(kbId: string, input: KnowledgeBasePatchInput) {
+  return requestData<KnowledgeBaseSummary>(
+    `/api/v1/knowledge-bases/${encodeURIComponent(kbId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function deleteKnowledgeBase(kbId: string) {
+  return requestData<{ detached_video_count: number }>(
+    `/api/v1/knowledge-bases/${encodeURIComponent(kbId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export function addVideoToKnowledgeBase(kbId: string, videoId: string) {
+  return requestData<{
+    kb_id: string;
+    video_id: string;
+    already_member: boolean;
+    video_count: number;
+  }>(`/api/v1/knowledge-bases/${encodeURIComponent(kbId)}/videos`, {
+    method: "POST",
+    body: JSON.stringify({ video_id: videoId }),
+  });
+}
+
+export function removeVideoFromKnowledgeBase(kbId: string, videoId: string) {
+  return requestData<{ kb_id: string; video_id: string; removed: boolean }>(
+    `/api/v1/knowledge-bases/${encodeURIComponent(kbId)}/videos/${encodeURIComponent(videoId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export function askQuestion(
+  scope: QaScope,
+  question: string,
+  threadId?: string | null,
+) {
+  return requestData<QaResponse>("/api/v1/qa", {
+    method: "POST",
+    body: JSON.stringify({
+      scope,
+      question,
+      thread_id: threadId ?? null,
+    }),
+  });
+}
+
+export function getKnowledgeGraph(
+  kbId: string,
+  params: { types?: string; q?: string; limit?: number } = {},
+) {
+  const search = new URLSearchParams();
+  if (params.types) {
+    search.set("types", params.types);
+  }
+  if (params.q) {
+    search.set("q", params.q);
+  }
+  if (params.limit !== undefined) {
+    search.set("limit", String(params.limit));
+  }
+  const suffix = search.toString() ? `?${search.toString()}` : "";
+  return requestData<GraphResult>(
+    `/api/v1/knowledge-bases/${encodeURIComponent(kbId)}/graph${suffix}`,
   );
 }
 

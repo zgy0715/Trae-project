@@ -41,6 +41,16 @@ export function Header({ user, route, query, onQueryChange, onLogout }: HeaderPr
             视频库
           </Link>
           <Link
+            to="/knowledge"
+            className={`nav-link${
+              route.name === "knowledge" || route.name === "knowledge_detail"
+                ? " is-active"
+                : ""
+            }`}
+          >
+            知识库
+          </Link>
+          <Link
             to="/settings"
             className={`nav-link${route.name === "settings" ? " is-active" : ""}`}
           >
@@ -76,6 +86,7 @@ export function Header({ user, route, query, onQueryChange, onLogout }: HeaderPr
             <summary aria-label="打开菜单">☰</summary>
             <div className="user-menu-panel mobile-panel" onClick={closeMenu}>
               <Link to="/">视频库</Link>
+              <Link to="/knowledge">知识库</Link>
               <Link to="/settings">设置</Link>
               <button type="button" onClick={onLogout}>
                 退出登录

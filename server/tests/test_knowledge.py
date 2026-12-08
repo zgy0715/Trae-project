@@ -58,7 +58,7 @@ def workspace(client, make_user, app):
 def test_create_list_and_detail(client, make_user, workspace) -> None:
     csrf = workspace["csrf"]
     kb_id = create_kb(client, csrf, "计算机网络", "网络课程")
-    listing = client.get("/api/v1/knowledge-bases").json()["data"]
+    listing = client.get("/api/v1/knowledge-bases").json()["data"]["items"]
     assert len(listing) == 1
     item = listing[0]
     assert item["id"] == kb_id
@@ -172,7 +172,7 @@ def test_list_filter_by_video_id(client, workspace) -> None:
 
     filtered = client.get(
         f"/api/v1/knowledge-bases?video_id={tcp_id}"
-    ).json()["data"]
+    ).json()["data"]["items"]
     assert {item["id"] for item in filtered} == {kb_a, kb_b}
     for item in filtered:
         assert item["video_count"] == (2 if item["id"] == kb_a else 1)
