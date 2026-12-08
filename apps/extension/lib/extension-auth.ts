@@ -1,4 +1,4 @@
-import type { VideoContext } from "@knowflow/contracts";
+import type { JobInfo, LearningResult, VideoContext } from "@knowflow/contracts";
 
 import type { SubtitleTrack } from "./subtitles";
 
@@ -75,7 +75,15 @@ export type ExtensionRequest =
       requestId: string;
       context: PageContextPayload;
       track: SubtitleUploadPayload;
-    };
+    }
+  | {
+      type: "START_ANALYSIS";
+      requestId: string;
+      videoId: string;
+      idempotencyKey: string;
+    }
+  | { type: "GET_JOB"; requestId: string; jobId: string }
+  | { type: "GET_LEARNING"; requestId: string; videoId: string };
 
 export interface ExtensionResponse {
   ok: boolean;
@@ -285,4 +293,51 @@ export function trackToPayload(track: SubtitleTrack, fileName: string): Subtitle
       normalizedText: segment.normalizedText,
     })),
   };
+}
+
+export interface StartAnalysisResult {
+  jobId: string;
+  analysisId: string | null;
+  status: string;
+  pollAfterMs: number;
+}
+
+export async function startAnalysis(
+  auth: StoredAuth,
+  videoId: string,
+  idempotencyKey: string,
+): Promise<StartAnalysisResult> {
+  const data = await apiRequest<{
+    job_id: string;
+    analysis_id: string | null;
+    status: string;
+    poll_after_ms: number;
+  }>(
+    auth.apiBaseUrl,
+    `/videos/${videoId}/analyses`,
+    { method: "POST", body: JSON.stringify({ idempotency_key: idempotencyKey }) },
+    auth.token,
+  );
+  return {
+    jobId: data.job_id,
+    analysisId: data.analysis_id,
+    status: data.status,
+    pollAfterMs: data.poll_after_ms,
+  };
+}
+
+export async function fetchJob(auth: StoredAuth, jobId: string): Promise<JobInfo> {
+  return apiRequest<JobInfo>(auth.apiBaseUrl, `/jobs/${jobId}`, { method: "GET" }, auth.token);
+}
+
+export async function fetchLearning(
+  auth: StoredAuth,
+  videoId: string,
+): Promise<LearningResult> {
+  return apiRequest<LearningResult>(
+    auth.apiBaseUrl,
+    `/videos/${videoId}/learning`,
+    { method: "GET" },
+    auth.token,
+  );
 }

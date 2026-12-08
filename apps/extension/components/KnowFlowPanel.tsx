@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 
 import type { ExtensionInfo, VideoContext } from "@knowflow/contracts";
 
@@ -6,9 +6,48 @@ import { pageObservationSignature, readPageObservation } from "../adapters/bilib
 import { createBilibiliAdapter } from "../adapters/bilibili";
 import type { IdentityResolution } from "../adapters/types";
 import { VideoContextSession } from "../lib/video-context-session";
-import { LocalValidationSection } from "./LocalValidationSection";
+import {
+  LocalSeekController,
+  type LocalSeekResult,
+  type SeekablePlayer,
+} from "../lib/player-seek";
+import {
+  parseSubtitleFile,
+  SubtitleDraftController,
+  type DraftIdentity,
+  type SubtitleDraftState,
+  type SubtitleQualityStatus,
+} from "../lib/subtitles";
+import {
+  contextToPayload,
+  trackToPayload,
+  type ExtensionResponse,
+  type PublicAuth,
+} from "../lib/extension-auth";
+import { formatClock, formatFileSize } from "../lib/format";
+import { AnalysisPanel } from "./AnalysisPanel";
+import { styles } from "./panel-styles";
 
 const adapter = createBilibiliAdapter();
+
+const QUALITY_LABELS: Record<SubtitleQualityStatus, string> = {
+  usable: "可用",
+  warning: "有警告",
+  unusable: "不可用",
+};
+
+const REASON_LABELS: Record<NonNullable<LocalSeekResult["reason"]>, string> = {
+  PLAYER_NOT_FOUND: "未找到播放器",
+  PLAYER_NOT_READY: "播放器元数据未就绪",
+  INVALID_TARGET: "目标秒数非法",
+  TARGET_OUT_OF_RANGE: "目标超出视频时长",
+  PLAYER_REPLACED: "播放器已被替换",
+  TIMEOUT: "跳转超时",
+  VIDEO_CONTEXT_MISMATCH: "当前页面与目标视频不一致",
+  STALE_REQUEST: "旧请求已失效",
+  SEEK_FAILED: "播放器跳转失败",
+  TOLERANCE_EXCEEDED: "已执行但误差超过 1.5 秒",
+};
 
 interface PanelState {
   generation: number;
@@ -36,8 +75,646 @@ function playerLabel(context: VideoContext): string {
   return context.playerState === "loading" ? "播放器加载中" : "未找到播放器";
 }
 
-function resolutionMessage(resolution: IdentityResolution): string {
-  return resolution.status === "ready" ? "" : resolution.message;
+function captureIdentity(session: VideoContextSession): DraftIdentity | null {
+  const context = session.currentContext;
+  if (!context) {
+    return null;
+  }
+  return { generation: session.generation, pageVideoKey: context.pageVideoKey };
+}
+
+type Tab = "analysis" | "subtitle" | "diagnostics";
+
+interface PanelBodyProps {
+  session: VideoContextSession;
+  context: VideoContext | null;
+  version: string;
+  backgroundStatus: string;
+  generation: number;
+}
+
+function PanelBody({ session, context, version, backgroundStatus, generation }: PanelBodyProps) {
+  const draftControllerRef = useRef<SubtitleDraftController | null>(null);
+  const seekControllerRef = useRef<LocalSeekController | null>(null);
+  if (draftControllerRef.current === null) {
+    draftControllerRef.current = new SubtitleDraftController(
+      parseSubtitleFile,
+      () => captureIdentity(session),
+    );
+  }
+  if (seekControllerRef.current === null) {
+    seekControllerRef.current = new LocalSeekController({
+      resolvePlayer: () =>
+        document.querySelector<HTMLVideoElement>("video") as SeekablePlayer | null,
+      getIdentity: () => captureIdentity(session),
+    });
+  }
+  const draftController = draftControllerRef.current;
+  const seekController = seekControllerRef.current;
+
+  const [tab, setTab] = useState<Tab>("analysis");
+  const [draftState, setDraftState] = useState<SubtitleDraftState>(() =>
+    draftController.getState(),
+  );
+  const [seekResult, setSeekResult] = useState<LocalSeekResult | null>(null);
+  const [seekPending, setSeekPending] = useState(false);
+  const [seekHistory, setSeekHistory] = useState<LocalSeekResult[]>([]);
+  const [manualTarget, setManualTarget] = useState("");
+  const [visibleCount, setVisibleCount] = useState(50);
+  const [issuesExpanded, setIssuesExpanded] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<{ name: string; size: number } | null>(null);
+  const [authInfo, setAuthInfo] = useState<PublicAuth | { connected: false } | null>(null);
+  const [apiBaseUrl, setApiBaseUrl] = useState("http://127.0.0.1:8000/api/v1");
+  const [pairingCode, setPairingCode] = useState("");
+  const [serverBusy, setServerBusy] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [uploadResult, setUploadResult] = useState<{
+    videoId: string;
+    segmentCount: number;
+    videoIsNew: boolean;
+  } | null>(null);
+  const mountedRef = useRef(true);
+  const seekEpochRef = useRef(0);
+
+  useEffect(() => {
+    const unsubscribe = draftController.subscribe(setDraftState);
+    return unsubscribe;
+  }, [draftController]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      draftController.invalidate();
+      seekController.invalidate();
+    };
+  }, [draftController, seekController]);
+
+  const track = draftState.status === "ready" ? draftState.track : null;
+  const trackIdentity = draftState.status === "ready" ? draftState.identity : null;
+
+  useEffect(() => {
+    setVisibleCount(50);
+    setIssuesExpanded(false);
+  }, [track?.trackHash]);
+
+  const hasIdentity = Boolean(session.currentContext);
+  const connected = Boolean(authInfo && "connected" in authInfo && authInfo.connected);
+  const pairingKnown = authInfo !== null;
+
+  const refreshAuthStatus = useCallback(async () => {
+    try {
+      const response = (await browser.runtime.sendMessage({
+        type: "GET_AUTH_STATUS",
+        requestId: crypto.randomUUID(),
+      })) as ExtensionResponse;
+      setAuthInfo(response?.ok ? (response.data as PublicAuth | { connected: false }) : { connected: false });
+    } catch {
+      setAuthInfo({ connected: false });
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshAuthStatus();
+  }, [refreshAuthStatus]);
+
+  const requestSeek = useCallback(
+    async (targetSeconds: number, expectedIdentity?: DraftIdentity) => {
+      const epoch = seekEpochRef.current;
+      setSeekPending(true);
+      setSeekResult(null);
+      const result = await seekController.seek(targetSeconds, expectedIdentity);
+      if (!mountedRef.current || epoch !== seekEpochRef.current) {
+        return;
+      }
+      const isLatest = seekController.isLatestRequest(result.requestId);
+      if (!isLatest || !result.requestCurrent) {
+        const staleResult: LocalSeekResult =
+          result.requestCurrent && !isLatest
+            ? { ...result, requestCurrent: false, success: false, reason: "STALE_REQUEST" }
+            : result;
+        setSeekHistory((history) => [staleResult, ...history].slice(0, 30));
+        return;
+      }
+      setSeekPending(false);
+      setSeekResult(result);
+      setSeekHistory((history) => [result, ...history].slice(0, 30));
+    },
+    [seekController],
+  );
+
+  const handlePair = async () => {
+    if (!pairingCode.trim()) {
+      return;
+    }
+    setServerBusy(true);
+    setServerError(null);
+    try {
+      const response = (await browser.runtime.sendMessage({
+        type: "PAIR_EXTENSION",
+        requestId: crypto.randomUUID(),
+        apiBaseUrl,
+        code: pairingCode.trim(),
+        clientName: "KnowFlow Chrome",
+        extensionVersion: browser.runtime.getManifest().version,
+      })) as ExtensionResponse;
+      if (!mountedRef.current) {
+        return;
+      }
+      if (!response.ok) {
+        setServerError(
+          `${response.error?.code ?? "PAIR_FAILED"}：${response.error?.message ?? "配对失败"}`,
+        );
+        return;
+      }
+      setAuthInfo(response.data as PublicAuth);
+      setPairingCode("");
+    } catch (error) {
+      if (mountedRef.current) {
+        setServerError(error instanceof Error ? error.message : "配对失败");
+      }
+    } finally {
+      if (mountedRef.current) {
+        setServerBusy(false);
+      }
+    }
+  };
+
+  const handleDisconnect = async () => {
+    setServerBusy(true);
+    setServerError(null);
+    try {
+      await browser.runtime.sendMessage({
+        type: "DISCONNECT_EXTENSION",
+        requestId: crypto.randomUUID(),
+      });
+      if (mountedRef.current) {
+        setAuthInfo({ connected: false });
+        setUploadResult(null);
+      }
+    } catch (error) {
+      if (mountedRef.current) {
+        setServerError(error instanceof Error ? error.message : "断开失败");
+      }
+    } finally {
+      if (mountedRef.current) {
+        setServerBusy(false);
+      }
+    }
+  };
+
+  const handleUpload = async () => {
+    if (draftState.status !== "ready" || !trackIdentity || !session.currentContext) {
+      return;
+    }
+    const identity = captureIdentity(session);
+    if (
+      !identity ||
+      identity.generation !== trackIdentity.generation ||
+      identity.pageVideoKey !== trackIdentity.pageVideoKey
+    ) {
+      setServerError("页面身份已变化，拒绝上传旧字幕。");
+      return;
+    }
+    setServerBusy(true);
+    setServerError(null);
+    setUploadResult(null);
+    try {
+      const response = (await browser.runtime.sendMessage({
+        type: "UPLOAD_SUBTITLE",
+        requestId: crypto.randomUUID(),
+        context: contextToPayload(session.currentContext),
+        track: trackToPayload(draftState.track, draftState.fileName),
+      })) as ExtensionResponse;
+      if (!mountedRef.current) {
+        return;
+      }
+      if (!response.ok) {
+        if (response.error?.code === "TOKEN_REVOKED") {
+          setAuthInfo({ connected: false });
+        }
+        setServerError(
+          `${response.error?.code ?? "UPLOAD_FAILED"}：${response.error?.message ?? "上传失败"}`,
+        );
+        return;
+      }
+      const data = response.data as { videoId: string; segmentCount: number; videoIsNew: boolean };
+      setUploadResult(data);
+      setTab("analysis");
+    } catch (error) {
+      if (mountedRef.current) {
+        setServerError(error instanceof Error ? error.message : "上传失败");
+      }
+    } finally {
+      if (mountedRef.current) {
+        setServerBusy(false);
+      }
+    }
+  };
+
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) {
+      return;
+    }
+    seekEpochRef.current += 1;
+    setSelectedFile({ name: file.name, size: file.size });
+    seekController.invalidate();
+    setSeekResult(null);
+    setSeekPending(false);
+    setSeekHistory([]);
+    void draftController.selectFile(file, captureIdentity(session));
+  };
+
+  const quality = track?.quality ?? null;
+  const segmentCount = track?.segments.length ?? 0;
+  const fileName = draftState.status === "ready" ? draftState.fileName : "";
+
+  return (
+    <>
+      <div style={styles.tabs}>
+        {(
+          [
+            ["analysis", "解析"],
+            ["subtitle", "字幕"],
+            ["diagnostics", "诊断"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            style={{ ...styles.tab, ...(tab === id ? styles.tabActive : {}) }}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "analysis" && (
+        <AnalysisPanel
+          session={session}
+          draftState={draftState}
+          connected={connected}
+          onSeek={(seconds) => void requestSeek(seconds)}
+          onGoSubtitle={() => setTab("subtitle")}
+        />
+      )}
+
+      {tab === "subtitle" && (
+        <div style={styles.body}>
+          <div style={styles.block}>
+            <div style={styles.blockHead}>
+              <span style={styles.blockTitle}>字幕文件</span>
+              <span style={styles.spacer} />
+              {quality ? (
+                <span
+                  style={quality.status === "usable" ? styles.pillOk : styles.pillWarn}
+                >
+                  {QUALITY_LABELS[quality.status]}
+                </span>
+              ) : (
+                <span style={styles.pill}>未选择</span>
+              )}
+            </div>
+
+            {track ? (
+              <p style={styles.note}>
+                {selectedFile?.name ?? fileName} ·{" "}
+                {track.sourceType === "uploaded_srt" ? "SRT" : "VTT"} · {segmentCount} 段
+                {selectedFile ? ` · ${formatFileSize(selectedFile.size)}` : ""}
+              </p>
+            ) : (
+              <p style={styles.note}>
+                选一份你自己有权限使用的字幕文件。只读本地文件，不会自动上传。
+              </p>
+            )}
+
+            <label style={styles.fileLabel}>
+              <input
+                type="file"
+                accept=".srt,.vtt"
+                onChange={handleFileChange}
+                disabled={!hasIdentity}
+                style={styles.hiddenInput}
+                aria-label="选择本地 SRT 或 VTT 字幕"
+              />
+              {track ? "换一个字幕文件" : "选择 SRT / VTT 文件"}
+            </label>
+
+            {!hasIdentity && (
+              <p style={styles.errorText}>当前页面还没识别出视频，不能加载字幕。</p>
+            )}
+            {draftState.status === "parsing" && (
+              <p style={styles.note}>正在解析 {draftState.fileName}…</p>
+            )}
+            {draftState.status === "error" && (
+              <p style={styles.errorText}>
+                {draftState.error.message}（{draftState.error.code}）
+              </p>
+            )}
+            {quality?.status === "unusable" && (
+              <p style={styles.errorText}>这份字幕质量不可用，不能作为证据保存。</p>
+            )}
+          </div>
+
+          {track && quality && quality.status !== "unusable" && (
+            <div style={styles.block}>
+              <div style={styles.blockHead}>
+                <span style={styles.blockTitle}>字幕片段</span>
+                <span style={styles.spacer} />
+                <span style={styles.pill}>{segmentCount} 段</span>
+              </div>
+              <div>
+                {track.segments.slice(0, visibleCount).map((segment) => (
+                  <button
+                    key={segment.segmentId}
+                    type="button"
+                    style={{ ...styles.row, textAlign: "left" }}
+                    onClick={() =>
+                      void requestSeek(segment.startSeconds, trackIdentity ?? undefined)
+                    }
+                  >
+                    <span style={styles.rowHead}>
+                      <span style={styles.time}>{formatClock(segment.startSeconds)}</span>
+                      <span style={styles.rowText}>{segment.normalizedText}</span>
+                    </span>
+                  </button>
+                ))}
+                {track.segments.length > visibleCount && (
+                  <button
+                    type="button"
+                    style={styles.linkButton}
+                    onClick={() => setVisibleCount((count) => count + 50)}
+                  >
+                    再显示 50 段
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div style={styles.block}>
+            <div style={styles.blockHead}>
+              <span style={styles.blockTitle}>账号</span>
+              <span style={styles.spacer} />
+              {pairingKnown && (
+                <span style={connected ? styles.pillOk : styles.pill}>
+                  {connected ? "已配对" : "未配对"}
+                </span>
+              )}
+            </div>
+
+            {!pairingKnown && <p style={styles.note}>正在检查配对状态…</p>}
+
+            {pairingKnown && !connected && (
+              <>
+                <p style={styles.note}>
+                  在 Web 的「设置 → 扩展配对」生成一次性配对码，填在这里，以后不用再填。
+                </p>
+                <div style={{ display: "flex", gap: "6px" }}>
+                  <input
+                    value={pairingCode}
+                    onChange={(event) => setPairingCode(event.currentTarget.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        void handlePair();
+                      }
+                    }}
+                    placeholder="配对码"
+                    style={styles.input}
+                    spellCheck={false}
+                  />
+                  <button
+                    type="button"
+                    style={styles.secondary}
+                    onClick={() => void handlePair()}
+                    disabled={serverBusy || !pairingCode.trim()}
+                  >
+                    {serverBusy ? "配对中" : "配对"}
+                  </button>
+                </div>
+              </>
+            )}
+
+            {pairingKnown && connected && track && quality?.status !== "unusable" && (
+              <button
+                type="button"
+                style={styles.secondary}
+                onClick={() => void handleUpload()}
+                disabled={serverBusy}
+              >
+                {serverBusy ? "正在保存…" : "只保存字幕，暂不解析"}
+              </button>
+            )}
+
+            {uploadResult && (
+              <p style={styles.okText}>
+                已保存 {uploadResult.segmentCount} 段字幕
+                {uploadResult.videoIsNew ? "，视频已建档" : ""}。可以在「解析」页一键解析。
+              </p>
+            )}
+            {serverError && <p style={styles.errorText}>{serverError}</p>}
+          </div>
+        </div>
+      )}
+
+      {tab === "diagnostics" && (
+        <div style={styles.body}>
+          <dl style={styles.kv}>
+            <div style={styles.kvRow}>
+              <dt style={styles.kvKey}>BV 号</dt>
+              <dd style={{ ...styles.kvValue, ...styles.mono }}>
+                {context?.platformVideoId ?? "—"}
+              </dd>
+            </div>
+            <div style={styles.kvRow}>
+              <dt style={styles.kvKey}>分 P</dt>
+              <dd style={styles.kvValue}>
+                {context ? `P${context.partNumber ?? context.partKey}` : "—"}
+              </dd>
+            </div>
+            <div style={styles.kvRow}>
+              <dt style={styles.kvKey}>video_key</dt>
+              <dd style={{ ...styles.kvValue, ...styles.mono }}>
+                {context?.pageVideoKey ?? "—"}
+              </dd>
+            </div>
+            <div style={styles.kvRow}>
+              <dt style={styles.kvKey}>播放器</dt>
+              <dd style={styles.kvValue}>{context?.playerState ?? "—"}</dd>
+            </div>
+            <div style={styles.kvRow}>
+              <dt style={styles.kvKey}>页面代次</dt>
+              <dd style={{ ...styles.kvValue, ...styles.mono }}>{generation}</dd>
+            </div>
+            <div style={styles.kvRow}>
+              <dt style={styles.kvKey}>扩展版本</dt>
+              <dd style={styles.kvValue}>v{version}</dd>
+            </div>
+            <div style={styles.kvRow}>
+              <dt style={styles.kvKey}>Background</dt>
+              <dd style={styles.kvValue}>{backgroundStatus}</dd>
+            </div>
+          </dl>
+
+          <label style={{ display: "grid", gap: "4px" }}>
+            <span style={styles.kvKey}>API 地址</span>
+            <input
+              value={apiBaseUrl}
+              onChange={(event) => setApiBaseUrl(event.currentTarget.value)}
+              style={{ ...styles.input, ...styles.mono }}
+              spellCheck={false}
+            />
+          </label>
+
+          {connected && (
+            <button
+              type="button"
+              style={styles.danger}
+              onClick={() => void handleDisconnect()}
+              disabled={serverBusy}
+            >
+              断开配对
+            </button>
+          )}
+
+          {quality && (
+            <div style={styles.box}>
+              <dl style={styles.kv}>
+                <div style={styles.kvRow}>
+                  <dt style={styles.kvKey}>有效片段</dt>
+                  <dd style={styles.kvValue}>{segmentCount}</dd>
+                </div>
+                <div style={styles.kvRow}>
+                  <dt style={styles.kvKey}>总块数</dt>
+                  <dd style={styles.kvValue}>{quality.totalBlocks}</dd>
+                </div>
+                <div style={styles.kvRow}>
+                  <dt style={styles.kvKey}>问题</dt>
+                  <dd style={styles.kvValue}>{quality.issues.length}</dd>
+                </div>
+                <div style={styles.kvRow}>
+                  <dt style={styles.kvKey}>信息比</dt>
+                  <dd style={styles.kvValue}>
+                    {(quality.informativeCueRatio * 100).toFixed(1)}%
+                  </dd>
+                </div>
+                <div style={styles.kvRow}>
+                  <dt style={styles.kvKey}>trackHash</dt>
+                  <dd style={{ ...styles.kvValue, ...styles.mono }}>
+                    {track ? track.trackHash.slice(0, 12) : "—"}
+                  </dd>
+                </div>
+              </dl>
+
+              {quality.issues.length > 0 && (
+                <div style={{ display: "grid", gap: "4px" }}>
+                  {(issuesExpanded ? quality.issues : quality.issues.slice(0, 5)).map(
+                    (issue, index) => (
+                      <p key={`${issue.code}-${issue.sourceBlockIndex}-${index}`} style={styles.note}>
+                        <span style={styles.mono}>{issue.code}</span> · {issue.message}（块{" "}
+                        {issue.sourceBlockIndex + 1}）
+                      </p>
+                    ),
+                  )}
+                  {quality.issues.length > 5 && (
+                    <button
+                      type="button"
+                      style={styles.linkButton}
+                      onClick={() => setIssuesExpanded((expanded) => !expanded)}
+                    >
+                      {issuesExpanded ? "收起问题" : `展开全部 ${quality.issues.length} 条`}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div style={styles.box}>
+            <span style={styles.blockTitle}>跳转测试</span>
+            <div style={{ display: "flex", gap: "6px" }}>
+              <input
+                type="number"
+                min={0}
+                step={0.001}
+                value={manualTarget}
+                onChange={(event) => setManualTarget(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    void requestSeek(manualTarget.trim() === "" ? Number.NaN : Number(manualTarget));
+                  }
+                }}
+                placeholder="目标秒数，如 12.5"
+                style={styles.input}
+                aria-label="跳转测试目标秒数"
+                disabled={!hasIdentity}
+              />
+              <button
+                type="button"
+                style={styles.secondary}
+                onClick={() =>
+                  void requestSeek(manualTarget.trim() === "" ? Number.NaN : Number(manualTarget))
+                }
+                disabled={!hasIdentity}
+              >
+                跳转
+              </button>
+            </div>
+            <p style={styles.note}>
+              只操作当前 HTML5 播放器，不调用 play()，不改你的暂停状态。容差 1.5 秒。
+            </p>
+
+            {seekPending && <p style={styles.note}>等待播放器完成跳转…</p>}
+
+            {seekResult && (
+              <div style={styles.box}>
+                <p style={styles.note}>
+                  目标 {formatClock(seekResult.targetSeconds)} · 实际{" "}
+                  {seekResult.actualSeconds === null ? "—" : formatClock(seekResult.actualSeconds)}{" "}
+                  · 误差{" "}
+                  {seekResult.errorSeconds === null
+                    ? "—"
+                    : `${seekResult.errorSeconds.toFixed(3)}s`}
+                </p>
+                <p style={seekResult.success ? styles.okText : styles.errorText}>
+                  {seekResult.success ? "跳转成功" : "跳转失败"}
+                  {seekResult.reason ? ` · ${REASON_LABELS[seekResult.reason]}` : ""}
+                </p>
+              </div>
+            )}
+
+            {seekHistory.length > 0 && (
+              <table style={styles.table}>
+                <thead>
+                  <tr>
+                    <th style={styles.th}>目标</th>
+                    <th style={styles.th}>实际</th>
+                    <th style={styles.th}>结果</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {seekHistory.map((result) => (
+                    <tr key={result.requestId}>
+                      <td style={styles.td}>{formatClock(result.targetSeconds)}</td>
+                      <td style={styles.td}>
+                        {result.actualSeconds === null ? "—" : formatClock(result.actualSeconds)}
+                      </td>
+                      <td style={styles.td}>
+                        {result.requestCurrent ? (result.success ? "成功" : "失败") : "被取代"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
 }
 
 export function KnowFlowPanel() {
@@ -115,8 +792,7 @@ export function KnowFlowPanel() {
   }, []);
 
   const context = panelState.context;
-  const version =
-    extensionInfo && extensionInfo !== "unavailable" ? extensionInfo.version : "—";
+  const version = extensionInfo && extensionInfo !== "unavailable" ? extensionInfo.version : "—";
   const backgroundStatus =
     extensionInfo === null ? "检测中" : extensionInfo === "unavailable" ? "未连接" : "运行中";
 
@@ -124,7 +800,15 @@ export function KnowFlowPanel() {
     return (
       <>
         <PanelStyles />
-        <button type="button" style={styles.collapsedButton} onClick={() => setCollapsed(false)}>
+        <button
+          type="button"
+          style={styles.collapsedButton}
+          onClick={() => setCollapsed(false)}
+          aria-label="展开 KnowFlow 面板"
+        >
+          <span style={styles.collapsedMark} aria-hidden="true">
+            K
+          </span>
           KnowFlow
         </button>
       </>
@@ -134,35 +818,49 @@ export function KnowFlowPanel() {
   return (
     <>
       <PanelStyles />
-      <section style={styles.panel} aria-label="KnowFlow 学习面板">
+      <section style={styles.panel} aria-label="KnowFlow 面板">
         <header style={styles.header}>
-          <div style={styles.brandRow}>
-            <span style={styles.mark} aria-hidden="true" />
-            <span style={styles.brand}>KnowFlow</span>
-          </div>
-          <button type="button" style={styles.collapseButton} onClick={() => setCollapsed(true)}>
-            收起
+          <span style={styles.mark} aria-hidden="true">
+            K
+          </span>
+          <span style={styles.brand}>KnowFlow</span>
+          <span style={styles.spacer} />
+          <button
+            type="button"
+            style={styles.iconButton}
+            onClick={() => setCollapsed(true)}
+            aria-label="收起面板"
+            title="收起"
+          >
+            ✕
           </button>
         </header>
 
         {context ? (
           <div style={styles.video}>
+            <p style={styles.videoEyebrow}>当前视频 · P{context.partNumber ?? context.partKey}</p>
             <h1 style={styles.videoTitle}>{context.title || "标题尚未获得"}</h1>
             <p style={styles.videoMeta}>
-              <span>P{context.partNumber ?? context.partKey}</span>
-              <span style={styles.sep}>·</span>
+              <span
+                style={context.playerState === "ready" ? styles.dot : styles.dotIdle}
+                aria-hidden="true"
+              />
               <span>{playerLabel(context)}</span>
             </p>
           </div>
         ) : (
-          <p style={styles.blocked}>
-            {resolutionMessage(panelState.resolution) || "当前页面不是受支持的 B 站视频页。"}
-          </p>
+          <div style={styles.video}>
+            <p style={styles.note}>
+              {panelState.resolution.status === "ready"
+                ? "正在识别视频…"
+                : panelState.resolution.message || "当前页面不是受支持的 B 站视频页。"}
+            </p>
+          </div>
         )}
 
-        <LocalValidationSection
-          key={`${panelState.generation}:${panelState.context?.pageVideoKey ?? "none"}`}
-          session={sessionRef.current}
+        <PanelBody
+          key={`${panelState.generation}:${context?.pageVideoKey ?? "none"}`}
+          session={sessionRef.current as VideoContextSession}
           context={context}
           version={version}
           backgroundStatus={backgroundStatus}
@@ -178,123 +876,22 @@ function PanelStyles() {
     <style>{`
       :host { all: initial; }
       * { box-sizing: border-box; }
-      button, input, summary { font-family: inherit; }
-      button { transition: opacity .16s ease, background-color .16s ease; }
-      button:not(:disabled):hover { opacity: .84; }
-      button:disabled { opacity: .42; cursor: default; }
-      input:focus { outline: 2px solid rgba(15, 107, 88, .32); outline-offset: 1px; }
-      summary:hover { opacity: .78; }
-      details > summary { list-style: none; }
-      details > summary::-webkit-details-marker { display: none; }
+      button, input { font-family: inherit; }
+      button {
+        appearance: none;
+        background: none;
+        border: 1px solid transparent;
+        margin: 0;
+        cursor: pointer;
+        color: inherit;
+        text-align: inherit;
+      }
+      button { transition: opacity .14s ease, background-color .14s ease, transform .14s ease, border-color .14s ease; }
+      button:not(:disabled):hover { opacity: .88; }
+      button:not(:disabled):active { transform: scale(.98); }
+      button:disabled { opacity: .45; cursor: default; }
+      input:focus { outline: 2px solid rgba(217, 84, 43, .28); outline-offset: 1px; }
       @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
     `}</style>
   );
 }
-
-const INK = "#17161a";
-const INK_2 = "#46434d";
-const MUTED = "#7a7682";
-const LINE = "rgba(23, 22, 26, 0.09)";
-const ACCENT = "#0f6b58";
-const ACCENT_SOFT = "rgba(15, 107, 88, 0.09)";
-const BG = "#faf9f6";
-const CARD = "#ffffff";
-const ERROR = "#ac3327";
-const ERROR_SOFT = "rgba(172, 51, 39, 0.07)";
-const WARN = "#a1600a";
-
-const styles: Record<string, CSSProperties> = {
-  panel: {
-    fontFamily:
-      '"Segoe UI Variable Text", "SF Pro Text", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif',
-    fontSize: "15px",
-    lineHeight: 1.6,
-    color: INK,
-    background: BG,
-    border: `1px solid ${LINE}`,
-    borderRadius: "20px",
-    boxShadow: "0 2px 6px rgba(23,22,26,.05), 0 28px 56px -28px rgba(23,22,26,.25)",
-    padding: "18px",
-    width: "392px",
-    maxHeight: "calc(100vh - 112px)",
-    overflowY: "auto",
-    overscrollBehavior: "contain",
-  },
-  header: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: "8px",
-  },
-  brandRow: { display: "inline-flex", alignItems: "center", gap: "7px" },
-  mark: {
-    width: "8px",
-    height: "8px",
-    borderRadius: "3px",
-    background: ACCENT,
-    boxShadow: `0 0 0 4px ${ACCENT_SOFT}`,
-  },
-  brand: {
-    fontFamily:
-      '"Segoe UI Variable Display", "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif',
-    fontSize: "16px",
-    fontWeight: 600,
-    letterSpacing: "-0.03em",
-    color: INK,
-  },
-  collapseButton: {
-    border: "none",
-    background: "none",
-    padding: "4px 6px",
-    borderRadius: "999px",
-    color: MUTED,
-    fontSize: "14px",
-    cursor: "pointer",
-  },
-  video: { marginTop: "16px" },
-  videoTitle: {
-    margin: 0,
-    fontFamily:
-      '"Segoe UI Variable Display", "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif',
-    fontSize: "19px",
-    fontWeight: 600,
-    lineHeight: 1.4,
-    letterSpacing: "-0.02em",
-    color: INK,
-    display: "-webkit-box",
-    WebkitLineClamp: 2,
-    WebkitBoxOrient: "vertical",
-    overflow: "hidden",
-    overflowWrap: "break-word",
-  },
-  videoMeta: {
-    display: "flex",
-    alignItems: "center",
-    gap: "6px",
-    margin: "8px 0 0",
-    color: MUTED,
-    fontSize: "14px",
-  },
-  sep: { color: LINE },
-  blocked: {
-    margin: "16px 0 0",
-    padding: "12px 14px",
-    borderRadius: "12px",
-    background: ERROR_SOFT,
-    color: ERROR,
-    fontSize: "14px",
-    lineHeight: 1.6,
-  },
-  collapsedButton: {
-    fontFamily: "inherit",
-    background: ACCENT,
-    color: "#fdfcfa",
-    border: "none",
-    borderRadius: "999px",
-    padding: "9px 16px",
-    fontSize: "14px",
-    fontWeight: 500,
-    cursor: "pointer",
-    boxShadow: "0 8px 22px -10px rgba(15,107,88,.6)",
-  },
-};

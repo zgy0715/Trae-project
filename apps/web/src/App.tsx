@@ -1,47 +1,73 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 
-import { ApiRequestError, fetchMe, logout, type WebUser } from "./api";
-import { Header } from "./components/Header";
-import { SkeletonBlock } from "./components/Skeleton";
-import { LibraryPage } from "./pages/LibraryPage";
-import { LoginPage } from "./pages/LoginPage";
-import { KnowledgeDetailPage } from "./pages/KnowledgeDetailPage";
-import { KnowledgePage } from "./pages/KnowledgePage";
-import { SettingsPage } from "./pages/SettingsPage";
-import { VideoPage } from "./pages/VideoPage";
-import { navigate, useRoute } from "./router";
+import { fetchMe, logout, type WebUser } from "./api";
+import { ConsoleShell } from "./components/ConsoleShell";
+import { CONSOLE_HOME, navigate, useRoute } from "./router";
+
+const LandingPage = lazy(() =>
+  import("./pages/LandingPage").then((m) => ({ default: m.LandingPage })),
+);
+const LoginPage = lazy(() =>
+  import("./pages/LoginPage").then((m) => ({ default: m.LoginPage })),
+);
+const LibraryPage = lazy(() =>
+  import("./pages/LibraryPage").then((m) => ({ default: m.LibraryPage })),
+);
+const VideoPage = lazy(() =>
+  import("./pages/VideoPage").then((m) => ({ default: m.VideoPage })),
+);
+const KnowledgePage = lazy(() =>
+  import("./pages/KnowledgePage").then((m) => ({ default: m.KnowledgePage })),
+);
+const KnowledgeDetailPage = lazy(() =>
+  import("./pages/KnowledgeDetailPage").then((m) => ({
+    default: m.KnowledgeDetailPage,
+  })),
+);
+const SettingsPage = lazy(() =>
+  import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+);
 
 type AuthState =
   | { status: "loading" }
   | { status: "anonymous" }
   | { status: "authenticated"; user: WebUser };
 
+function Boot({ label = "正在载入" }: { label?: string }) {
+  return (
+    <div className="boot" aria-busy="true" aria-live="polite">
+      <span className="boot-mark">K</span>
+      <span className="boot-label">{label}</span>
+    </div>
+  );
+}
+
+function Redirect({ to }: { to: string }) {
+  useEffect(() => {
+    navigate(to, { replace: true });
+  }, [to]);
+  return <Boot />;
+}
+
 export function App() {
   const route = useRoute();
   const [auth, setAuth] = useState<AuthState>({ status: "loading" });
-  const [query, setQuery] = useState("");
-  const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     fetchMe()
       .then((data) => {
-        if (!active) {
-          return;
+        if (active) {
+          setAuth(
+            data?.user
+              ? { status: "authenticated", user: data.user }
+              : { status: "anonymous" },
+          );
         }
-        setAuth(
-          data?.user
-            ? { status: "authenticated", user: data.user }
-            : { status: "anonymous" },
-        );
       })
-      .catch((caught: unknown) => {
-        if (!active) {
-          return;
-        }
-        setAuth({ status: "anonymous" });
-        if (!(caught instanceof ApiRequestError && caught.status === 401)) {
-          setAuthError(caught instanceof Error ? caught.message : "无法连接服务端。");
+      .catch(() => {
+        if (active) {
+          setAuth({ status: "anonymous" });
         }
       });
     return () => {
@@ -55,69 +81,52 @@ export function App() {
     return () => window.removeEventListener("knowflow:unauthorized", handleUnauthorized);
   }, []);
 
-  const routeKey =
-    route.name === "video"
-      ? `video:${route.id}`
-      : route.name === "knowledge_detail"
-        ? `knowledge:${route.id}`
-        : route.name;
-  const pageRef = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "auto" });
-    const element = pageRef.current;
-    if (!element) {
-      return;
-    }
-    element.classList.remove("page-in");
-    void element.offsetWidth;
-    element.classList.add("page-in");
-  }, [routeKey]);
-
   const handleAuthenticated = useCallback((user: WebUser) => {
     setAuth({ status: "authenticated", user });
-    setAuthError(null);
   }, []);
 
   const handleLogout = useCallback(async () => {
     try {
       await logout();
     } catch {
-      // 网络失败也回到登录页；服务端会话会在过期后失效。
+      // 网络失败也回到落地页；服务端会话会在过期后失效。
     }
     setAuth({ status: "anonymous" });
-    setQuery("");
     navigate("/");
   }, []);
 
-  if (auth.status === "loading") {
+  const authed = auth.status === "authenticated";
+
+  if (route.name === "landing") {
     return (
-      <div className="boot-screen" aria-busy="true">
-        <span className="boot-wordmark">KnowFlow</span>
-        <div className="boot-skeleton">
-          <SkeletonBlock className="skeleton-line skeleton-line-title" />
-          <SkeletonBlock className="skeleton-line skeleton-line-sm" />
-        </div>
-      </div>
+      <Suspense fallback={<Boot />}>
+        <LandingPage authed={authed} />
+      </Suspense>
     );
   }
 
-  if (auth.status === "anonymous") {
-    return <LoginPage initialError={authError} onAuthenticated={handleAuthenticated} />;
+  if (auth.status === "loading") {
+    return <Boot />;
+  }
+
+  if (!authed) {
+    const next =
+      route.name === "login" ? CONSOLE_HOME : `${window.location.pathname}`;
+    return (
+      <Suspense fallback={<Boot />}>
+        <LoginPage next={next} onAuthenticated={handleAuthenticated} />
+      </Suspense>
+    );
+  }
+
+  if (route.name === "login") {
+    return <Redirect to={CONSOLE_HOME} />;
   }
 
   return (
-    <div className="app-shell">
-      <Header
-        user={auth.user}
-        route={route}
-        query={query}
-        onQueryChange={setQuery}
-        onLogout={() => void handleLogout()}
-      />
-      <main className="page" ref={pageRef}>
-        {route.name === "library" && (
-          <LibraryPage query={query} onQueryChange={setQuery} />
-        )}
+    <ConsoleShell user={auth.user} route={route} onLogout={() => void handleLogout()}>
+      <Suspense fallback={<div className="page-fallback" aria-busy="true" />}>
+        {route.name === "library" && <LibraryPage />}
         {route.name === "video" && <VideoPage key={route.id} videoId={route.id} />}
         {route.name === "knowledge" && <KnowledgePage />}
         {route.name === "knowledge_detail" && (
@@ -126,7 +135,7 @@ export function App() {
         {route.name === "settings" && (
           <SettingsPage user={auth.user} onLogout={() => void handleLogout()} />
         )}
-      </main>
-    </div>
+      </Suspense>
+    </ConsoleShell>
   );
 }

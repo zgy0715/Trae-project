@@ -4,9 +4,12 @@ import {
   clearAuth,
   createVideo,
   ExtensionApiError,
+  fetchJob,
+  fetchLearning,
   loadAuth,
   pairExtension,
   publicAuth,
+  startAnalysis,
   uploadTranscript,
   type ExtensionRequest,
   type ExtensionResponse,
@@ -31,6 +34,16 @@ function fail(error: unknown): ExtensionResponse {
     error: {
       code: "INTERNAL_ERROR",
       message: error instanceof Error ? error.message : "扩展请求失败。",
+    },
+  };
+}
+
+function notPaired(): ExtensionResponse {
+  return {
+    ok: false,
+    error: {
+      code: "NOT_PAIRED",
+      message: "扩展尚未配对，请先在 Web 生成配对码并在面板完成配对。",
     },
   };
 }
@@ -82,6 +95,27 @@ async function handleRequest(message: ExtensionRequest): Promise<ExtensionRespon
         throw error;
       }
     }
+    case "START_ANALYSIS": {
+      const auth = await loadAuth();
+      if (!auth) {
+        return notPaired();
+      }
+      return ok(await startAnalysis(auth, message.videoId, message.idempotencyKey));
+    }
+    case "GET_JOB": {
+      const auth = await loadAuth();
+      if (!auth) {
+        return notPaired();
+      }
+      return ok(await fetchJob(auth, message.jobId));
+    }
+    case "GET_LEARNING": {
+      const auth = await loadAuth();
+      if (!auth) {
+        return notPaired();
+      }
+      return ok(await fetchLearning(auth, message.videoId));
+    }
     default:
       return {
         ok: false,
@@ -89,7 +123,6 @@ async function handleRequest(message: ExtensionRequest): Promise<ExtensionRespon
       };
   }
 }
-
 /**
  * MV3 Background：唯一持有扩展令牌并调用 FastAPI 的地方。
  * Content Script 只发送页面上下文/字幕草稿，不接触令牌。

@@ -11,8 +11,9 @@ export default defineConfig({
     port: 5173,
     proxy: {
       // 开发期通过 Vite 代理访问本机 FastAPI，避免 Web 与 API 的 Origin 分裂。
+      // 允许用 KF_API_TARGET 指向临时/隔离的验证实例，不影响默认 8000。
       "/api": {
-        target: "http://127.0.0.1:8000",
+        target: process.env.KF_API_TARGET ?? "http://127.0.0.1:8000",
         changeOrigin: true,
       },
     },

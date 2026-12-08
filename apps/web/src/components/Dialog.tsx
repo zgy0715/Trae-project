@@ -1,5 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
+import { CloseIcon } from "./icons";
+
 interface DialogProps {
   open: boolean;
   title: string;
@@ -22,7 +24,7 @@ export function Dialog({ open, title, children, onClose }: DialogProps) {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const timer = window.setTimeout(() => {
       panelRef.current?.querySelector<HTMLElement>("input, textarea, button")?.focus();
-    }, 30);
+    }, 40);
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         onCloseRef.current();
@@ -45,7 +47,7 @@ export function Dialog({ open, title, children, onClose }: DialogProps) {
 
   return (
     <div className="dialog-root">
-      <div className="dialog-backdrop" onClick={onClose} />
+      <div className="dialog-veil" onClick={onClose} />
       <div
         className="dialog-panel"
         role="dialog"
@@ -56,7 +58,7 @@ export function Dialog({ open, title, children, onClose }: DialogProps) {
         <div className="dialog-head">
           <h2 id="dialog-title">{title}</h2>
           <button type="button" className="icon-btn" aria-label="关闭对话框" onClick={onClose}>
-            ×
+            <CloseIcon />
           </button>
         </div>
         <div className="dialog-body">{children}</div>

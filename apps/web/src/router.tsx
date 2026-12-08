@@ -7,32 +7,42 @@ import {
 } from "react";
 
 export type Route =
+  | { name: "landing" }
+  | { name: "login" }
   | { name: "library" }
   | { name: "video"; id: string }
   | { name: "knowledge" }
   | { name: "knowledge_detail"; id: string }
   | { name: "settings" };
 
-type ViewTransitionDocument = Document & {
-  startViewTransition?: (callback: () => void) => unknown;
-};
+export const CONSOLE_HOME = "/videos";
 
 function parsePath(pathname: string): Route {
-  if (pathname === "/settings" || pathname === "/settings/") {
+  const path = pathname.replace(/\/+$/, "") || "/";
+  if (path === "/") {
+    return { name: "landing" };
+  }
+  if (path === "/login") {
+    return { name: "login" };
+  }
+  if (path === "/settings") {
     return { name: "settings" };
   }
-  if (pathname === "/knowledge" || pathname === "/knowledge/") {
+  if (path === "/knowledge") {
     return { name: "knowledge" };
   }
-  const knowledgeMatch = /^\/knowledge\/([^/]+)\/?$/.exec(pathname);
+  const knowledgeMatch = /^\/knowledge\/([^/]+)$/.exec(path);
   if (knowledgeMatch?.[1]) {
     return { name: "knowledge_detail", id: decodeURIComponent(knowledgeMatch[1]) };
   }
-  const match = /^\/videos\/([^/]+)\/?$/.exec(pathname);
-  if (match?.[1]) {
-    return { name: "video", id: decodeURIComponent(match[1]) };
+  const videoMatch = /^\/videos\/([^/]+)$/.exec(path);
+  if (videoMatch?.[1]) {
+    return { name: "video", id: decodeURIComponent(videoMatch[1]) };
   }
-  return { name: "library" };
+  if (path === "/videos") {
+    return { name: "library" };
+  }
+  return { name: "landing" };
 }
 
 export function useRoute(): Route {
@@ -47,21 +57,18 @@ export function useRoute(): Route {
   return route;
 }
 
-export function navigate(to: string): void {
+/** 单页导航：滚动复位与进场动画由 Shell 统一处理。 */
+export function navigate(to: string, options: { replace?: boolean } = {}): void {
   const current = `${window.location.pathname}${window.location.search}`;
   if (current === to) {
     return;
   }
-  const apply = () => {
-    window.history.pushState({}, "", to);
-    window.dispatchEvent(new PopStateEvent("popstate"));
-  };
-  const viewTransition = (document as ViewTransitionDocument).startViewTransition;
-  if (typeof viewTransition === "function") {
-    viewTransition.call(document, apply);
+  if (options.replace) {
+    window.history.replaceState({}, "", to);
   } else {
-    apply();
+    window.history.pushState({}, "", to);
   }
+  window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
 interface LinkProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
@@ -88,6 +95,27 @@ export function Link({ to, children, onClick, ...rest }: LinkProps) {
 
   return (
     <a href={to} onClick={handleClick} {...rest}>
+      {children}
+    </a>
+  );
+}
+
+/** 落地页锚点：同页平滑滚动，不触发路由。 */
+export function AnchorLink({ to, children, ...rest }: LinkProps) {
+  return (
+    <a
+      href={to}
+      onClick={(event) => {
+        const target = document.querySelector(to);
+        if (!target) {
+          return;
+        }
+        event.preventDefault();
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+        window.history.replaceState({}, "", to);
+      }}
+      {...rest}
+    >
       {children}
     </a>
   );

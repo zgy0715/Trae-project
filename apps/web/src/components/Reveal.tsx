@@ -4,10 +4,15 @@ interface RevealProps {
   children: ReactNode;
   index?: number;
   className?: string;
+  /** 进入视口后延迟（毫秒），用于同屏多块的错落。 */
+  delay?: number;
 }
 
-/** 滚动进入视口时播放 12px 淡入；只触发一次。 */
-export function Reveal({ children, index = 0, className }: RevealProps) {
+/**
+ * 进入视口时上浮淡入；只触发一次，只动 opacity / transform。
+ * 首次挂载即在视口内的元素立即播放，不会出现"闪一下"。
+ */
+export function Reveal({ children, index = 0, className, delay }: RevealProps) {
   const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -16,27 +21,30 @@ export function Reveal({ children, index = 0, className }: RevealProps) {
       return;
     }
     if (typeof IntersectionObserver === "undefined") {
-      element.classList.add("is-in");
+      element.dataset.in = "true";
       return;
     }
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
-            entry.target.classList.add("is-in");
+            entry.target.setAttribute("data-in", "true");
             observer.unobserve(entry.target);
           }
         }
       },
-      { threshold: 0.06, rootMargin: "0px 0px -48px 0px" },
+      { threshold: 0.04, rootMargin: "0px 0px -40px 0px" },
     );
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
 
-  const style = { "--i": index } as CSSProperties;
+  const style: CSSProperties & Record<string, string | number> = { "--i": index };
+  if (delay !== undefined) {
+    style.transitionDelay = `${delay}ms`;
+  }
   return (
-    <div ref={ref} data-reveal className={className} style={style}>
+    <div ref={ref} className={className ? `reveal ${className}` : "reveal"} style={style}>
       {children}
     </div>
   );

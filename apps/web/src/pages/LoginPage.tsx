@@ -2,28 +2,33 @@ import { useState, type FormEvent } from "react";
 
 import { login, type WebUser } from "../api";
 import { ErrorBar } from "../components/Bars";
+import { ArrowIcon } from "../components/icons";
 import { errorMessage } from "../lib/format";
+import { Link, navigate } from "../router";
 
 interface LoginPageProps {
-  initialError?: string | null;
+  next: string;
   onAuthenticated: (user: WebUser) => void;
 }
 
-export function LoginPage({ initialError, onAuthenticated }: LoginPageProps) {
+export function LoginPage({ next, onAuthenticated }: LoginPageProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(initialError ?? null);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!username.trim() || !password) {
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const data = await login(username.trim(), password);
-      if (data?.user) {
-        setPassword("");
-        onAuthenticated(data.user);
+      const result = await login(username.trim(), password);
+      if (result?.user) {
+        onAuthenticated(result.user);
+        navigate(next.startsWith("/") ? next : "/videos", { replace: true });
       }
     } catch (caught) {
       setError(errorMessage(caught));
@@ -33,35 +38,37 @@ export function LoginPage({ initialError, onAuthenticated }: LoginPageProps) {
   };
 
   return (
-    <div className="login-page">
-      <section className="login-hero">
-        <span className="login-brand">KnowFlow</span>
-        <h1>
-          把看过的课，<br className="hero-br" />
-          变成能跳回证据的知识。
-        </h1>
-        <p>
-          在 B 站视频页用扩展保存字幕，回到这里查看快速总结、章节与知识卡片。
-          每一条结论都能回到原视频的那一句字幕。
-        </p>
-      </section>
+    <div className="auth">
+      <div className="auth-card">
+        <div className="auth-head">
+          <Link to="/" className="brand" aria-label="回到 KnowFlow 介绍页">
+            <span className="brand-mark" aria-hidden="true">
+              K
+            </span>
+            <span className="brand-name">KnowFlow</span>
+          </Link>
+          <h1 className="h1">登录控制台</h1>
+          <p className="inline-note">用本地账号登录，查看你保存的视频与知识库。</p>
+        </div>
 
-      <section className="login-card" aria-labelledby="login-title">
-        <h2 id="login-title">登录</h2>
         <ErrorBar message={error} onDismiss={() => setError(null)} />
-        <form onSubmit={handleSubmit}>
+
+        <form className="stack" onSubmit={handleSubmit}>
           <label className="field">
             <span>用户名</span>
             <input
+              className="input"
               value={username}
               onChange={(event) => setUsername(event.currentTarget.value)}
               autoComplete="username"
+              autoFocus
               required
             />
           </label>
           <label className="field">
             <span>密码</span>
             <input
+              className="input"
               type="password"
               value={password}
               onChange={(event) => setPassword(event.currentTarget.value)}
@@ -69,12 +76,17 @@ export function LoginPage({ initialError, onAuthenticated }: LoginPageProps) {
               required
             />
           </label>
-          <button type="submit" className="btn btn-block" disabled={busy}>
+          <button type="submit" className="btn btn-lg" disabled={busy}>
             {busy ? "正在登录" : "登录"}
+            <ArrowIcon />
           </button>
         </form>
-        <p className="fineprint">账号由本地创建，不开放注册。</p>
-      </section>
+
+        <p className="auth-foot">
+          账号由本地创建，不开放注册。首次使用请先在服务端运行{" "}
+          <code>scripts/create_user.py</code>。
+        </p>
+      </div>
     </div>
   );
 }

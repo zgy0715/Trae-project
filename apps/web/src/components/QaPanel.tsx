@@ -3,22 +3,27 @@ import { useState, type FormEvent } from "react";
 import type { QaResponse, QaScope } from "@knowflow/contracts";
 
 import { askQuestion } from "../api";
+import { ArrowIcon } from "./icons";
 import { errorMessage, formatRange } from "../lib/format";
 import { Link } from "../router";
-import { ErrorBar } from "./Bars";
 
 interface QaPanelProps {
   scope: QaScope;
   title?: string;
+  examples?: string[];
 }
 
-const EXAMPLE_QUESTIONS = [
-  "这节课的核心结论是什么？",
-  "哪些概念被反复提到？",
-  "两个视频之间有什么共同概念？",
+const DEFAULT_EXAMPLES = [
+  "这个视频的核心结论是什么？",
+  "里面提到了哪些关键概念？",
+  "有没有容易被忽略的坑？",
 ];
 
-export function QaPanel({ scope, title = "问这节视频" }: QaPanelProps) {
+export function QaPanel({
+  scope,
+  title = "提问",
+  examples = DEFAULT_EXAMPLES,
+}: QaPanelProps) {
   const [question, setQuestion] = useState("");
   const [threadId, setThreadId] = useState<string | null>(null);
   const [result, setResult] = useState<QaResponse | null>(null);
@@ -46,17 +51,17 @@ export function QaPanel({ scope, title = "问这节视频" }: QaPanelProps) {
   };
 
   return (
-    <section className="qa-panel" aria-labelledby="qa-title">
-      <h2 className="section-title" id="qa-title">
-        {title}
-      </h2>
-      <p className="qa-hint">只使用当前范围内的字幕证据回答，每条引用都能回到原视频。</p>
+    <div className="qa">
+      <div className="block-head" style={{ marginBottom: 0 }}>
+        <h2 className="h2">{title}</h2>
+        <span className="block-count">只用当前范围的字幕证据</span>
+      </div>
 
-      <div className="chips qa-examples">
-        {EXAMPLE_QUESTIONS.map((example) => (
+      <div className="qa-suggest">
+        {examples.map((example) => (
           <button
             type="button"
-            className="chip chip-button"
+            className="tag"
             key={example}
             onClick={() => setQuestion(example)}
             disabled={busy}
@@ -67,69 +72,75 @@ export function QaPanel({ scope, title = "问这节视频" }: QaPanelProps) {
       </div>
 
       <form className="qa-form" onSubmit={handleSubmit}>
-        <label className="field">
-          <span>你的问题</span>
-          <input
-            value={question}
-            maxLength={500}
-            onChange={(event) => setQuestion(event.currentTarget.value)}
-            placeholder="例如：什么是拥塞窗口？"
-            disabled={busy}
-          />
+        <label className="sr-only" htmlFor="qa-input">
+          你的问题
         </label>
-        <div className="qa-actions">
-          <span className="fineprint">{question.length}/500</span>
-          <button type="submit" className="btn" disabled={busy || !question.trim()}>
-            {busy ? "正在检索证据" : "提问"}
-          </button>
-        </div>
+        <input
+          id="qa-input"
+          className="input"
+          value={question}
+          maxLength={500}
+          onChange={(event) => setQuestion(event.currentTarget.value)}
+          placeholder="问一个具体的问题，例如：它对「慢就是快」怎么解释？"
+          disabled={busy}
+        />
+        <button type="submit" className="btn" disabled={busy || !question.trim()}>
+          {busy ? "检索中" : "提问"}
+          <ArrowIcon />
+        </button>
       </form>
 
-      <ErrorBar message={error} onDismiss={() => setError(null)} />
+      <p className="inline-note">
+        {question.length}/500 · 回答会带来源引用；检索不到证据时会直接拒答。
+      </p>
+
+      {error && (
+        <p className="banner is-error" role="alert">
+          <span className="banner-text">{error}</span>
+        </p>
+      )}
 
       {result && (
-        <div className={`qa-answer${result.refused ? " is-refused" : ""}`}>
-          <p>{result.answer}</p>
-          <div className="qa-meta">
-            检索到 {result.evidence_count} 条证据 · {result.citations.length} 条有效引用
+        <div className="qa-thread">
+          <div className={`qa-answer${result.refused ? " is-refused" : ""}`}>
+            <p>{result.answer}</p>
+            <p className="inline-note">
+              检索到 {result.evidence_count} 条证据 · {result.citations.length} 条有效引用
+            </p>
+            {result.refused && result.suggested_topics.length > 0 && (
+              <div className="qa-suggest">
+                {result.suggested_topics.map((topic) => (
+                  <span className="tag" key={topic}>
+                    {topic}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
-          {result.refused && result.suggested_topics.length > 0 && (
-            <div className="chips">
-              {result.suggested_topics.map((topic) => (
-                <span className="chip" key={topic}>
-                  {topic}
-                </span>
-              ))}
-            </div>
-          )}
+
           {result.citations.length > 0 && (
-            <ol className="citation-list">
+            <ol className="stack" style={{ gap: "0.625rem" }}>
               {result.citations.map((citation) => (
-                <li className="citation-item" key={citation.segment_id}>
-                  <div className="citation-head">
-                    <Link
-                      to={`/videos/${citation.video_id}?t=${Math.floor(citation.start_seconds)}`}
-                    >
+                <li key={citation.segment_id}>
+                  <div className="qa-cite">
+                    <span className="qa-cite-index">{citation.index}</span>
+                    <Link to={`/videos/${citation.video_id}?t=${Math.floor(citation.start_seconds)}`}>
                       {citation.video_title}
                     </Link>
-                    <span>
+                    <span className="mono muted">
                       P{citation.part_key} ·{" "}
                       {formatRange(citation.start_seconds, citation.end_seconds)}
                     </span>
                   </div>
-                  <p className="citation-text">{citation.text}</p>
-                  <Link
-                    className="text-link"
-                    to={`/videos/${citation.video_id}?t=${Math.floor(citation.start_seconds)}`}
-                  >
-                    回到视频
-                  </Link>
+                  <p className="inline-note" style={{ marginTop: "0.25rem" }}>
+                    {citation.text}
+                  </p>
                 </li>
               ))}
             </ol>
           )}
         </div>
       )}
-    </section>
+    </div>
   );
 }

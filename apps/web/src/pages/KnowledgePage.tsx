@@ -5,7 +5,7 @@ import type { KnowledgeBaseSummary } from "@knowflow/contracts";
 import { createKnowledgeBase, listKnowledgeBases } from "../api";
 import { ErrorBar } from "../components/Bars";
 import { Dialog } from "../components/Dialog";
-import { Reveal } from "../components/Reveal";
+import { PlusIcon } from "../components/icons";
 import { SkeletonBlock } from "../components/Skeleton";
 import { errorMessage } from "../lib/format";
 import { Link, navigate } from "../router";
@@ -61,34 +61,60 @@ export function KnowledgePage() {
     }
   };
 
+  const list = items ?? [];
+  const totalVideos = list.reduce((sum, kb) => sum + kb.video_count, 0);
+  const totalCards = list.reduce((sum, kb) => sum + kb.card_count, 0);
+
   return (
     <div>
-      <div className="page-head kb-page-head">
-        <div>
-          <h1 className="display">知识库</h1>
-          <p className="page-sub">把相关视频收在一起，跨视频看概念，也能只针对这个范围提问。</p>
+      <header className="page-head">
+        <div className="page-head-row">
+          <h1 className="h1">知识库</h1>
+          <button type="button" className="btn" onClick={openCreate}>
+            <PlusIcon />
+            新建知识库
+          </button>
         </div>
-        <button type="button" className="btn" onClick={openCreate}>
-          新建知识库
-        </button>
-      </div>
+        <p className="lede">
+          把相关视频收在一起，跨视频看概念，也能只针对这个范围提问。
+        </p>
+      </header>
+
+      {items !== null && list.length > 0 && (
+        <div className="metrics" role="group" aria-label="知识库概览">
+          <div className="metric">
+            <span className="metric-value">{list.length}</span>
+            <span className="metric-label">知识库</span>
+          </div>
+          <div className="metric">
+            <span className="metric-value">{totalVideos}</span>
+            <span className="metric-label">成员视频</span>
+          </div>
+          <div className="metric is-accent">
+            <span className="metric-value">{totalCards}</span>
+            <span className="metric-label">要点卡片</span>
+          </div>
+        </div>
+      )}
 
       <ErrorBar message={error} onDismiss={() => setError(null)} />
 
       {items === null && (
-        <div className="kb-grid" aria-busy="true">
+        <div className="kblist" aria-busy="true">
           {[0, 1, 2].map((index) => (
-            <div className="kb-card skeleton-card" key={index}>
-              <SkeletonBlock className="skeleton-line skeleton-line-lg" />
-              <SkeletonBlock className="skeleton-line" />
-              <SkeletonBlock className="skeleton-line skeleton-line-short" />
+            <div className="kbrow" key={index}>
+              <div>
+                <SkeletonBlock className="sk-line is-lg" />
+                <SkeletonBlock className="sk-line is-short" />
+              </div>
+              <SkeletonBlock className="sk-line is-sm" />
             </div>
           ))}
         </div>
       )}
 
-      {items !== null && items.length === 0 && (
-        <div className="empty-state">
+      {items !== null && list.length === 0 && (
+        <div className="empty">
           <h2>还没有知识库</h2>
           <p>创建一个知识库，把同一主题的视频和卡片收在一起，再按这个范围提问。</p>
           <button type="button" className="btn" onClick={openCreate}>
@@ -97,33 +123,39 @@ export function KnowledgePage() {
         </div>
       )}
 
-      {items !== null && items.length > 0 && (
-        <div className="kb-grid">
-          {items.map((kb, index) => (
-            <Reveal key={kb.id} index={index} className="kb-card-shell">
-              <Link to={`/knowledge/${kb.id}`} className="kb-card">
-                <h2>{kb.name}</h2>
-                <p className="kb-description">
-                  {kb.description || "还没有描述。"}
-                </p>
-                <div className="kb-card-foot">
-                  <span>
-                    {kb.video_count} 个视频 · {kb.card_count} 张卡片
-                  </span>
-                  <span className="text-link">打开</span>
-                </div>
-              </Link>
-            </Reveal>
+      {items !== null && list.length > 0 && (
+        <div className="kblist">
+          {list.map((kb) => (
+            <div className="kbrow" key={kb.id}>
+              <div>
+                <h2 className="kbrow-name">
+                  <Link to={`/knowledge/${kb.id}`}>{kb.name}</Link>
+                </h2>
+                <p className="kbrow-desc">{kb.description || "还没有描述。"}</p>
+              </div>
+              <div className="kbrow-stats">
+                <span>
+                  <b>{kb.video_count}</b> 个视频
+                </span>
+                <span>
+                  <b>{kb.card_count}</b> 张卡片
+                </span>
+                <Link className="btn btn-ghost btn-sm" to={`/knowledge/${kb.id}`}>
+                  打开
+                </Link>
+              </div>
+            </div>
           ))}
         </div>
       )}
 
       <Dialog open={dialogOpen} title="新建知识库" onClose={() => setDialogOpen(false)}>
-        <form onSubmit={handleCreate}>
+        <form className="stack" onSubmit={handleCreate}>
           <ErrorBar message={formError} onDismiss={() => setFormError(null)} />
           <label className="field">
             <span>名称</span>
             <input
+              className="input"
               value={name}
               maxLength={80}
               onChange={(event) => setName(event.currentTarget.value)}
@@ -134,18 +166,15 @@ export function KnowledgePage() {
           <label className="field">
             <span>描述（可选）</span>
             <input
+              className="input"
               value={description}
               maxLength={500}
               onChange={(event) => setDescription(event.currentTarget.value)}
-              placeholder="这个知识库收哪些课程？"
+              placeholder="这个知识库收哪些视频？"
             />
           </label>
-          <div className="dialog-actions">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => setDialogOpen(false)}
-            >
+          <div className="row" style={{ justifyContent: "flex-end" }}>
+            <button type="button" className="btn btn-ghost" onClick={() => setDialogOpen(false)}>
               取消
             </button>
             <button type="submit" className="btn" disabled={busy || !name.trim()}>

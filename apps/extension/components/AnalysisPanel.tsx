@@ -1,0 +1,375 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import type { JobInfo, JobStage, LearningResult } from "@knowflow/contracts";
+
+import {
+  contextToPayload,
+  trackToPayload,
+  type ExtensionResponse,
+} from "../lib/extension-auth";
+import type { VideoContextSession } from "../lib/video-context-session";
+import type { SubtitleDraftState } from "../lib/subtitles";
+import { formatClock } from "../lib/format";
+import { styles } from "./panel-styles";
+
+const STAGE_ORDER: JobStage[] = [
+  "loading_transcript",
+  "quick",
+  "detailed",
+  "cards",
+  "validating",
+];
+
+const STAGE_LABELS: Record<JobStage, string> = {
+  loading_transcript: "读取字幕",
+  quick: "速览",
+  detailed: "章节",
+  cards: "要点卡片",
+  validating: "证据校验",
+};
+
+const ERROR_LABELS: Record<string, string> = {
+  LLM_NOT_CONFIGURED: "服务端还没有配置模型密钥。",
+  LLM_TIMEOUT: "模型响应超时，可以再试一次。",
+  LLM_HTTP_ERROR: "模型服务暂时不可用。",
+  JSON_INVALID: "模型输出格式异常。",
+  EVIDENCE_INVALID: "生成的章节或卡片证据不足，本次结果没有发布。",
+  TRANSCRIPT_TOO_LONG: "字幕超过 2 万字，请换较短的视频。",
+  SUBTITLE_NOT_FOUND: "这个视频还没有可用字幕。",
+};
+
+interface AnalysisPanelProps {
+  session: VideoContextSession;
+  draftState: SubtitleDraftState;
+  connected: boolean;
+  onSeek: (seconds: number) => void;
+  onGoSubtitle: () => void;
+}
+
+function newIdempotencyKey(): string {
+  return `ext:${crypto.randomUUID()}`;
+}
+
+export function AnalysisPanel({
+  session,
+  draftState,
+  connected,
+  onSeek,
+  onGoSubtitle,
+}: AnalysisPanelProps) {
+  const [videoId, setVideoId] = useState<string | null>(null);
+  const [job, setJob] = useState<JobInfo | null>(null);
+  const [learning, setLearning] = useState<LearningResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<"quick" | "chapters" | "cards">("quick");
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const track = draftState.status === "ready" ? draftState.track : null;
+  const unusable = track?.quality.status === "unusable";
+
+  const runAnalysis = useCallback(async () => {
+    const context = session.currentContext;
+    if (!context || draftState.status !== "ready") {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      let targetVideoId = videoId;
+      if (!targetVideoId) {
+        const upload = (await browser.runtime.sendMessage({
+          type: "UPLOAD_SUBTITLE",
+          requestId: crypto.randomUUID(),
+          context: contextToPayload(context),
+          track: trackToPayload(draftState.track, draftState.fileName),
+        })) as ExtensionResponse;
+        if (!upload.ok) {
+          setError(`${upload.error?.code ?? "UPLOAD_FAILED"}：${upload.error?.message ?? "上传失败"}`);
+          return;
+        }
+        targetVideoId = (upload.data as { videoId: string }).videoId;
+        if (!mountedRef.current) {
+          return;
+        }
+        setVideoId(targetVideoId);
+      }
+
+      const started = (await browser.runtime.sendMessage({
+        type: "START_ANALYSIS",
+        requestId: crypto.randomUUID(),
+        videoId: targetVideoId,
+        idempotencyKey: newIdempotencyKey(),
+      })) as ExtensionResponse;
+      if (!started.ok) {
+        setError(
+          `${started.error?.code ?? "ANALYSIS_FAILED"}：${started.error?.message ?? "无法开始解析"}`,
+        );
+        return;
+      }
+      const jobId = (started.data as { jobId: string }).jobId;
+      await pollJob(jobId, targetVideoId);
+    } catch (caught) {
+      if (mountedRef.current) {
+        setError(caught instanceof Error ? caught.message : "解析失败");
+      }
+    } finally {
+      if (mountedRef.current) {
+        setBusy(false);
+      }
+    }
+  }, [draftState, session, videoId]);
+
+  const pollJob = async (jobId: string, targetVideoId: string) => {
+    for (let attempt = 0; attempt < 120; attempt += 1) {
+      const response = (await browser.runtime.sendMessage({
+        type: "GET_JOB",
+        requestId: crypto.randomUUID(),
+        jobId,
+      })) as ExtensionResponse;
+      if (!mountedRef.current) {
+        return;
+      }
+      if (!response.ok) {
+        setError(`${response.error?.code ?? "JOB_FAILED"}：${response.error?.message ?? "读取进度失败"}`);
+        return;
+      }
+      const data = response.data as JobInfo;
+      setJob(data);
+      if (data.status === "succeeded") {
+        const result = (await browser.runtime.sendMessage({
+          type: "GET_LEARNING",
+          requestId: crypto.randomUUID(),
+          videoId: targetVideoId,
+        })) as ExtensionResponse;
+        if (mountedRef.current && result.ok) {
+          setLearning(result.data as LearningResult);
+          setJob(null);
+        }
+        return;
+      }
+      if (data.status === "failed") {
+        setError(
+          ERROR_LABELS[data.error?.code ?? ""] ?? data.error?.message ?? "解析没有完成。",
+        );
+        return;
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 1500));
+    }
+    setError("解析超时，请稍后在 Web 控制台查看结果。");
+  };
+
+  if (!connected) {
+    return (
+      <div style={styles.body}>
+        <p style={styles.note}>扩展还没有配对。先在「字幕」页填入 Web 设置里生成的一次性配对码。</p>
+        <button type="button" style={styles.secondary} onClick={onGoSubtitle}>
+          去配对
+        </button>
+      </div>
+    );
+  }
+
+  if (!track && !learning) {
+    return (
+      <div style={styles.body}>
+        <p style={styles.note}>
+          这个视频还没有字幕。选一份你自己有权限使用的 SRT / VTT 字幕，就能在这里直接解析。
+        </p>
+        <button type="button" style={styles.secondary} onClick={onGoSubtitle}>
+          选择字幕文件
+        </button>
+      </div>
+    );
+  }
+
+  const analyzing = busy || job?.status === "queued" || job?.status === "processing";
+  const currentStage = job?.stage ? STAGE_ORDER.indexOf(job.stage) : -1;
+
+  return (
+    <div style={styles.body}>
+      {!learning && (
+        <div style={styles.block}>
+          <button
+            type="button"
+            style={styles.primary}
+            onClick={() => void runAnalysis()}
+            disabled={busy || analyzing || unusable}
+          >
+            {analyzing ? "正在解析…" : videoId ? "重新解析这个视频" : "一键解析这个视频"}
+          </button>
+          {unusable && (
+            <p style={styles.errorText}>这份字幕质量不可用，不能作为证据解析。</p>
+          )}
+          <p style={styles.note}>
+            只用这份字幕里的片段生成结论，每条结论都能点回原视频的那一刻。
+          </p>
+        </div>
+      )}
+
+      {analyzing && (
+        <div style={styles.box}>
+          <div style={styles.blockHead}>
+            <span style={styles.blockTitle}>
+              {job?.stage ? STAGE_LABELS[job.stage] : "排队中"}
+            </span>
+            <span style={styles.spacer} />
+            <span style={styles.pill}>
+              {typeof job?.progress === "number" ? `${Math.round(job.progress * 100)}%` : "准备中"}
+            </span>
+          </div>
+          <div style={styles.progress}>
+            <div
+              style={{
+                ...styles.progressBar,
+                transform: `scaleX(${
+                  typeof job?.progress === "number" ? Math.max(0.05, job.progress) : 0.05
+                })`,
+              }}
+            />
+          </div>
+          <div style={styles.stages}>
+            {STAGE_ORDER.map((stage, index) => (
+              <span
+                key={stage}
+                style={
+                  index < currentStage
+                    ? styles.stageDone
+                    : index === currentStage
+                      ? styles.stageCurrent
+                      : undefined
+                }
+              >
+                {STAGE_LABELS[stage]}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {error && <p style={styles.errorText}>{error}</p>}
+
+      {learning && (
+        <>
+          <div style={styles.tabs}>
+            {(
+              [
+                ["quick", "速览"],
+                ["chapters", "时间轴"],
+                ["cards", "卡片"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                style={{ ...styles.tab, ...(tab === id ? styles.tabActive : {}) }}
+                onClick={() => setTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {tab === "quick" && (
+            <div style={styles.block}>
+              {learning.quick_summary ? (
+                <>
+                  <p style={styles.headline}>{learning.quick_summary.headline}</p>
+                  <ul style={styles.bullets}>
+                    {learning.quick_summary.bullets.map((bullet) => (
+                      <li key={bullet} style={styles.bullet}>
+                        <span style={styles.bulletDot} />
+                        <span>{bullet}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div style={styles.chips}>
+                    {learning.quick_summary.key_terms.map((term) => (
+                      <span key={term} style={styles.chip}>
+                        {term}
+                      </span>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p style={styles.note}>这次解析没有生成速览。</p>
+              )}
+            </div>
+          )}
+
+          {tab === "chapters" && (
+            <div style={styles.block}>
+              {learning.detailed_summary.chapters.length === 0 ? (
+                <p style={styles.note}>这次解析没有生成章节。</p>
+              ) : (
+                learning.detailed_summary.chapters.map((chapter) => (
+                  <button
+                    key={chapter.index}
+                    type="button"
+                    style={{ ...styles.row, textAlign: "left" }}
+                    onClick={() => onSeek(chapter.start_seconds)}
+                  >
+                    <span style={styles.rowHead}>
+                      <span style={styles.time}>{formatClock(chapter.start_seconds)}</span>
+                      <span style={styles.rowTitle}>{chapter.title}</span>
+                    </span>
+                    <span style={styles.rowText}>{chapter.summary}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+
+          {tab === "cards" && (
+            <div style={styles.block}>
+              {learning.cards.length === 0 ? (
+                <p style={styles.note}>这次解析没有生成卡片。</p>
+              ) : (
+                learning.cards.map((card) => (
+                  <div key={card.id} style={styles.row}>
+                    <span style={styles.rowTitle}>{card.user_title ?? card.title}</span>
+                    <span style={styles.rowText}>
+                      {card.user_explanation ?? card.explanation}
+                    </span>
+                    {card.evidence.slice(0, 2).map((segment) => (
+                      <button
+                        key={segment.segment_id}
+                        type="button"
+                        style={styles.quote}
+                        onClick={() => onSeek(segment.start_seconds)}
+                      >
+                        <span>{segment.text}</span>
+                        <span style={styles.quoteMeta}>
+                          {formatClock(segment.start_seconds)} · 点这里跳回视频
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            style={styles.quiet}
+            onClick={() => {
+              setLearning(null);
+              setJob(null);
+              setError(null);
+            }}
+          >
+            重新解析
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
