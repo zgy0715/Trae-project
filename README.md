@@ -130,6 +130,14 @@ pnpm typecheck
 pnpm build
 ```
 
+提交前钩子（本机一次性配置）：
+
+```powershell
+git config core.hooksPath .githooks
+```
+
+`.githooks/pre-commit` 会拒绝超过 20 KB 的文本文件；锁文件、`node_modules`、构建产物和二进制资源除外。
+
 真实模型 Key 只放 `server/.env`；不提交、不写日志、不进扩展。
 
 ## 9. 时间与诚实声明

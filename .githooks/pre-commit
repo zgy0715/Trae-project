@@ -1,0 +1,33 @@
+#!/bin/sh
+# 拒绝提交超过 20 KB 的文本文件；锁文件、生成物和二进制资源除外。
+MAX_BYTES=20000
+
+is_excluded() {
+  case "$1" in
+    pnpm-lock.yaml|package-lock.json|yarn.lock|uv.lock|poetry.lock|Cargo.lock) return 0 ;;
+    node_modules/*|*/node_modules/*|dist/*|*/dist/*|.output/*|*/.output/*|.wxt/*|*/.wxt/*|.venv/*|*/.venv/*|__pycache__/*|*/__pycache__/*|.pytest_cache/*|*/.pytest_cache/*|.screenshots/*|*/.screenshots/*) return 0 ;;
+    *.png|*.jpg|*.jpeg|*.gif|*.webp|*.ico|*.pdf|*.woff|*.woff2|*.ttf|*.otf|*.mp4|*.webm|*.mp3|*.zip) return 0 ;;
+  esac
+  return 1
+}
+
+failed=0
+old_ifs=$IFS
+IFS='
+'
+for file in $(git diff --cached --name-only --diff-filter=ACMR); do
+  if [ -z "$file" ]; then continue; fi
+  if is_excluded "$file"; then continue; fi
+  size=$(git cat-file -s ":$file" 2>/dev/null) || continue
+  if [ "$size" -gt "$MAX_BYTES" ]; then
+    printf '拒绝提交：%s 为 %s 字节，超过 %s 字节上限。\n' "$file" "$size" "$MAX_BYTES" >&2
+    failed=1
+  fi
+done
+IFS=$old_ifs
+
+if [ "$failed" -ne 0 ]; then
+  printf '请按功能拆分文件，或在 .githooks/pre-commit 中补充排除规则。\n' >&2
+  exit 1
+fi
+exit 0
