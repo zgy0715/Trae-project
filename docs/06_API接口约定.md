@@ -414,6 +414,48 @@ X-KnowFlow-Client: extension/<version>
 
 加入时响应可返回 `already_member=true`，不重复创建。
 
+第七轮 KB-1 已实现上表全部接口，并补充：
+
+- `GET /knowledge-bases?video_id=`：只返回包含该视频的知识库，用于视频详情显示“已在某库中”；视频不属于当前用户返回 404。
+- 列表项包含 `created_at`；`video_count`、`card_count` 只统计当前 owner 的已发布结果。
+- `GET /knowledge-bases/{kb_id}` 返回：
+
+```json
+{
+  "data": {
+    "id": "uuid",
+    "name": "计算机网络",
+    "description": null,
+    "video_count": 2,
+    "card_count": 8,
+    "created_at": "2026-12-08T10:00:00Z",
+    "updated_at": "2026-12-08T10:00:00Z",
+    "videos": [
+      {
+        "id": "uuid",
+        "title": "TCP 拥塞控制",
+        "video_key": "bilibili:BV...:1",
+        "part_number": 1,
+        "duration_seconds": 80.0,
+        "segment_count": 8,
+        "subtitle_status": "ready",
+        "analysis_status": "succeeded",
+        "active_job": null,
+        "quick_summary": {"headline": "…", "bullets": [], "key_terms": []},
+        "updated_at": "2026-12-08T10:00:00Z",
+        "added_at": "2026-12-08T10:00:00Z"
+      }
+    ],
+    "concepts": [{"name": "资源分配", "card_count": 2, "video_count": 2}]
+  },
+  "request_id": "req_..."
+}
+```
+
+- `DELETE /knowledge-bases/{kb_id}` 响应 `{"detached_video_count": 2}`；只删除库与成员关系，不删除视频、字幕、分析或卡片。
+- `POST /knowledge-bases/{kb_id}/videos` 首次加入返回 201，重复加入返回 200 且 `already_member=true`；`DELETE .../videos/{video_id}` 移除不存在的成员返回 404。
+- 错误码：`KB_NAME_TAKEN`（同名，409）、`INVALID_KB_INPUT`（空名称，400）、`SCOPE_INVALID`（问答范围非法，400）。
+
 ## 7. 图谱与跨库接口
 
 | 方法 | 路径 | 说明 |
@@ -434,6 +476,33 @@ X-KnowFlow-Client: extension/<version>
 - `limit`：默认与上限由配置控制，P0 首屏最多 200 节点。
 - `cursor`：分页游标。
 
+第七轮 GRAPH-1 使用 `GET /knowledge-bases/{kb_id}/graph` 一次返回：
+
+```json
+{
+  "data": {
+    "nodes": [
+      {"id": "video:uuid", "type": "video", "label": "TCP 拥塞控制", "video_id": "uuid", "card_count": 5, "evidence_count": 10},
+      {"id": "concept:hash", "type": "concept", "label": "资源分配", "concept_key": "资源分配", "card_count": 2, "video_count": 2, "evidence_count": 3},
+      {"id": "card:uuid", "type": "card", "label": "拥塞窗口 cwnd", "card_id": "uuid", "video_id": "uuid", "evidence_count": 1}
+    ],
+    "edges": [
+      {"id": "det:video:uuid:concept:hash", "source": "video:uuid", "target": "concept:hash", "type": "MENTIONS", "origin": "deterministic", "status": "active", "evidence_card_ids": ["uuid"]},
+      {"id": "uuid", "source": "concept:hash-a", "target": "concept:hash-b", "type": "RELATED_TO", "origin": "proposed", "status": "proposed", "evidence_card_ids": []}
+    ],
+    "truncated": false,
+    "total_nodes": 3,
+    "limit": 60
+  },
+  "request_id": "req_..."
+}
+```
+
+- 查询参数：`types` 默认 `video,concept`，可选 `card`；`q` 过滤视频标题与概念名；`limit` 默认 60、上限 200。
+- 默认不返回 `card` 节点；展开卡片后才返回 `card→video`（`EVIDENCED_BY`）与 `card→concept`（`MENTIONS`）实线边。
+- `origin=proposed` 的概念间边使用虚线；没有证据时 `evidence_card_ids=[]`，UI 显示“待补充证据”。
+- 节点超过 `limit` 时 `truncated=true`，只返回按 video → concept → card 排序后的前 `limit` 个节点；前端显示“仅展示前 N 个节点”。
+
 ### 7.2 审核请求
 
 ```json
@@ -451,6 +520,54 @@ X-KnowFlow-Client: extension/<version>
 | GET | `/qa/threads/{thread_id}` | 会话、范围与消息 |
 | POST | `/qa/threads/{thread_id}/messages` | 创建问答任务 |
 | GET | `/qa/messages/{message_id}` | 单条回答、引用与状态 |
+
+> 第七轮 KB-1 只实现 `POST /qa`（同步回答，不建异步 job）；`/qa/threads` 历史列表、会话详情与消息查询留后续轮次。`thread_id` 可选，传入时复用当前用户的既有会话并追加两条消息。
+
+### 8.0 KB-1 的同步问答
+
+`POST /qa`
+
+```json
+{
+  "scope": {"type": "video", "ids": ["uuid"]},
+  "question": "什么是拥塞窗口 cwnd？",
+  "thread_id": null
+}
+```
+
+`scope.type` 本轮支持 `video`（一个视频）与 `kb`（一个知识库）；范围为空、ID 数量不对或不属于当前用户返回 `400 SCOPE_INVALID`。问题超过 500 字返回 `400 QUESTION_TOO_LONG`。
+
+成功响应：
+
+```json
+{
+  "data": {
+    "thread_id": "uuid",
+    "answer": "拥塞窗口 cwnd 是……[1]",
+    "citations": [
+      {
+        "index": 1,
+        "segment_id": "uuid",
+        "video_id": "uuid",
+        "kb_id": "uuid",
+        "video_title": "TCP 拥塞控制",
+        "part_key": "1",
+        "start_seconds": 20.0,
+        "end_seconds": 30.0,
+        "text": "TCP 在发送端维护拥塞窗口 cwnd……"
+      }
+    ],
+    "evidence_count": 13,
+    "refused": false,
+    "suggested_topics": []
+  },
+  "request_id": "req_..."
+}
+```
+
+证据不足时仍返回 `200`：`refused=true`，`answer` 固定为“已检索到的资料不足以回答这个问题”，并附带当前范围出现频次最高的 5 个概念；`citations=[]`。资料外问题由服务端的词项相关性闸门直接拒答，不调用模型。
+
+引用校验：模型只返回证据序号（可附带 `segment_id`/时间用于核验）；服务端按序号映射证据包，并重新查询 `segment_id` 是否存在、是否属于声明范围的视频、`start/end` 是否等于数据库片段真实值、`kb_id` 是否匹配。任一条不通过即丢弃；有效引用为 0 时整条回答降级为拒答。真实模型的 `qa_messages.model` 记录模型名；本轮没有 `llm_calls.job_id` 可挂载，因此未把 QA 原始响应写入 `llm_calls`，审计缺口记录在 ADR-019。
 
 ### 8.1 创建会话
 

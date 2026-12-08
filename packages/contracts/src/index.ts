@@ -244,6 +244,106 @@ export interface CardPatch {
   status?: CardStatus;
 }
 
+/** 知识库列表项（docs/06 第 6 节）。 */
+export interface KnowledgeBaseSummary {
+  id: string;
+  name: string;
+  description: string | null;
+  video_count: number;
+  card_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface KnowledgeBaseListResult {
+  items: KnowledgeBaseSummary[];
+}
+
+export interface KnowledgeBaseInput {
+  name: string;
+  description?: string | null;
+}
+
+export interface KnowledgeBasePatchInput {
+  name?: string;
+  description?: string | null;
+}
+
+export interface ConceptSummary {
+  name: string;
+  card_count: number;
+  video_count: number;
+}
+
+export interface KnowledgeBaseVideo extends VideoListItem {
+  added_at: string;
+}
+
+export interface KnowledgeBaseDetail extends KnowledgeBaseSummary {
+  videos: KnowledgeBaseVideo[];
+  concepts: ConceptSummary[];
+}
+
+/** 问答引用：视频、分 P、时间与原字幕均可回跳。 */
+export interface QaCitation {
+  index: number;
+  segment_id: string;
+  video_id: string;
+  kb_id: string | null;
+  video_title: string;
+  part_key: string;
+  start_seconds: number;
+  end_seconds: number;
+  text: string;
+}
+
+export interface QaScope {
+  type: "video" | "kb" | "kb_pair";
+  ids: string[];
+}
+
+export interface QaResponse {
+  thread_id: string;
+  answer: string;
+  citations: QaCitation[];
+  evidence_count: number;
+  refused: boolean;
+  suggested_topics: string[];
+}
+
+export type GraphNodeType = "video" | "concept" | "card";
+export type GraphOrigin = "deterministic" | "proposed";
+
+export interface GraphNode {
+  id: string;
+  type: GraphNodeType;
+  label: string;
+  video_id?: string;
+  card_id?: string;
+  concept_key?: string;
+  card_count?: number;
+  video_count?: number;
+  evidence_count: number;
+}
+
+export interface GraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  type: "MENTIONS" | "EVIDENCED_BY" | "RELATED_TO" | "SHARED_CONCEPT";
+  origin: GraphOrigin;
+  status: string;
+  evidence_card_ids: string[];
+}
+
+export interface GraphResult {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  truncated: boolean;
+  total_nodes: number;
+  limit: number;
+}
+
 /** 扩展与 Background 之间的最小消息集合（docs/04 4.3）。 */
 export interface GetPageContextMessage {
   type: "GET_PAGE_CONTEXT";
