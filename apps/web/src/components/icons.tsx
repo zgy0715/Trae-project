@@ -153,6 +153,16 @@ export function LightIcon({ className }: IconProps) {
   );
 }
 
+export function EyeIcon({ className }: IconProps) {
+  return base(
+    <>
+      <path d="M2.2 10S5 5.2 10 5.2 17.8 10 17.8 10 15 14.8 10 14.8 2.2 10 2.2 10z" />
+      <circle cx="10" cy="10" r="2.3" />
+    </>,
+    className,
+  );
+}
+
 export function CheckIcon({ className }: IconProps) {
   return base(<path d="M4.4 10.6l3.6 3.6 7.6-8" />, className);
 }
