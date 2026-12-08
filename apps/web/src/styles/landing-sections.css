@@ -605,12 +605,15 @@
   margin: 0 auto;
   padding: clamp(2rem, 5vw, 3.5rem);
   border-radius: var(--r-xl);
-  color: #ffffff;
+  border: 1px solid var(--line);
+  color: var(--ink);
   overflow: hidden;
   isolation: isolate;
+  /* 浅暖底：陶土只留一小片光晕，不做整块色 */
   background-image:
-    radial-gradient(40rem 26rem at 18% 20%, rgba(255, 226, 208, 0.42), transparent 62%),
-    linear-gradient(135deg, #cf7452 0%, #c96442 52%, #b25539 100%);
+    radial-gradient(34rem 22rem at 6% 8%, rgba(201, 100, 66, 0.13), transparent 62%),
+    radial-gradient(30rem 22rem at 96% 96%, rgba(224, 202, 170, 0.45), transparent 66%);
+  background-color: var(--bg-deep);
 }
 
 .cta-copy h2 {
@@ -624,7 +627,7 @@
 .cta-copy p {
   margin-top: 0.6rem;
   font-size: var(--fs-sm);
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--muted);
 }
 
 .cta-actions {
@@ -636,22 +639,24 @@
 }
 
 .cta-card .btn {
-  background: #ffffff;
-  color: var(--accent-ink);
-}
-
-.cta-card .btn:hover:not(:disabled) {
-  background: #fff6f1;
-}
-
-.cta-card .btn-ghost.is-on-clay {
-  background: transparent;
-  border-color: rgba(255, 255, 255, 0.42);
+  background: var(--accent);
   color: #ffffff;
 }
 
+.cta-card .btn:hover:not(:disabled) {
+  background: var(--accent-ink);
+  box-shadow: 0 12px 26px -18px rgba(168, 73, 42, 0.7);
+}
+
+.cta-card .btn-ghost.is-on-clay {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: var(--line-2);
+  color: var(--ink);
+}
+
 .cta-card .btn-ghost.is-on-clay:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.14);
+  background: #ffffff;
+  border-color: var(--line-3);
 }
 
 /* ---------- 页脚 ---------- */
