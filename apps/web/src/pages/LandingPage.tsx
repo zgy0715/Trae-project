@@ -251,20 +251,22 @@ export function LandingPage({ authed }: LandingPageProps) {
       </header>
 
       <section className="hero">
+        <div className="hero-grid" aria-hidden="true" />
         <div className="hero-glow" aria-hidden="true" />
         <div className="hero-inner">
-          <h1 className="hero-title">
+          <h1 className="hero-title hero-in" style={{ animationDelay: "0ms" }}>
             不止看完，
             <br />
             <span className="hero-em">把视频变成能跳回去的知识</span>
           </h1>
-          <p className="hero-lede">
+          <p className="hero-lede hero-in" style={{ animationDelay: "80ms" }}>
             在 B 站视频页点一下，插件保存字幕并解析出速览、章节时间轴和要点卡片。
             每一条结论都绑着原视频的那一句话。
           </p>
 
           <form
-            className="ask"
+            className="ask hero-in"
+            style={{ animationDelay: "160ms" }}
             onSubmit={(event) => {
               event.preventDefault();
               submitSearch();

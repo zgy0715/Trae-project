@@ -138,12 +138,63 @@
   padding: clamp(7rem, 13vw, 10rem) 0 clamp(3.5rem, 7vw, 5.5rem);
 }
 
+.hero-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(20, 20, 20, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 20, 20, 0.05) 1px, transparent 1px);
+  background-size: 3.5rem 3.5rem;
+  mask-image: radial-gradient(72% 62% at 50% 28%, #000 28%, transparent 100%);
+  -webkit-mask-image: radial-gradient(72% 62% at 50% 28%, #000 28%, transparent 100%);
+  pointer-events: none;
+}
+
 .hero-glow {
   position: absolute;
   inset: -30% -10% auto -10%;
-  height: 100%;
-  background: radial-gradient(40% 44% at 50% 20%, rgba(217, 84, 43, 0.13), transparent 70%);
+  height: 110%;
   pointer-events: none;
+}
+
+.hero-glow::before,
+.hero-glow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  will-change: transform, opacity;
+}
+
+.hero-glow::before {
+  background: radial-gradient(38% 42% at 50% 22%, rgba(217, 84, 43, 0.16), transparent 70%);
+  animation: glow-drift 16s var(--ease-in-out) infinite alternate;
+}
+
+.hero-glow::after {
+  background: radial-gradient(30% 34% at 62% 34%, rgba(43, 95, 217, 0.1), transparent 70%);
+  animation: glow-drift 22s var(--ease-in-out) infinite alternate-reverse;
+}
+
+@keyframes glow-drift {
+  from {
+    transform: translate3d(-3%, -1%, 0) scale(1);
+    opacity: 0.85;
+  }
+  to {
+    transform: translate3d(3%, 3%, 0) scale(1.1);
+    opacity: 1;
+  }
+}
+
+.hero-in {
+  animation: hero-in var(--dur-4) var(--ease) both;
+}
+
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
 }
 
 .hero-inner {
@@ -731,8 +782,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal {
+  .reveal,
+  .hero-in {
     opacity: 1;
     transform: none;
+    animation: none;
+  }
+
+  .hero-glow::before,
+  .hero-glow::after {
+    animation: none;
   }
 }
