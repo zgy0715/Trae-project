@@ -87,8 +87,9 @@
 
 .section-title {
   margin-top: 0.6rem;
+  font-family: var(--font-serif);
   font-size: clamp(1.75rem, 3.4vw, 2.6rem);
-  font-weight: 620;
+  font-weight: 500;
   line-height: 1.2;
   letter-spacing: var(--track-tight);
   color: var(--ink);
@@ -423,7 +424,89 @@
   height: 0.75rem;
 }
 
-/* ---------- 暖色证据段 ---------- */
+/* ---------- 四步上手 ---------- */
+
+.how {
+  display: grid;
+  grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
+  gap: clamp(2rem, 6vw, 6rem);
+  align-items: start;
+}
+
+.how-aside {
+  position: sticky;
+  top: 6rem;
+}
+
+.how-aside .lede {
+  max-width: 22rem;
+}
+
+.how-aside .btn {
+  margin-top: 1.35rem;
+}
+
+.how-steps {
+  display: grid;
+  gap: clamp(1.75rem, 4.6vh, 3.25rem);
+  counter-reset: step;
+}
+
+.how-step {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.how-n {
+  padding-top: 0.15rem;
+  font-family: var(--font-mono);
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--accent);
+  opacity: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+
+.how-body h3 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: var(--track-head);
+  color: var(--ink);
+}
+
+.how-body p {
+  max-width: 40rem;
+  margin-top: 0.45rem;
+  font-size: 0.875rem;
+  line-height: 1.75;
+  color: var(--muted);
+}
+
+.how-demo {
+  display: grid;
+  gap: 0.15rem;
+  margin-top: 0.8rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  background: var(--surface-2);
+  font-size: 0.75rem;
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+
+.how-demo span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- 深色证据段 ---------- */
 
 .section.is-warm-band {
   color: var(--ink);
@@ -620,8 +703,9 @@
 
 .cta-copy h2 {
   max-width: 30ch;
+  font-family: var(--font-serif);
   font-size: clamp(1.5rem, 3vw, 2.25rem);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.25;
   letter-spacing: var(--track-tight);
 }

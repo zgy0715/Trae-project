@@ -58,9 +58,12 @@
      拉丁与数字走 Inter（本地 woff2，可变字重）；
      中文优先 PingFang / HarmonyOS / MiSans / 思源，Windows 兜底雅黑。
      字号刻度取 4 的倍数，避免 11px / 13px 这类半档混用。 */
-  --font-sans: "Inter", "PingFang SC", "HarmonyOS Sans SC", "MiSans",
-    "Source Han Sans SC", "Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei",
+  --font-sans: "Inter", "Noto Sans SC", "MiSans", "PingFang SC",
+    "HarmonyOS Sans SC", "Source Han Sans SC", "Microsoft YaHei UI", "Microsoft YaHei",
     system-ui, sans-serif;
+  /* 标题走衬线：中文落到思源宋体，拉丁落到 Georgia。正文保持无衬线。 */
+  --font-serif: "Noto Serif SC", "Songti SC", "SimSun", Georgia, "Times New Roman",
+    serif;
   --font-mono: "JetBrains Mono", "SFMono-Regular", "Cascadia Mono", Consolas,
     ui-monospace, monospace;
 

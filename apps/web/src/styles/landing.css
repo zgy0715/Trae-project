@@ -180,6 +180,21 @@
   background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.9), transparent 66%);
 }
 
+/* 22px 细网格：只在主视觉左上方铺开，向边缘渐隐 */
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(25, 25, 25, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(25, 25, 25, 0.04) 1px, transparent 1px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(ellipse 58% 52% at 22% 2%, #000 4%, transparent 68%);
+  mask-image: radial-gradient(ellipse 58% 52% at 22% 2%, #000 4%, transparent 68%);
+}
+
 .hero-inner {
   position: relative;
   z-index: 1;
@@ -218,8 +233,9 @@
 }
 
 .hero-title {
+  font-family: var(--font-serif);
   font-size: clamp(2.25rem, 5.4vw, 4.1rem);
-  font-weight: 620;
+  font-weight: 500;
   line-height: 1.08;
   letter-spacing: var(--track-tight);
   color: var(--ink);

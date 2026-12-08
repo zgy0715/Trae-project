@@ -303,8 +303,9 @@
 }
 
 .h1 {
+  font-family: var(--font-serif);
   font-size: clamp(1.6rem, 2.6vw, 2.15rem);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
   letter-spacing: var(--track-tight);
   color: var(--ink);

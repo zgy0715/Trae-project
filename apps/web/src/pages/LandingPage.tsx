@@ -27,6 +27,7 @@ import {
   MARQUEE,
   NAV_MENU,
   RULES,
+  STEPS,
   STORY,
   delay,
 } from "./landing-content";
@@ -110,6 +111,9 @@ export function LandingPage({ authed }: LandingPageProps) {
                 ))}
               </div>
             </div>
+            <AnchorLink to="#how" className="lnav-link">
+              怎么用
+            </AnchorLink>
             <AnchorLink to="#scenes" className="lnav-link">
               能力
             </AnchorLink>
@@ -276,6 +280,47 @@ export function LandingPage({ authed }: LandingPageProps) {
               </Reveal>
             ))}
           </HScroll>
+        </div>
+      </section>
+
+      <section className="section" id="how">
+        <div className="section-inner">
+          <div className="how">
+            <div className="how-aside">
+              <Reveal>
+                <p className="eyebrow">使用流程</p>
+                <h2 className="section-title">四步上手</h2>
+                <p className="lede">
+                  从在视频页点一下，到带着引用回到原画面。每一步都有明确的下一步，也都有失败时该看到的话。
+                </p>
+                <button type="button" className="btn" onClick={() => navigate(primaryTo)}>
+                  {authed ? "进入控制台" : "登录并开始"}
+                  <ArrowIcon />
+                </button>
+              </Reveal>
+            </div>
+
+            <ol className="how-steps">
+              {STEPS.map((step, index) => (
+                <li key={step.n}>
+                  <Reveal index={index % 2}>
+                    <div className="how-step">
+                      <span className="how-n mono">{step.n}</span>
+                      <div className="how-body">
+                        <h3>{step.title}</h3>
+                        <p>{step.body}</p>
+                        <div className="how-demo mono" aria-label="界面示意">
+                          {step.demo.map((line) => (
+                            <span key={line}>{line}</span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </Reveal>
+                </li>
+              ))}
+            </ol>
+          </div>
         </div>
       </section>
 
