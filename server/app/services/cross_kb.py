@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from hashlib import sha256
 from typing import Any
 
@@ -207,19 +208,39 @@ def _evidence_payload(db: Session, link: CrossKbLink) -> dict[str, list[dict[str
     return payload
 
 
-def link_payload(db: Session, link: CrossKbLink) -> dict[str, Any]:
-    left_kb = db.get(KnowledgeBase, link.kb_a_id)
-    right_kb = db.get(KnowledgeBase, link.kb_b_id)
-    left_cards = load_kb_cards(db, left_kb) if left_kb else []
-    right_cards = load_kb_cards(db, right_kb) if right_kb else []
-    left_names = {
-        concept["key"]: concept["name"]
-        for concept in (build_concepts(db, left_kb, left_cards) if left_kb else [])
-    }
-    right_names = {
-        concept["key"]: concept["name"]
-        for concept in (build_concepts(db, right_kb, right_cards) if right_kb else [])
-    }
+@dataclass
+class _KbNames:
+    """单个知识库的概念显示名缓存，避免按候选重复扫描全部卡片。"""
+
+    name: str
+    concepts: dict[str, str]
+
+
+def _kb_names(db: Session, kb_id: str) -> _KbNames:
+    kb = db.get(KnowledgeBase, kb_id)
+    if kb is None:
+        return _KbNames(name="", concepts={})
+    cards = load_kb_cards(db, kb)
+    return _KbNames(
+        name=kb.name,
+        concepts={
+            concept["key"]: concept["name"] for concept in build_concepts(db, kb, cards)
+        },
+    )
+
+
+def link_payload(
+    db: Session,
+    link: CrossKbLink,
+    cache: dict[str, _KbNames] | None = None,
+) -> dict[str, Any]:
+    cache = {} if cache is None else cache
+    left_kb = cache.get(link.kb_a_id) or cache.setdefault(
+        link.kb_a_id, _kb_names(db, link.kb_a_id)
+    )
+    right_kb = cache.get(link.kb_b_id) or cache.setdefault(
+        link.kb_b_id, _kb_names(db, link.kb_b_id)
+    )
     evidence = _evidence_payload(db, link)
     return {
         "id": link.id,
@@ -232,16 +253,16 @@ def link_payload(db: Session, link: CrossKbLink) -> dict[str, Any]:
         "reviewed_at": link.reviewed_at.isoformat() + "Z" if link.reviewed_at else None,
         "left": {
             "kb_id": link.kb_a_id,
-            "kb_name": left_kb.name if left_kb else "",
+            "kb_name": left_kb.name,
             "concept_key": link.left_ref,
-            "concept_name": left_names.get(link.left_ref, link.left_ref),
+            "concept_name": left_kb.concepts.get(link.left_ref, link.left_ref),
             "evidence": evidence.get("left", []),
         },
         "right": {
             "kb_id": link.kb_b_id,
-            "kb_name": right_kb.name if right_kb else "",
+            "kb_name": right_kb.name,
             "concept_key": link.right_ref,
-            "concept_name": right_names.get(link.right_ref, link.right_ref),
+            "concept_name": right_kb.concepts.get(link.right_ref, link.right_ref),
             "evidence": evidence.get("right", []),
         },
     }
@@ -270,7 +291,8 @@ def list_links(
     links = list(
         db.scalars(query.order_by(CrossKbLink.created_at.desc())).all()
     )
-    return [link_payload(db, link) for link in links]
+    cache: dict[str, _KbNames] = {}
+    return [link_payload(db, link, cache) for link in links]
 
 
 def get_link(db: Session, owner_id: str, link_id: str) -> CrossKbLink:
