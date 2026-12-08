@@ -102,23 +102,6 @@ export function SparkIcon({ className }: IconProps) {
   );
 }
 
-export function ClockIcon({ className }: IconProps) {
-  return base(
-    <>
-      <circle cx="10" cy="10" r="6.9" />
-      <path d="M10 6v4.2l2.8 1.6" />
-    </>,
-    className,
-  );
-}
-
-export function QuoteIcon({ className }: IconProps) {
-  return base(
-    <path d="M8.4 5.6c-1.9 0-3.2 1.4-3.2 3.3 0 1.8 1.2 3 2.8 3 .5 0 .9-.1 1.2-.2-.3 1.2-1.2 2-2.4 2.3l.5 1.3c2.6-.8 4.2-2.9 4.2-5.6 0-2.4-1.3-4.1-3.1-4.1zM15.6 5.6c-1.9 0-3.2 1.4-3.2 3.3 0 1.8 1.2 3 2.8 3 .5 0 .9-.1 1.2-.2-.3 1.2-1.2 2-2.4 2.3l.5 1.3c2.6-.8 4.2-2.9 4.2-5.6 0-2.4-1.3-4.1-3.1-4.1z" />,
-    className,
-  );
-}
-
 export function DownloadIcon({ className }: IconProps) {
   return base(
     <>
@@ -150,25 +133,6 @@ export function RefreshIcon({ className }: IconProps) {
   );
 }
 
-export function GraphIcon({ className }: IconProps) {
-  return base(
-    <>
-      <circle cx="10" cy="4.6" r="2" />
-      <circle cx="4.8" cy="14.6" r="2" />
-      <circle cx="15.2" cy="14.6" r="2" />
-      <path d="M8.9 6.4L5.9 12.8M11.1 6.4l3 6.4M6.8 14.6h6.4" />
-    </>,
-    className,
-  );
-}
-
-export function MessageIcon({ className }: IconProps) {
-  return base(
-    <path d="M4.2 5.4a1.6 1.6 0 011.6-1.6h8.4a1.6 1.6 0 011.6 1.6v6a1.6 1.6 0 01-1.6 1.6H9.4l-3.4 2.6v-2.6H5.8a1.6 1.6 0 01-1.6-1.6z" />,
-    className,
-  );
-}
-
 export function TrashIcon({ className }: IconProps) {
   return base(
     <>
@@ -184,41 +148,6 @@ export function EditIcon({ className }: IconProps) {
     <>
       <path d="M13.2 3.8l3 3-8 8-3.6.6.6-3.6z" />
       <path d="M11.6 5.4l3 3" />
-    </>,
-    className,
-  );
-}
-
-export function PlayIcon({ className }: IconProps) {
-  return base(
-    <>
-      <circle cx="10" cy="10" r="6.9" />
-      <path d="M8.4 7.2v5.6l4.4-2.8z" fill="currentColor" stroke="none" />
-    </>,
-    className,
-  );
-}
-
-export function LayersIcon({ className }: IconProps) {
-  return base(
-    <>
-      <path d="M10 3.2l6.4 3.3-6.4 3.3-6.4-3.3z" />
-      <path d="M3.6 10l6.4 3.3 6.4-3.3" />
-      <path d="M3.6 13.4l6.4 3.3 6.4-3.3" />
-    </>,
-    className,
-  );
-}
-
-export function MenuIcon({ className }: IconProps) {
-  return base(<path d="M3.6 6h12.8M3.6 10h12.8M3.6 14h12.8" />, className);
-}
-
-export function AlertIcon({ className }: IconProps) {
-  return base(
-    <>
-      <circle cx="10" cy="10" r="6.9" />
-      <path d="M10 6.4v4M10 13.2v.2" />
     </>,
     className,
   );

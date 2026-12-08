@@ -703,9 +703,3 @@ def graph_data(
         "total_nodes": total_nodes,
         "limit": limit,
     }
-
-
-def top_concept_names(
-    db: Session, kb: KnowledgeBase, limit: int = 5
-) -> list[str]:
-    return [concept["name"] for concept in build_concepts(db, kb)[:limit]]

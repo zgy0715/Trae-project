@@ -15,7 +15,7 @@ from ..api.deps import (
     require_web_context,
 )
 from ..api.responses import envelope, json_response
-from ..core.errors import ApiError, not_found
+from ..core.errors import not_found
 from ..models import ExtensionToken
 from ..services.auth import (
     add_audit,

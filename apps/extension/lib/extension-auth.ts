@@ -46,14 +46,6 @@ export interface SubtitleUploadPayload {
   }[];
 }
 
-export interface UploadResult {
-  videoId: string;
-  trackId: string;
-  segmentCount: number;
-  trackIsNew: boolean;
-  videoIsNew: boolean;
-}
-
 export interface ExtensionErrorPayload {
   code: string;
   message: string;

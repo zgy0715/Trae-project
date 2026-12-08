@@ -14,7 +14,7 @@ from ..api.deps import AuthContext, get_auth_context, get_db_session, require_cs
 from ..api.responses import envelope, json_response
 from ..core.errors import ApiError, not_found
 from ..models import SubtitleTrack, TranscriptSegment, Video
-from ..models.entities import utcnow
+
 from ..services.analysis_service import video_list_item
 from ..services.auth import add_audit
 

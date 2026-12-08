@@ -106,10 +106,6 @@ video {
   border: 0;
 }
 
-.num {
-  font-variant-numeric: tabular-nums;
-}
-
 .mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -191,14 +187,6 @@ video {
 
 .btn:disabled {
   opacity: 0.45;
-}
-
-.btn-accent {
-  background: var(--accent);
-}
-
-.btn-accent:hover:not(:disabled) {
-  background: var(--accent-ink);
 }
 
 .btn-ghost {
@@ -686,17 +674,4 @@ a.tag:hover {
   flex: 1;
 }
 
-.divider {
-  height: 1px;
-  background: var(--line);
-}
 
-.spin {
-  animation: spin 0.9s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
