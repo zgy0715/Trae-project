@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiRequestError, fetchMe, logout, type WebUser } from "./api";
 import { Header } from "./components/Header";
@@ -61,8 +61,16 @@ export function App() {
       : route.name === "knowledge_detail"
         ? `knowledge:${route.id}`
         : route.name;
+  const pageRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
+    const element = pageRef.current;
+    if (!element) {
+      return;
+    }
+    element.classList.remove("page-in");
+    void element.offsetWidth;
+    element.classList.add("page-in");
   }, [routeKey]);
 
   const handleAuthenticated = useCallback((user: WebUser) => {
@@ -106,7 +114,7 @@ export function App() {
         onQueryChange={setQuery}
         onLogout={() => void handleLogout()}
       />
-      <main className="page" key={routeKey}>
+      <main className="page" ref={pageRef}>
         {route.name === "library" && (
           <LibraryPage query={query} onQueryChange={setQuery} />
         )}

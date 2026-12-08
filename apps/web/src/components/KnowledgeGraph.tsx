@@ -1,18 +1,11 @@
-import { useEffect, useRef, useState } from "react";
-
-import {
-  Graph,
-  type EdgeData,
-  type GraphData,
-  type IElementEvent,
-  type NodeData,
-} from "@antv/g6";
+import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 
 import type { GraphEdge, GraphNode, GraphResult } from "@knowflow/contracts";
 
 import { getKnowledgeGraph } from "../api";
 import { errorMessage } from "../lib/format";
 import { ErrorBar } from "./Bars";
+import { GraphPreview } from "./GraphPreview";
 import { SkeletonBlock } from "./Skeleton";
 
 interface KnowledgeGraphProps {
@@ -21,30 +14,16 @@ interface KnowledgeGraphProps {
   onEdgeSelect: (edge: GraphEdge) => void;
 }
 
-interface NodePayload {
-  nodeType: string;
-  label: string;
-  size: number | [number, number];
-}
+type LiveCanvasProps = {
+  data: GraphResult;
+  onNodeSelect: (node: GraphNode) => void;
+  onEdgeSelect: (edge: GraphEdge) => void;
+};
 
-function truncate(text: string, limit: number): string {
-  return text.length > limit ? `${text.slice(0, limit)}…` : text;
-}
-
-function conceptSize(cardCount: number): number {
-  if (cardCount >= 4) {
-    return 74;
-  }
-  if (cardCount >= 2) {
-    return 60;
-  }
-  return 46;
-}
-
-function payloadOf(datum: NodeData): NodePayload {
-  return datum.data as unknown as NodePayload;
-}
-
+/**
+ * 首屏只渲染确定性的 SVG 概览（零依赖、无 canvas），
+ * G6 交互画布在空闲时按需加载，避免让 1.4 MB 的图引擎卡住整页切换。
+ */
 export function KnowledgeGraph({ kbId, onNodeSelect, onEdgeSelect }: KnowledgeGraphProps) {
   const [data, setData] = useState<GraphResult | null>(null);
   const [loading, setLoading] = useState(true);
@@ -53,9 +32,11 @@ export function KnowledgeGraph({ kbId, onNodeSelect, onEdgeSelect }: KnowledgeGr
   const [limit, setLimit] = useState(60);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [LiveCanvas, setLiveCanvas] = useState<ComponentType<LiveCanvasProps> | null>(null);
   const nodeHandlerRef = useRef(onNodeSelect);
   const edgeHandlerRef = useRef(onEdgeSelect);
+  const loadingRef = useRef(false);
+  const previewRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     nodeHandlerRef.current = onNodeSelect;
@@ -97,154 +78,46 @@ export function KnowledgeGraph({ kbId, onNodeSelect, onEdgeSelect }: KnowledgeGr
     };
   }, [kbId, expanded, debouncedQuery, limit]);
 
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container || !data || data.nodes.length === 0) {
+  const loadCanvas = useCallback(() => {
+    if (loadingRef.current) {
       return;
     }
-    const nodes: NodeData[] = data.nodes.map((node) => ({
-      id: node.id,
-      data: {
-        nodeType: node.type,
-        label:
-          node.type === "video"
-            ? truncate(node.label, 18)
-            : node.type === "concept"
-              ? truncate(node.label, 10)
-              : "",
-        size:
-          node.type === "video"
-            ? [200, 56]
-            : node.type === "concept"
-              ? conceptSize(node.card_count ?? 0)
-              : 22,
-      } satisfies NodePayload,
-    }));
-    const nodeIds = new Set(nodes.map((node) => node.id));
-    const edges: EdgeData[] = data.edges
-      .filter((edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target))
-      .map((edge) => ({
-        id: edge.id,
-        source: edge.source,
-        target: edge.target,
-        data: { origin: edge.origin, edgeType: edge.type },
-      }));
-    const graphData: GraphData = { nodes, edges };
+    loadingRef.current = true;
+    void import("./KnowledgeGraphView")
+      .then((module) => setLiveCanvas(() => module.KnowledgeGraphView))
+      .catch(() => {
+        loadingRef.current = false;
+      });
+  }, []);
 
-    const graph = new Graph({
-      container,
-      data: graphData,
-      node: {
-        type: (datum) => (payloadOf(datum).nodeType === "concept" ? "circle" : "rect"),
-        style: {
-          size: (datum) => payloadOf(datum).size,
-          fill: (datum) => {
-            const type = payloadOf(datum).nodeType;
-            if (type === "video") {
-              return "#17161a";
-            }
-            if (type === "concept") {
-              return "rgba(15, 107, 88, 0.14)";
-            }
-            return "#ffffff";
-          },
-          stroke: (datum) => {
-            const type = payloadOf(datum).nodeType;
-            if (type === "video") {
-              return "#17161a";
-            }
-            if (type === "concept") {
-              return "#0f6b58";
-            }
-            return "rgba(23, 22, 26, 0.24)";
-          },
-          lineWidth: 1,
-          radius: (datum: NodeData) =>
-            payloadOf(datum).nodeType === "video" ? 14 : 4,
-          labelText: (datum) => payloadOf(datum).label,
-          labelFill: (datum) =>
-            payloadOf(datum).nodeType === "video" ? "#fdfcfa" : "#17161a",
-          labelFontSize: (datum) => (payloadOf(datum).nodeType === "video" ? 15 : 14),
-          labelPlacement: (datum) =>
-            payloadOf(datum).nodeType === "video" ? "center" : "bottom",
-          labelMaxWidth: 190,
-          labelBackground: (datum) => payloadOf(datum).nodeType !== "video",
-          labelBackgroundFill: "rgba(250, 249, 246, 0.94)",
-          labelBackgroundRadius: 4,
-          labelPadding: [2, 5],
-          cursor: "pointer",
-        },
-      },
-      edge: {
-        style: {
-          stroke: (datum) =>
-            datum.data?.origin === "proposed"
-              ? "#a1600a"
-              : "rgba(23, 22, 26, 0.24)",
-          lineWidth: (datum) => (datum.data?.origin === "proposed" ? 1.5 : 1),
-          lineDash: (datum) => (datum.data?.origin === "proposed" ? [6, 6] : []),
-          cursor: "pointer",
-        },
-      },
-      layout: {
-        type: "force",
-        preventOverlap: true,
-        nodeSize: 78,
-        linkDistance: 112,
-        maxIteration: 140,
-      },
-      behaviors: ["zoom-canvas", "drag-canvas"],
-      animation: false,
-    });
-
-    graph.on("node:click", (event: IElementEvent) => {
-      const node = data.nodes.find((item) => item.id === String(event.target.id));
-      if (node) {
-        nodeHandlerRef.current(node);
-      }
-    });
-    graph.on("edge:click", (event: IElementEvent) => {
-      const edge = data.edges.find((item) => item.id === String(event.target.id));
-      if (edge) {
-        edgeHandlerRef.current(edge);
-      }
-    });
-    graph.on("afterlayout", () => {
-      if (!disposed) {
-        void graph.fitView({ when: "always" });
-      }
-    });
-
-    let disposed = false;
-    let rendered = false;
-    if (import.meta.env.DEV) {
-      (window as unknown as { __knowflowGraph?: Graph }).__knowflowGraph = graph;
+  useEffect(() => {
+    if (!data || data.nodes.length === 0 || LiveCanvas) {
+      return;
     }
-    void graph.render().then(() => {
-      if (!disposed) {
-        rendered = true;
-        void graph.fitView({ when: "always" });
-      }
-    });
-    const observer = new ResizeObserver(() => {
-      if (!disposed && rendered) {
-        graph.resize();
-      }
-    });
-    observer.observe(container);
-
+    if (expanded || debouncedQuery) {
+      loadCanvas();
+      return;
+    }
+    const preview = previewRef.current;
+    let observer: IntersectionObserver | null = null;
+    if (preview) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            loadCanvas();
+          }
+        },
+        { threshold: 0.12 },
+      );
+      observer.observe(preview);
+    }
+    // 兜底：即便用户没滚到图谱区，也在 6 秒后把交互画布悄悄载入。
+    const timer = window.setTimeout(() => loadCanvas(), 6000);
     return () => {
-      disposed = true;
-      observer.disconnect();
-      graph.destroy();
-      if (import.meta.env.DEV) {
-        const hook = window as unknown as { __knowflowGraph?: Graph };
-        if (hook.__knowflowGraph === graph) {
-          delete hook.__knowflowGraph;
-        }
-      }
+      observer?.disconnect();
+      window.clearTimeout(timer);
     };
-  }, [data]);
+  }, [data, expanded, debouncedQuery, LiveCanvas, loadCanvas]);
 
   const videoCount = data?.nodes.filter((node) => node.type === "video").length ?? 0;
 
@@ -293,7 +166,25 @@ export function KnowledgeGraph({ kbId, onNodeSelect, onEdgeSelect }: KnowledgeGr
 
       {!loading && data && data.nodes.length > 0 && (
         <>
-          <div className="graph-canvas" ref={containerRef} />
+          {LiveCanvas ? (
+            <LiveCanvas
+              data={data}
+              onNodeSelect={(node) => nodeHandlerRef.current(node)}
+              onEdgeSelect={(edge) => edgeHandlerRef.current(edge)}
+            />
+          ) : (
+            <div
+              className="graph-canvas graph-canvas-preview"
+              ref={previewRef}
+              onClick={() => loadCanvas()}
+            >
+              <GraphPreview
+                nodes={data.nodes}
+                edges={data.edges}
+                onNodeSelect={(node) => nodeHandlerRef.current(node)}
+              />
+            </div>
+          )}
           <div className="graph-legend">
             <span><i className="legend-mark legend-video" />视频</span>
             <span><i className="legend-mark legend-concept" />概念</span>

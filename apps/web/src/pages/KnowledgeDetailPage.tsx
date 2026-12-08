@@ -1,6 +1,4 @@
 import {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useRef,
@@ -27,16 +25,11 @@ import {
 import { ErrorBar, NoticeBar } from "../components/Bars";
 import { Dialog } from "../components/Dialog";
 import { EvidenceDrawer } from "../components/EvidenceDrawer";
+import { KnowledgeGraph } from "../components/KnowledgeGraph";
 import { QaPanel } from "../components/QaPanel";
 import { SkeletonBlock } from "../components/Skeleton";
 import { errorMessage, partLabel } from "../lib/format";
 import { Link, navigate } from "../router";
-
-const KnowledgeGraph = lazy(() =>
-  import("../components/KnowledgeGraph").then((module) => ({
-    default: module.KnowledgeGraph,
-  })),
-);
 
 const ANALYSIS_LABELS: Record<string, string> = {
   none: "未分析",
@@ -314,20 +307,11 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
       </div>
 
       <div className="kb-figure-wide">
-        <Suspense
-          fallback={
-            <div className="knowledge-graph" aria-busy="true">
-              <SkeletonBlock className="skeleton-line skeleton-line-title" />
-              <SkeletonBlock className="skeleton-line skeleton-line-sm" />
-            </div>
-          }
-        >
-          <KnowledgeGraph
-            kbId={kb.id}
-            onNodeSelect={handleGraphNode}
-            onEdgeSelect={handleGraphEdge}
-          />
-        </Suspense>
+        <KnowledgeGraph
+          kbId={kb.id}
+          onNodeSelect={handleGraphNode}
+          onEdgeSelect={handleGraphEdge}
+        />
         {graphNotice && (
           <p className="graph-notice" role="status">
             {graphNotice}
