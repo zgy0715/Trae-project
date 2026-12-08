@@ -136,7 +136,7 @@ pnpm build
 git config core.hooksPath .githooks
 ```
 
-`.githooks/pre-commit` 会拒绝超过 20 KB 的文本文件；锁文件、`node_modules`、构建产物和二进制资源除外。
+`.githooks/pre-commit` 会拒绝新增或从 20 KB 以下增长到 20 KB 以上的文本文件；锁文件、`node_modules`、构建产物和二进制资源除外。已有超过 20 KB 的历史文件暂按遗留放行。
 
 真实模型 Key 只放 `server/.env`；不提交、不写日志、不进扩展。
 

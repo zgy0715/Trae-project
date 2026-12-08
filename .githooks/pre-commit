@@ -19,10 +19,19 @@ for file in $(git diff --cached --name-only --diff-filter=ACMR); do
   if [ -z "$file" ]; then continue; fi
   if is_excluded "$file"; then continue; fi
   size=$(git cat-file -s ":$file" 2>/dev/null) || continue
-  if [ "$size" -gt "$MAX_BYTES" ]; then
-    printf '拒绝提交：%s 为 %s 字节，超过 %s 字节上限。\n' "$file" "$size" "$MAX_BYTES" >&2
-    failed=1
+  if [ "$size" -le "$MAX_BYTES" ]; then continue; fi
+
+  base_size=$(git cat-file -s "HEAD:$file" 2>/dev/null || true)
+  if [ -n "$base_size" ] && [ "$base_size" -gt "$MAX_BYTES" ]; then
+    printf '提示：%s 已超过上限（历史遗留，本次放行）。\n' "$file" >&2
+    continue
   fi
+  if [ -n "$base_size" ]; then
+    printf '拒绝提交：%s 从 %s 字节增长到 %s 字节，超过 %s 字节上限。\n' "$file" "$base_size" "$size" "$MAX_BYTES" >&2
+  else
+    printf '拒绝提交：新增文件 %s 为 %s 字节，超过 %s 字节上限。\n' "$file" "$size" "$MAX_BYTES" >&2
+  fi
+  failed=1
 done
 IFS=$old_ifs
 
