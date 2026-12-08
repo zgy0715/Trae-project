@@ -106,7 +106,7 @@ export function App() {
         onQueryChange={setQuery}
         onLogout={() => void handleLogout()}
       />
-      <main className="page">
+      <main className="page" key={routeKey}>
         {route.name === "library" && (
           <LibraryPage query={query} onQueryChange={setQuery} />
         )}

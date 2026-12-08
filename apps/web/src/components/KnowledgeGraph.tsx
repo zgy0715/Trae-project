@@ -33,12 +33,12 @@ function truncate(text: string, limit: number): string {
 
 function conceptSize(cardCount: number): number {
   if (cardCount >= 4) {
-    return 60;
+    return 74;
   }
   if (cardCount >= 2) {
-    return 48;
+    return 60;
   }
-  return 36;
+  return 46;
 }
 
 function payloadOf(datum: NodeData): NodePayload {
@@ -114,10 +114,10 @@ export function KnowledgeGraph({ kbId, onNodeSelect, onEdgeSelect }: KnowledgeGr
               : "",
         size:
           node.type === "video"
-            ? [180, 50]
+            ? [200, 56]
             : node.type === "concept"
               ? conceptSize(node.card_count ?? 0)
-              : 20,
+              : 22,
       } satisfies NodePayload,
     }));
     const nodeIds = new Set(nodes.map((node) => node.id));
@@ -164,10 +164,14 @@ export function KnowledgeGraph({ kbId, onNodeSelect, onEdgeSelect }: KnowledgeGr
           labelText: (datum) => payloadOf(datum).label,
           labelFill: (datum) =>
             payloadOf(datum).nodeType === "video" ? "#fdfcfa" : "#17161a",
-          labelFontSize: (datum) => (payloadOf(datum).nodeType === "video" ? 13 : 12),
+          labelFontSize: (datum) => (payloadOf(datum).nodeType === "video" ? 15 : 14),
           labelPlacement: (datum) =>
             payloadOf(datum).nodeType === "video" ? "center" : "bottom",
-          labelMaxWidth: 170,
+          labelMaxWidth: 190,
+          labelBackground: (datum) => payloadOf(datum).nodeType !== "video",
+          labelBackgroundFill: "rgba(250, 249, 246, 0.94)",
+          labelBackgroundRadius: 4,
+          labelPadding: [2, 5],
           cursor: "pointer",
         },
       },
@@ -185,10 +189,12 @@ export function KnowledgeGraph({ kbId, onNodeSelect, onEdgeSelect }: KnowledgeGr
       layout: {
         type: "force",
         preventOverlap: true,
-        nodeSize: 72,
-        linkDistance: 130,
+        nodeSize: 78,
+        linkDistance: 112,
+        maxIteration: 140,
       },
-      behaviors: ["zoom-canvas"],
+      behaviors: ["zoom-canvas", "drag-canvas"],
+      animation: false,
     });
 
     graph.on("node:click", (event: IElementEvent) => {
@@ -211,31 +217,6 @@ export function KnowledgeGraph({ kbId, onNodeSelect, onEdgeSelect }: KnowledgeGr
 
     let disposed = false;
     let rendered = false;
-    let panStart: { x: number; y: number } | null = null;
-    const handlePointerDown = (event: PointerEvent) => {
-      if (event.button !== 0) {
-        return;
-      }
-      panStart = { x: event.clientX, y: event.clientY };
-    };
-    const handlePointerMove = (event: PointerEvent) => {
-      if (!panStart) {
-        return;
-      }
-      const dx = event.clientX - panStart.x;
-      const dy = event.clientY - panStart.y;
-      if (dx === 0 && dy === 0) {
-        return;
-      }
-      panStart = { x: event.clientX, y: event.clientY };
-      void graph.translateBy([dx, dy]);
-    };
-    const handlePointerUp = () => {
-      panStart = null;
-    };
-    container.addEventListener("pointerdown", handlePointerDown, true);
-    window.addEventListener("pointermove", handlePointerMove);
-    window.addEventListener("pointerup", handlePointerUp);
     if (import.meta.env.DEV) {
       (window as unknown as { __knowflowGraph?: Graph }).__knowflowGraph = graph;
     }
@@ -255,9 +236,6 @@ export function KnowledgeGraph({ kbId, onNodeSelect, onEdgeSelect }: KnowledgeGr
     return () => {
       disposed = true;
       observer.disconnect();
-      container.removeEventListener("pointerdown", handlePointerDown, true);
-      window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("pointerup", handlePointerUp);
       graph.destroy();
       if (import.meta.env.DEV) {
         const hook = window as unknown as { __knowflowGraph?: Graph };

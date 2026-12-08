@@ -12,6 +12,12 @@ interface QaPanelProps {
   title?: string;
 }
 
+const EXAMPLE_QUESTIONS = [
+  "这节课的核心结论是什么？",
+  "哪些概念被反复提到？",
+  "两个视频之间有什么共同概念？",
+];
+
 export function QaPanel({ scope, title = "问这节视频" }: QaPanelProps) {
   const [question, setQuestion] = useState("");
   const [threadId, setThreadId] = useState<string | null>(null);
@@ -45,6 +51,20 @@ export function QaPanel({ scope, title = "问这节视频" }: QaPanelProps) {
         {title}
       </h2>
       <p className="qa-hint">只使用当前范围内的字幕证据回答，每条引用都能回到原视频。</p>
+
+      <div className="chips qa-examples">
+        {EXAMPLE_QUESTIONS.map((example) => (
+          <button
+            type="button"
+            className="chip chip-button"
+            key={example}
+            onClick={() => setQuestion(example)}
+            disabled={busy}
+          >
+            {example}
+          </button>
+        ))}
+      </div>
 
       <form className="qa-form" onSubmit={handleSubmit}>
         <label className="field">

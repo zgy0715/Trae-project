@@ -103,6 +103,14 @@ export function LibraryPage({ query, onQueryChange }: LibraryPageProps) {
 
   const searching = debouncedQuery.length > 0;
 
+  const list = videos ?? [];
+  const doneCount = list.filter((video) => video.analysis_status === "succeeded").length;
+  const segmentTotal = list.reduce((sum, video) => sum + video.segment_count, 0);
+  const termSet = new Set<string>();
+  list.forEach((video) => {
+    video.quick_summary?.key_terms.forEach((term) => termSet.add(term));
+  });
+
   return (
     <div>
       <div className="page-head">
@@ -120,6 +128,27 @@ export function LibraryPage({ query, onQueryChange }: LibraryPageProps) {
           autoComplete="off"
         />
       </label>
+
+      {videos !== null && videos.length > 0 && (
+        <div className="library-stats" role="group" aria-label="视频库概览">
+          <div className="library-stat">
+            <span className="kb-stat-value">{list.length}</span>
+            <span className="kb-stat-label">已保存视频</span>
+          </div>
+          <div className="library-stat">
+            <span className="kb-stat-value">{doneCount}</span>
+            <span className="kb-stat-label">已完成分析</span>
+          </div>
+          <div className="library-stat">
+            <span className="kb-stat-value">{segmentTotal.toLocaleString()}</span>
+            <span className="kb-stat-label">字幕片段</span>
+          </div>
+          <div className="library-stat">
+            <span className="kb-stat-value">{termSet.size}</span>
+            <span className="kb-stat-label">覆盖概念</span>
+          </div>
+        </div>
+      )}
 
       <ErrorBar message={error} onDismiss={() => setError(null)} />
 
@@ -168,6 +197,16 @@ export function LibraryPage({ query, onQueryChange }: LibraryPageProps) {
                     <p className="video-meta">
                       {canAnalyze ? "还没有生成学习结果。" : "先保存字幕，才能开始分析。"}
                     </p>
+                  )}
+
+                  {video.quick_summary && video.quick_summary.key_terms.length > 0 && (
+                    <div className="chips card-terms">
+                      {video.quick_summary.key_terms.slice(0, 3).map((term) => (
+                        <span className="chip" key={term}>
+                          {term}
+                        </span>
+                      ))}
+                    </div>
                   )}
 
                   <div className="card-footer">

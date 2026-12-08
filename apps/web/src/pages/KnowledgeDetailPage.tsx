@@ -235,6 +235,9 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
     );
   }
 
+  const crossConcepts = kb.concepts.filter((concept) => concept.video_count > 1).length;
+  const maxCards = Math.max(1, ...kb.concepts.map((concept) => concept.card_count));
+
   return (
     <div>
       <nav className="breadcrumb" aria-label="面包屑">
@@ -247,10 +250,6 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
         <div>
           <h1 className="display">{kb.name}</h1>
           <p className="page-sub">{kb.description || "还没有描述。"}</p>
-          <div className="meta-row">
-            <span>{kb.video_count} 个视频</span>
-            <span>{kb.card_count} 张卡片</span>
-          </div>
         </div>
         <div className="kb-head-actions">
           <button type="button" className="btn btn-secondary btn-small" onClick={openRename}>
@@ -295,10 +294,51 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
       <ErrorBar message={error} onDismiss={() => setError(null)} />
       <NoticeBar message={notice} />
 
-      <div className="kb-layout">
+      <div className="kb-overview" role="group" aria-label="知识库概览">
+        <div className="kb-stat">
+          <span className="kb-stat-value">{kb.video_count}</span>
+          <span className="kb-stat-label">视频</span>
+        </div>
+        <div className="kb-stat">
+          <span className="kb-stat-value">{kb.card_count}</span>
+          <span className="kb-stat-label">知识卡片</span>
+        </div>
+        <div className="kb-stat">
+          <span className="kb-stat-value">{kb.concepts.length}</span>
+          <span className="kb-stat-label">概念</span>
+        </div>
+        <div className="kb-stat is-accent">
+          <span className="kb-stat-value">{crossConcepts}</span>
+          <span className="kb-stat-label">跨视频聚合</span>
+        </div>
+      </div>
+
+      <div className="kb-figure-wide">
+        <Suspense
+          fallback={
+            <div className="knowledge-graph" aria-busy="true">
+              <SkeletonBlock className="skeleton-line skeleton-line-title" />
+              <SkeletonBlock className="skeleton-line skeleton-line-sm" />
+            </div>
+          }
+        >
+          <KnowledgeGraph
+            kbId={kb.id}
+            onNodeSelect={handleGraphNode}
+            onEdgeSelect={handleGraphEdge}
+          />
+        </Suspense>
+        {graphNotice && (
+          <p className="graph-notice" role="status">
+            {graphNotice}
+          </p>
+        )}
+      </div>
+
+      <div className="kb-secondary">
         <section className="kb-column" aria-labelledby="kb-videos-title">
           <h2 className="section-title" id="kb-videos-title">
-            视频
+            视频 <span className="section-count">{kb.videos.length}</span>
           </h2>
           {kb.videos.length === 0 ? (
             <div className="empty-state kb-empty">
@@ -348,11 +388,16 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
               ))}
             </ul>
           )}
+          {kb.videos.length > 0 && (
+            <p className="kb-video-foot">
+              再加视频：去 <Link className="text-link" to="/videos">视频库</Link> 打开详情页，点「加入知识库」。
+            </p>
+          )}
         </section>
 
         <section className="kb-column" aria-labelledby="kb-concepts-title">
           <h2 className="section-title" id="kb-concepts-title">
-            概念
+            概念 <span className="section-count">{kb.concepts.length}</span>
           </h2>
           {kb.concepts.length === 0 ? (
             <div className="empty-state kb-empty">
@@ -362,42 +407,33 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
             <ul className="kb-concept-list">
               {kb.concepts.map((concept) => (
                 <li className="kb-concept-row" key={concept.name}>
-                  <span className="kb-concept-name">{concept.name}</span>
-                  <span className="fineprint">
-                    {concept.card_count} 张卡片 · {concept.video_count} 个视频
-                  </span>
+                  <div className="kb-concept-main">
+                    <div className="kb-concept-line">
+                      <span className="kb-concept-name">{concept.name}</span>
+                      {concept.video_count > 1 && (
+                        <span className="kb-concept-cross">
+                          跨 {concept.video_count} 个视频
+                        </span>
+                      )}
+                      <span className="fineprint">{concept.card_count} 张卡片</span>
+                    </div>
+                    <span className="kb-concept-meter" aria-hidden="true">
+                      <i
+                        style={{
+                          width: `${Math.round((concept.card_count / maxCards) * 100)}%`,
+                        }}
+                      />
+                    </span>
+                  </div>
                 </li>
               ))}
             </ul>
           )}
         </section>
+      </div>
 
-        <div className="kb-side">
-          <Suspense
-            fallback={
-              <div className="knowledge-graph" aria-busy="true">
-                <SkeletonBlock className="skeleton-line skeleton-line-title" />
-                <SkeletonBlock className="skeleton-line skeleton-line-sm" />
-              </div>
-            }
-          >
-            <KnowledgeGraph
-              kbId={kb.id}
-              onNodeSelect={handleGraphNode}
-              onEdgeSelect={handleGraphEdge}
-            />
-          </Suspense>
-          {graphNotice && (
-            <p className="graph-notice" role="status">
-              {graphNotice}
-            </p>
-          )}
-
-          <QaPanel
-            scope={{ type: "kb", ids: [kb.id] }}
-            title="问这个知识库"
-          />
-        </div>
+      <div className="kb-qa-wide">
+        <QaPanel scope={{ type: "kb", ids: [kb.id] }} title="问这个知识库" />
       </div>
 
       <Dialog open={renameOpen} title="重命名知识库" onClose={() => setRenameOpen(false)}>
