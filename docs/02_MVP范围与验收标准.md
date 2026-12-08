@@ -262,7 +262,7 @@
 
 所有内容须为自有、公开许可、当前用户合法可见或获授权使用；提交包不必再分发完整原视频。
 
-浏览器只承诺 Edge / Chrome（同一 Chromium MV3 产物）；当前真实浏览器记录使用 Chrome，Edge 需按同一流程补测。Brave/360/Opera 等 Chromium 未实测，Firefox/Safari 不在 P0 范围。
+浏览器只承诺 Edge / Chrome（同一 Chromium MV3 产物）；两者均已有真实浏览器验收记录（Chrome 158 / Edge 158）。Brave/360/Opera 等 Chromium 未实测，Firefox/Safari 不在 P0 范围。
 
 ## 7. 验收通过规则
 

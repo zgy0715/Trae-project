@@ -25,7 +25,7 @@ KnowFlow 面向 **B 站任意有字幕的视频**，不限于课程：美食、�
 | 浏览器 | 状态 |
 |---|---|
 | Chrome | 支持，已有真实浏览器验收记录 |
-| Edge | 支持目标（同一 Chromium MV3 产物），待补独立实测记录 |
+| Edge | 支持，Edge 158 已完成真实浏览器验收 |
 | Brave / 360 / Opera 等 Chromium | 理论可加载，未实测，不先写“已支持” |
 | Firefox / Safari | P0 不支持 |
 
