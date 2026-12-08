@@ -381,7 +381,7 @@
 .hero-visual {
   position: relative;
   display: grid;
-  place-items: center start;
+  place-items: start start;
   min-height: 29rem;
 }
 
@@ -459,23 +459,25 @@
 }
 
 .replay-row {
-  display: grid;
+  display: none;
   grid-template-columns: 1.5rem minmax(0, 1fr);
   gap: 0.55rem;
   align-items: start;
   padding: 0.42rem 0.35rem;
   border-radius: 0.5rem;
-  opacity: 0;
-  transform: translate3d(0, 6px, 0);
-  transition:
-    opacity var(--dur-4) var(--ease),
-    transform var(--dur-4) var(--ease),
-    background-color var(--dur-3) var(--ease);
+  transition: background-color var(--dur-3) var(--ease);
 }
 
 .replay-row.is-in {
-  opacity: 1;
-  transform: none;
+  display: grid;
+  animation: replay-row-in var(--dur-3) var(--ease) both;
+}
+
+@keyframes replay-row-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
 }
 
 .replay-row.is-last {

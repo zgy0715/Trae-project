@@ -99,7 +99,7 @@ export function ReplayCard() {
     }
     const timer = window.setTimeout(
       () => setShown((value) => (value >= EVENTS.length ? 1 : value + 1)),
-      shown >= EVENTS.length ? 3200 : 1500,
+      shown >= EVENTS.length ? 2200 : 1150,
     );
     return () => window.clearTimeout(timer);
   }, [shown, reduced, visible]);
