@@ -94,7 +94,7 @@ export function EvidenceDrawer({ card, video, open, onClose }: EvidenceDrawerPro
           {video && (
             <>
               <a
-                className="btn btn-secondary drawer-link"
+                className="btn drawer-link"
                 href={originalUrlAt(video.original_url, firstSegment?.start_seconds ?? 0)}
                 target="_blank"
                 rel="noreferrer"

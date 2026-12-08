@@ -36,7 +36,10 @@ export function LoginPage({ initialError, onAuthenticated }: LoginPageProps) {
     <div className="login-page">
       <section className="login-hero">
         <span className="login-brand">KnowFlow</span>
-        <h1>把看过的课，变成能跳回证据的知识。</h1>
+        <h1>
+          把看过的课，<br className="hero-br" />
+          变成能跳回证据的知识。
+        </h1>
         <p>
           在 B 站视频页用扩展保存字幕，回到这里查看快速总结、章节与知识卡片。
           每一条结论都能回到原视频的那一句字幕。
