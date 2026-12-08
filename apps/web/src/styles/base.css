@@ -133,6 +133,13 @@ video {
   line-height: 1.35;
 }
 
+.h3 {
+  font-size: 0.9375rem;
+  font-weight: 580;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+}
+
 .eyebrow {
   font-size: 0.75rem;
   font-weight: 560;

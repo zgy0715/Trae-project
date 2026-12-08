@@ -19,6 +19,7 @@ from .api.auth import router as auth_router
 from .api.cards import router as cards_router
 from .api.extension import router as extension_router
 from .api.health import router as health_router
+from .api.cross_kb import router as cross_kb_router
 from .api.knowledge import router as knowledge_router
 from .api.qa import router as qa_router
 from .api.responses import error_response
@@ -119,6 +120,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(analyses_router, prefix="/api/v1")
     app.include_router(cards_router, prefix="/api/v1")
     app.include_router(knowledge_router, prefix="/api/v1")
+    app.include_router(cross_kb_router, prefix="/api/v1")
     app.include_router(qa_router, prefix="/api/v1")
 
     @app.get("/{full_path:path}", include_in_schema=False)

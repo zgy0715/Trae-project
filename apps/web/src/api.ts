@@ -1,6 +1,8 @@
 import type {
   AnalysisCreateResult,
   CardPatch,
+  CrossKbLink,
+  CrossKbStatus,
   GraphResult,
   JobInfo,
   KnowledgeBaseDetail,
@@ -374,6 +376,47 @@ async function requestBlob(path: string): Promise<Blob> {
 
 export function exportKnowledgeBaseMarkdown(kbId: string) {
   return requestBlob(`/api/v1/knowledge-bases/${encodeURIComponent(kbId)}/export/markdown`);
+}
+
+export function createCrossKbCandidates(kbAId: string, kbBId: string) {
+  return requestData<{ items: CrossKbLink[]; candidate_count: number }>(
+    "/api/v1/cross-kb/candidates",
+    {
+      method: "POST",
+      body: JSON.stringify({ kb_a_id: kbAId, kb_b_id: kbBId }),
+    },
+  );
+}
+
+export function listCrossKbLinks(
+  kbAId: string,
+  kbBId: string,
+  status?: CrossKbStatus,
+) {
+  const params = new URLSearchParams({ kb_a_id: kbAId, kb_b_id: kbBId });
+  if (status) {
+    params.set("status", status);
+  }
+  return requestData<{ items: CrossKbLink[] }>(
+    `/api/v1/cross-kb/links?${params.toString()}`,
+  );
+}
+
+export function reviewCrossKbLink(
+  linkId: string,
+  status: CrossKbStatus,
+  reviewNote?: string,
+) {
+  return requestData<CrossKbLink>(
+    `/api/v1/cross-kb/links/${encodeURIComponent(linkId)}/review`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        status,
+        review_note: reviewNote ?? null,
+      }),
+    },
+  );
 }
 
 export function exportKnowledgeBaseJson(kbId: string) {

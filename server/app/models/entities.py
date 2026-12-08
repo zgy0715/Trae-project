@@ -382,3 +382,60 @@ class QaMessage(Base):
     evidence_segment_ids: Mapped[str] = mapped_column(Text, default="[]")
     model: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class CrossKbLink(Base):
+    """跨库概念候选：连接两个知识库里的同名概念，审核只改状态，不合并概念。"""
+
+    __tablename__ = "cross_kb_links"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "candidate_key", name="uq_cross_kb_candidate"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    owner_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    kb_a_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
+    )
+    kb_b_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
+    )
+    # 两边都存规范化概念键；显示名在读取时从当前卡片重新推导，避免名字漂移。
+    left_ref: Mapped[str] = mapped_column(String(128))
+    right_ref: Mapped[str] = mapped_column(String(128))
+    candidate_key: Mapped[str] = mapped_column(String(64))
+    match_method: Mapped[str] = mapped_column(String(32), default="normalized_name")
+    reason: Mapped[str] = mapped_column(Text, default="")
+    score: Mapped[float] = mapped_column(Float, default=0.0)
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    review_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class CrossKbEvidence(Base):
+    """候选的一侧证据：真实字幕片段 + 所属卡片。"""
+
+    __tablename__ = "cross_kb_evidence"
+    __table_args__ = (
+        UniqueConstraint("link_id", "segment_id", name="uq_cross_kb_evidence"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    owner_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    link_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("cross_kb_links.id", ondelete="CASCADE"), index=True
+    )
+    side: Mapped[str] = mapped_column(String(8))
+    card_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("knowledge_cards.id", ondelete="CASCADE"), nullable=True
+    )
+    segment_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("transcript_segments.id", ondelete="CASCADE"),
+        index=True,
+    )

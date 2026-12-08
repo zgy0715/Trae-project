@@ -11,6 +11,8 @@ interface QaPanelProps {
   scope: QaScope;
   title?: string;
   examples?: string[];
+  /** 双库范围时用于标注每条引用来自哪个库。 */
+  kbNames?: Record<string, string>;
 }
 
 const DEFAULT_EXAMPLES = [
@@ -23,6 +25,7 @@ export function QaPanel({
   scope,
   title = "提问",
   examples = DEFAULT_EXAMPLES,
+  kbNames,
 }: QaPanelProps) {
   const [question, setQuestion] = useState("");
   const [threadId, setThreadId] = useState<string | null>(null);
@@ -124,6 +127,9 @@ export function QaPanel({
                 <li key={citation.segment_id}>
                   <div className="qa-cite">
                     <span className="qa-cite-index">{citation.index}</span>
+                    {kbNames && citation.kb_id && kbNames[citation.kb_id] && (
+                      <span className="badge is-idle">{kbNames[citation.kb_id]}</span>
+                    )}
                     <Link to={`/videos/${citation.video_id}?t=${Math.floor(citation.start_seconds)}`}>
                       {citation.video_title}
                     </Link>

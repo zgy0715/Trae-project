@@ -311,8 +311,7 @@ export interface QaResponse {
   suggested_topics: string[];
 }
 
-export type GraphNodeType = "video" | "concept" | "card";
-export type GraphOrigin = "deterministic" | "proposed";
+export type GraphNodeType = "video" | "concept" | "card";export type GraphOrigin = "deterministic" | "proposed";
 
 export interface GraphNode {
   id: string;
@@ -343,6 +342,42 @@ export interface GraphResult {
   truncated: boolean;
   total_nodes: number;
   limit: number;
+}
+
+/** 跨库候选：连接两个知识库里的同名概念，接受只连接、不合并。 */
+export type CrossKbStatus = "pending" | "accepted" | "rejected" | "later";
+
+export interface CrossKbEvidence {
+  segment_id: string;
+  card_id: string | null;
+  video_id: string | null;
+  video_title: string;
+  part_key: string;
+  original_url: string;
+  start_seconds: number;
+  end_seconds: number;
+  text: string;
+}
+
+export interface CrossKbSide {
+  kb_id: string;
+  kb_name: string;
+  concept_key: string;
+  concept_name: string;
+  evidence: CrossKbEvidence[];
+}
+
+export interface CrossKbLink {
+  id: string;
+  status: CrossKbStatus;
+  match_method: string;
+  reason: string;
+  score: number;
+  review_note: string | null;
+  created_at: string | null;
+  reviewed_at: string | null;
+  left: CrossKbSide;
+  right: CrossKbSide;
 }
 
 /** 扩展与 Background 之间的最小消息集合（docs/04 4.3）。 */

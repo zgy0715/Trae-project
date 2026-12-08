@@ -1,0 +1,212 @@
+"""P0-XKB：两库概念候选、双侧证据与审核。"""
+
+from __future__ import annotations
+
+import pytest
+from sqlalchemy import select
+
+from app.models import CrossKbEvidence, CrossKbLink, KnowledgeBase, utcnow
+
+from conftest import login, web_headers
+from test_knowledge import add_video, create_kb
+from kb_helpers import seed_dataset
+
+
+@pytest.fixture
+def workspace(client, make_user, app):
+    user = make_user("alice")
+    csrf = login(client, "alice")
+    dataset = seed_dataset(app, user.id)
+    network = create_kb(client, csrf, "计算机网络")
+    add_video(client, csrf, network, dataset["tcp"]["video_id"])
+    system = create_kb(client, csrf, "操作系统")
+    add_video(client, csrf, system, dataset["os"]["video_id"])
+    return {
+        "client": client,
+        "app": app,
+        "csrf": csrf,
+        "user": user,
+        "dataset": dataset,
+        "kb_a": network,
+        "kb_b": system,
+    }
+
+
+def generate(client, csrf, kb_a, kb_b):
+    response = client.post(
+        "/api/v1/cross-kb/candidates",
+        json={"kb_a_id": kb_a, "kb_b_id": kb_b},
+        headers=web_headers(csrf),
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["data"]
+
+
+def test_generates_shared_concept_with_two_sided_evidence(workspace) -> None:
+    data = generate(
+        workspace["client"], workspace["csrf"], workspace["kb_a"], workspace["kb_b"]
+    )
+    assert data["candidate_count"] >= 1
+    shared = [item for item in data["items"] if item["left"]["concept_name"] == "资源分配"]
+    assert shared, "两个库都提到「资源分配」，应生成候选"
+    link = shared[0]
+    assert link["status"] == "pending"
+    assert link["match_method"] == "normalized_name"
+    assert link["left"]["evidence"], "左侧必须有真实字幕证据"
+    assert link["right"]["evidence"], "右侧必须有真实字幕证据"
+    for side in ("left", "right"):
+        for evidence in link[side]["evidence"]:
+            assert evidence["segment_id"]
+            assert evidence["start_seconds"] < evidence["end_seconds"]
+            assert evidence["video_title"]
+    # 左右按 kb id 排序，不假设哪个库在左；只要求两侧各属一库。
+    assert {link["left"]["kb_name"], link["right"]["kb_name"]} == {
+        "计算机网络",
+        "操作系统",
+    }
+    assert link["left"]["kb_id"] != link["right"]["kb_id"]
+    assert "不会合并概念" in link["reason"]
+
+
+def test_regeneration_returns_same_links_and_keeps_status(workspace) -> None:
+    client = workspace["client"]
+    first = generate(client, workspace["csrf"], workspace["kb_a"], workspace["kb_b"])
+    link_id = first["items"][0]["id"]
+
+    reviewed = client.post(
+        f"/api/v1/cross-kb/links/{link_id}/review",
+        json={"status": "rejected", "review_note": "同词不同义"},
+        headers=web_headers(workspace["csrf"]),
+    )
+    assert reviewed.status_code == 200, reviewed.text
+    assert reviewed.json()["data"]["status"] == "rejected"
+
+    again = generate(client, workspace["csrf"], workspace["kb_a"], workspace["kb_b"])
+    assert [item["id"] for item in again["items"]] == [
+        item["id"] for item in first["items"]
+    ], "重新生成不得创建重复候选"
+    by_id = {item["id"]: item for item in again["items"]}
+    assert by_id[link_id]["status"] == "rejected", "拒绝状态不得被覆盖"
+
+
+def test_accept_does_not_merge_concepts(workspace) -> None:
+    client = workspace["client"]
+    data = generate(client, workspace["csrf"], workspace["kb_a"], workspace["kb_b"])
+    link = data["items"][0]
+
+    accepted = client.post(
+        f"/api/v1/cross-kb/links/{link['id']}/review",
+        json={"status": "accepted"},
+        headers=web_headers(workspace["csrf"]),
+    )
+    assert accepted.status_code == 200, accepted.text
+    body = accepted.json()["data"]
+    assert body["status"] == "accepted"
+    assert "merged" not in accepted.text
+
+    with workspace["app"].state.session_factory() as db:
+        kb_a = db.get(KnowledgeBase, workspace["kb_a"])
+        kb_b = db.get(KnowledgeBase, workspace["kb_b"])
+        assert kb_a is not None and kb_b is not None
+        names = {row.name for row in db.scalars(select(KnowledgeBase)).all()}
+        assert {"计算机网络", "操作系统"} <= names, "接受候选不得重命名或合并知识库"
+        link_row = db.get(CrossKbLink, link["id"])
+        assert link_row is not None
+        assert link_row.status == "accepted"
+        assert link_row.reviewed_at is not None
+
+
+def test_review_status_validation(workspace) -> None:
+    client = workspace["client"]
+    data = generate(client, workspace["csrf"], workspace["kb_a"], workspace["kb_b"])
+    link_id = data["items"][0]["id"]
+
+    invalid = client.post(
+        f"/api/v1/cross-kb/links/{link_id}/review",
+        json={"status": "merged"},
+        headers=web_headers(workspace["csrf"]),
+    )
+    assert invalid.status_code == 400
+    assert invalid.json()["error"]["code"] == "REVIEW_STATUS_INVALID"
+
+    later = client.post(
+        f"/api/v1/cross-kb/links/{link_id}/review",
+        json={"status": "later"},
+        headers=web_headers(workspace["csrf"]),
+    )
+    assert later.status_code == 200
+    assert later.json()["data"]["status"] == "later"
+
+
+def test_same_kb_rejected_and_list_filters(workspace) -> None:
+    client = workspace["client"]
+    same = client.post(
+        "/api/v1/cross-kb/candidates",
+        json={"kb_a_id": workspace["kb_a"], "kb_b_id": workspace["kb_a"]},
+        headers=web_headers(workspace["csrf"]),
+    )
+    assert same.status_code == 400
+    assert same.json()["error"]["code"] == "SCOPE_INVALID"
+
+    generate(client, workspace["csrf"], workspace["kb_a"], workspace["kb_b"])
+    listed = client.get(
+        "/api/v1/cross-kb/links",
+        params={"kb_a_id": workspace["kb_a"], "kb_b_id": workspace["kb_b"]},
+    ).json()["data"]["items"]
+    assert listed, "按两库查询应返回候选"
+
+    pending = client.get(
+        "/api/v1/cross-kb/links", params={"status": "pending"}
+    ).json()["data"]["items"]
+    assert all(item["status"] == "pending" for item in pending)
+
+    # 反向传参也命中同一批候选（无序对）
+    reversed_pair = client.get(
+        "/api/v1/cross-kb/links",
+        params={"kb_a_id": workspace["kb_b"], "kb_b_id": workspace["kb_a"]},
+    ).json()["data"]["items"]
+    assert {item["id"] for item in reversed_pair} == {item["id"] for item in listed}
+
+
+def test_owner_isolation(client, make_user, workspace) -> None:
+    data = generate(
+        workspace["client"], workspace["csrf"], workspace["kb_a"], workspace["kb_b"]
+    )
+    link_id = data["items"][0]["id"]
+
+    make_user("bob")
+    bob = client.__class__(client.app)
+    with bob:
+        login(bob, "bob")
+        assert bob.get(f"/api/v1/cross-kb/links/{link_id}").status_code == 404
+        assert bob.get("/api/v1/cross-kb/links").json()["data"]["items"] == []
+        review = bob.post(
+            f"/api/v1/cross-kb/links/{link_id}/review",
+            json={"status": "accepted"},
+            headers=web_headers("unused"),
+        )
+        assert review.status_code in (403, 404)
+
+
+def test_accept_requires_both_sides(workspace) -> None:
+    client = workspace["client"]
+    data = generate(client, workspace["csrf"], workspace["kb_a"], workspace["kb_b"])
+    link_id = data["items"][0]["id"]
+
+    # 删掉一侧证据，模拟数据不完整
+    with workspace["app"].state.session_factory() as db:
+        rows = db.scalars(
+            select(CrossKbEvidence).where(CrossKbEvidence.link_id == link_id)
+        ).all()
+        for row in rows:
+            if row.side == "right":
+                db.delete(row)
+        db.commit()
+
+    result = client.post(
+        f"/api/v1/cross-kb/links/{link_id}/review",
+        json={"status": "accepted"},
+        headers=web_headers(workspace["csrf"]),
+    )
+    assert result.status_code == 400
+    assert result.json()["error"]["code"] == "CROSS_KB_EVIDENCE_INCOMPLETE"

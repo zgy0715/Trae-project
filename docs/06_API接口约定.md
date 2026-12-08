@@ -512,6 +512,39 @@ X-KnowFlow-Client: extension/<version>
 
 跨库接受只建立连接；响应不得返回“已合并概念”。
 
+### 7.2.1 已实现的跨库接口（P0-XKB）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/cross-kb/candidates` | 请求体 `{"kb_a_id","kb_b_id"}`，生成/返回两库同名概念候选，201 |
+| GET | `/cross-kb/links` | 参数 `kb_a_id`、`kb_b_id`（可无序）、`status`，返回 `{"items": [...]}` |
+| GET | `/cross-kb/links/{link_id}` | 单条候选与双侧证据 |
+| POST | `/cross-kb/links/{link_id}/review` | 请求体 `{"status","review_note"}`；状态仅 `accepted/rejected/later` |
+
+- 只有规范化概念名完全相同且两侧都有真实字幕证据时才会产生候选（`match_method=normalized_name`），不做 LLM 猜测。
+- `status` 非法返回 `400 REVIEW_STATUS_INVALID`；同一 ID 传给两个库返回 `400 SCOPE_INVALID`；缺一侧证据时接受返回 `400 CROSS_KB_EVIDENCE_INCOMPLETE`。
+- 重新生成不会创建重复候选，也不会覆盖已有审核状态（尤其是 `rejected`）。
+
+候选响应：
+
+```json
+{
+  "data": {
+    "id": "uuid",
+    "status": "pending",
+    "match_method": "normalized_name",
+    "reason": "两个知识库都有同名概念「资源分配」：《计算机网络》1 张卡片，《操作系统》1 张卡片。接受只建立连接，不会合并概念。",
+    "score": 1.0,
+    "review_note": null,
+    "created_at": "2026-12-08T13:14:38Z",
+    "reviewed_at": null,
+    "left": {"kb_id": "uuid", "kb_name": "计算机网络", "concept_key": "资源分配", "concept_name": "资源分配", "evidence": [{"segment_id": "uuid", "card_id": "uuid", "video_id": "uuid", "video_title": "TCP 拥塞控制", "part_key": "1", "original_url": "https://www.bilibili.com/video/BV...", "start_seconds": 40.0, "end_seconds": 50.0, "text": "..."}]},
+    "right": {"kb_id": "uuid", "kb_name": "操作系统", "concept_name": "资源分配", "evidence": ["..."]}
+  },
+  "request_id": "req_..."
+}
+```
+
 ### 7.3 知识库导出
 
 | 方法 | 路径 | 说明 |
@@ -562,7 +595,9 @@ X-KnowFlow-Client: extension/<version>
 }
 ```
 
-`scope.type` 本轮支持 `video`（一个视频）与 `kb`（一个知识库）；范围为空、ID 数量不对或不属于当前用户返回 `400 SCOPE_INVALID`。问题超过 500 字返回 `400 QUESTION_TOO_LONG`。
+`scope.type` 支持 `video`（一个视频）、`kb`（一个知识库）与 `kb_pair`（两个不同知识库）；范围为空、ID 数量不对、两个 ID 相同或不属于当前用户返回 `400 SCOPE_INVALID`。问题超过 500 字返回 `400 QUESTION_TOO_LONG`。
+
+`kb_pair` 会分别检索两个库的成员视频，合并成一个证据包；每条引用都带所属库的 `kb_id`，前端据此标注来源库。会话重建时 `thread_id` 的 `scope_type` 与 `scope_ids` 必须与请求完全一致（含顺序），否则 `400 SCOPE_INVALID`。
 
 成功响应：
 

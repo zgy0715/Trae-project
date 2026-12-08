@@ -1,0 +1,312 @@
+"""跨库概念候选：生成、查询与审核。
+
+规则（docs/05 §8、docs/02 P0-XKB）：
+- 候选只连接两个不同知识库里的概念，接受后**不合并**任何概念。
+- 只做确定性匹配（规范化概念名完全相同），并保存双侧真实字幕证据；
+  不做 LLM 猜测，也就不会产生“看起来很像”的假候选。
+- 已拒绝的候选再次生成时返回原记录，不重复打扰。
+"""
+
+from __future__ import annotations
+
+from hashlib import sha256
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..core.errors import ApiError, not_found
+from ..models import (
+    CardEvidence,
+    CrossKbEvidence,
+    CrossKbLink,
+    KnowledgeBase,
+    SubtitleTrack,
+    TranscriptSegment,
+    Video,
+    utcnow,
+)
+from .knowledge import (
+    build_concepts,
+    get_owned_kb,
+    load_kb_cards,
+)
+
+REVIEW_STATUSES = {"accepted", "rejected", "later"}
+EVIDENCE_PER_SIDE = 2
+
+
+def _ordered_pair(kb_a: KnowledgeBase, kb_b: KnowledgeBase) -> tuple[KnowledgeBase, KnowledgeBase]:
+    """把库按 id 排序，保证 (A,B) 与 (B,A) 生成同一个候选键。"""
+    if kb_a.id <= kb_b.id:
+        return kb_a, kb_b
+    return kb_b, kb_a
+
+
+def candidate_key_for(kb_a_id: str, kb_b_id: str, left_ref: str, right_ref: str) -> str:
+    first, second = sorted((left_ref, right_ref))
+    raw = f"{kb_a_id}|{kb_b_id}|{first}|{second}"
+    return sha256(raw.encode("utf-8")).hexdigest()[:40]
+
+
+def _concept_cards(
+    cards: list[dict[str, Any]]
+) -> dict[str, list[dict[str, Any]]]:
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for row in cards:
+        for key, _display in row["concepts"]:
+            grouped.setdefault(key, []).append(row)
+    return grouped
+
+
+def _side_evidence(
+    db: Session, owner_id: str, rows: list[dict[str, Any]]
+) -> list[tuple[str | None, TranscriptSegment]]:
+    """取该概念下前 N 条真实字幕片段（去重、按时间稳定排序）。"""
+    picked: list[tuple[str | None, TranscriptSegment]] = []
+    seen: set[str] = set()
+    for row in rows:
+        card = row["card"]
+        segments = list(
+            db.scalars(
+                select(TranscriptSegment)
+                .join(CardEvidence, CardEvidence.segment_id == TranscriptSegment.id)
+                .where(
+                    CardEvidence.card_id == card.id,
+                    TranscriptSegment.owner_id == owner_id,
+                )
+                .order_by(TranscriptSegment.segment_index.asc())
+            ).all()
+        )
+        for segment in segments:
+            if segment.id in seen:
+                continue
+            seen.add(segment.id)
+            picked.append((card.id, segment))
+            break
+        if len(picked) >= EVIDENCE_PER_SIDE:
+            break
+    return picked
+
+
+def generate_candidates(
+    db: Session, owner_id: str, kb_a_id: str, kb_b_id: str
+) -> list[CrossKbLink]:
+    """为两个知识库生成同名概念候选；已存在的候选保持原状态。"""
+    if kb_a_id == kb_b_id:
+        raise ApiError(400, "SCOPE_INVALID", "请选择两个不同的知识库。")
+    kb_a = get_owned_kb(db, owner_id, kb_a_id)
+    kb_b = get_owned_kb(db, owner_id, kb_b_id)
+    left_kb, right_kb = _ordered_pair(kb_a, kb_b)
+
+    left_cards = load_kb_cards(db, left_kb)
+    right_cards = load_kb_cards(db, right_kb)
+    left_concepts = _concept_cards(left_cards)
+    right_concepts = _concept_cards(right_cards)
+    left_names = {concept["key"]: concept["name"] for concept in build_concepts(db, left_kb, left_cards)}
+    right_names = {
+        concept["key"]: concept["name"] for concept in build_concepts(db, right_kb, right_cards)
+    }
+
+    created: list[CrossKbLink] = []
+    for key in sorted(set(left_concepts) & set(right_concepts)):
+        candidate_key = candidate_key_for(left_kb.id, right_kb.id, key, key)
+        existing = db.scalar(
+            select(CrossKbLink).where(
+                CrossKbLink.owner_id == owner_id,
+                CrossKbLink.candidate_key == candidate_key,
+            )
+        )
+        if existing is not None:
+            created.append(existing)
+            continue
+
+        left_evidence = _side_evidence(db, owner_id, left_concepts[key])
+        right_evidence = _side_evidence(db, owner_id, right_concepts[key])
+        if not left_evidence or not right_evidence:
+            continue
+
+        name = left_names.get(key) or right_names.get(key) or key
+        link = CrossKbLink(
+            owner_id=owner_id,
+            kb_a_id=left_kb.id,
+            kb_b_id=right_kb.id,
+            left_ref=key,
+            right_ref=key,
+            candidate_key=candidate_key,
+            match_method="normalized_name",
+            reason=(
+                f"两个知识库都有同名概念「{name}」："
+                f"《{left_kb.name}》{len(left_concepts[key])} 张卡片，"
+                f"《{right_kb.name}》{len(right_concepts[key])} 张卡片。"
+                "接受只建立连接，不会合并概念。"
+            ),
+            score=float(min(len(left_concepts[key]), len(right_concepts[key]))),
+            status="pending",
+        )
+        db.add(link)
+        db.flush()
+        for side, evidence in (("left", left_evidence), ("right", right_evidence)):
+            for card_id, segment in evidence:
+                db.add(
+                    CrossKbEvidence(
+                        owner_id=owner_id,
+                        link_id=link.id,
+                        side=side,
+                        card_id=card_id,
+                        segment_id=segment.id,
+                    )
+                )
+        created.append(link)
+    db.flush()
+    return created
+
+
+def _evidence_payload(db: Session, link: CrossKbLink) -> dict[str, list[dict[str, Any]]]:
+    rows = db.execute(
+        select(CrossKbEvidence, TranscriptSegment)
+        .join(TranscriptSegment, TranscriptSegment.id == CrossKbEvidence.segment_id)
+        .where(CrossKbEvidence.link_id == link.id)
+        .order_by(TranscriptSegment.segment_index.asc())
+    ).all()
+    if not rows:
+        return {"left": [], "right": []}
+
+    track_ids = {segment.track_id for _e, segment in rows}
+    tracks = {
+        track.id: track
+        for track in db.scalars(
+            select(SubtitleTrack).where(SubtitleTrack.id.in_(track_ids))
+        ).all()
+    }
+    video_ids = {track.video_id for track in tracks.values()}
+    videos = {
+        video.id: video
+        for video in db.scalars(
+            select(Video).where(Video.id.in_(video_ids))
+        ).all()
+    }
+
+    payload: dict[str, list[dict[str, Any]]] = {"left": [], "right": []}
+    for evidence, segment in rows:
+        track = tracks.get(segment.track_id)
+        video = videos.get(track.video_id) if track else None
+        payload.setdefault(evidence.side, []).append(
+            {
+                "segment_id": segment.id,
+                "card_id": evidence.card_id,
+                "video_id": video.id if video else None,
+                "video_title": video.title if video else "未知视频",
+                "part_key": video.part_key if video else "1",
+                "original_url": video.original_url if video else "",
+                "start_seconds": segment.start_seconds,
+                "end_seconds": segment.end_seconds,
+                "text": segment.normalized_text,
+            }
+        )
+    return payload
+
+
+def link_payload(db: Session, link: CrossKbLink) -> dict[str, Any]:
+    left_kb = db.get(KnowledgeBase, link.kb_a_id)
+    right_kb = db.get(KnowledgeBase, link.kb_b_id)
+    left_cards = load_kb_cards(db, left_kb) if left_kb else []
+    right_cards = load_kb_cards(db, right_kb) if right_kb else []
+    left_names = {
+        concept["key"]: concept["name"]
+        for concept in (build_concepts(db, left_kb, left_cards) if left_kb else [])
+    }
+    right_names = {
+        concept["key"]: concept["name"]
+        for concept in (build_concepts(db, right_kb, right_cards) if right_kb else [])
+    }
+    evidence = _evidence_payload(db, link)
+    return {
+        "id": link.id,
+        "status": link.status,
+        "match_method": link.match_method,
+        "reason": link.reason,
+        "score": link.score,
+        "review_note": link.review_note,
+        "created_at": link.created_at.isoformat() + "Z" if link.created_at else None,
+        "reviewed_at": link.reviewed_at.isoformat() + "Z" if link.reviewed_at else None,
+        "left": {
+            "kb_id": link.kb_a_id,
+            "kb_name": left_kb.name if left_kb else "",
+            "concept_key": link.left_ref,
+            "concept_name": left_names.get(link.left_ref, link.left_ref),
+            "evidence": evidence.get("left", []),
+        },
+        "right": {
+            "kb_id": link.kb_b_id,
+            "kb_name": right_kb.name if right_kb else "",
+            "concept_key": link.right_ref,
+            "concept_name": right_names.get(link.right_ref, link.right_ref),
+            "evidence": evidence.get("right", []),
+        },
+    }
+
+
+def list_links(
+    db: Session,
+    owner_id: str,
+    *,
+    kb_a_id: str | None = None,
+    kb_b_id: str | None = None,
+    status: str | None = None,
+) -> list[dict[str, Any]]:
+    query = select(CrossKbLink).where(CrossKbLink.owner_id == owner_id)
+    if kb_a_id and kb_b_id:
+        first, second = sorted((kb_a_id, kb_b_id))
+        query = query.where(
+            CrossKbLink.kb_a_id == first, CrossKbLink.kb_b_id == second
+        )
+    elif kb_a_id:
+        query = query.where(
+            (CrossKbLink.kb_a_id == kb_a_id) | (CrossKbLink.kb_b_id == kb_a_id)
+        )
+    if status:
+        query = query.where(CrossKbLink.status == status)
+    links = list(
+        db.scalars(query.order_by(CrossKbLink.created_at.desc())).all()
+    )
+    return [link_payload(db, link) for link in links]
+
+
+def get_link(db: Session, owner_id: str, link_id: str) -> CrossKbLink:
+    link = db.scalar(
+        select(CrossKbLink).where(
+            CrossKbLink.id == link_id,
+            CrossKbLink.owner_id == owner_id,
+        )
+    )
+    if link is None:
+        raise not_found("跨库候选不存在。")
+    return link
+
+
+def review_link(
+    db: Session,
+    link: CrossKbLink,
+    *,
+    status: str,
+    note: str | None,
+) -> CrossKbLink:
+    if status not in REVIEW_STATUSES:
+        raise ApiError(
+            400, "REVIEW_STATUS_INVALID", "审核状态只能是 accepted / rejected / later。"
+        )
+    evidence = db.scalars(
+        select(CrossKbEvidence).where(CrossKbEvidence.link_id == link.id)
+    ).all()
+    sides = {item.side for item in evidence}
+    if status == "accepted" and not {"left", "right"}.issubset(sides):
+        raise ApiError(
+            400,
+            "CROSS_KB_EVIDENCE_INCOMPLETE",
+            "这个候选缺少一侧证据，不能接受。",
+        )
+    link.status = status
+    link.review_note = (note or "").strip()[:500] or None
+    link.reviewed_at = utcnow()
+    return link

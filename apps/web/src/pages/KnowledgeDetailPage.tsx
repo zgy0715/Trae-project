@@ -19,6 +19,7 @@ import {
   updateKnowledgeBase,
 } from "../api";
 import { ErrorBar, NoticeBar } from "../components/Bars";
+import { CrossKbPanel } from "../components/CrossKbPanel";
 import { Dialog } from "../components/Dialog";
 import { EvidenceDrawer } from "../components/EvidenceDrawer";
 import { KnowledgeGraph } from "../components/KnowledgeGraph";
@@ -455,6 +456,8 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
           ]}
         />
       </section>
+
+      <CrossKbPanel kbId={kb.id} kbName={kb.name} />
 
       <Dialog open={renameOpen} title="编辑知识库" onClose={() => setRenameOpen(false)}>
         <form className="stack" onSubmit={handleRename}>

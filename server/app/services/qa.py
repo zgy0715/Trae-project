@@ -240,7 +240,12 @@ def question_relevant(question: str, pack: list[EvidenceItem]) -> bool:
 
 def _scope_videos(
     db: Session, owner_id: str, scope_type: str, ids: list[str]
-) -> tuple[KnowledgeBase | None, Video | None, list[str]]:
+) -> tuple[list[KnowledgeBase], Video | None, list[str]]:
+    """解析问答范围。
+
+    返回 (范围内的知识库列表, 单视频范围时的视频, 范围内的视频 id 列表)。
+    双库范围分别检索、合并证据包，引用仍标注各自所属知识库。
+    """
     if scope_type == "video":
         if len(ids) != 1:
             raise ApiError(400, "SCOPE_INVALID", "视频问答必须且只能指定一个视频。")
@@ -249,7 +254,7 @@ def _scope_videos(
         )
         if video is None:
             raise ApiError(400, "SCOPE_INVALID", "问答范围不属于当前用户。")
-        return None, video, [video.id]
+        return [], video, [video.id]
     if scope_type == "kb":
         if len(ids) != 1:
             raise ApiError(400, "SCOPE_INVALID", "单库问答必须且只能指定一个知识库。")
@@ -261,8 +266,33 @@ def _scope_videos(
         )
         if kb is None:
             raise ApiError(400, "SCOPE_INVALID", "问答范围不属于当前用户。")
-        return kb, None, member_video_ids(db, kb.id)
-    raise ApiError(400, "SCOPE_INVALID", "本轮只支持当前视频或单个知识库范围。")
+        return [kb], None, member_video_ids(db, kb.id)
+    if scope_type == "kb_pair":
+        if len(ids) != 2 or ids[0] == ids[1]:
+            raise ApiError(400, "SCOPE_INVALID", "双库问答必须指定两个不同的知识库。")
+        kbs = list(
+            db.scalars(
+                select(KnowledgeBase).where(
+                    KnowledgeBase.id.in_(ids),
+                    KnowledgeBase.owner_id == owner_id,
+                )
+            ).all()
+        )
+        if len(kbs) != 2:
+            raise ApiError(400, "SCOPE_INVALID", "问答范围不属于当前用户。")
+        # 保持请求顺序，引用归属与 UI 选择顺序一致。
+        ordered = sorted(kbs, key=lambda item: ids.index(item.id))
+        video_ids: list[str] = []
+        for kb in ordered:
+            for video_id in member_video_ids(db, kb.id):
+                if video_id not in video_ids:
+                    video_ids.append(video_id)
+        return ordered, None, video_ids
+    raise ApiError(
+        400,
+        "SCOPE_INVALID",
+        "本轮支持当前视频、单个知识库或两个知识库范围。",
+    )
 
 
 def _first_kb_id(db: Session, owner_id: str, video_id: str) -> str | None:
@@ -309,8 +339,14 @@ def build_evidence_pack(
     owner_id: str,
     question: str,
     video_ids: list[str],
-    kb_id: str | None,
+    kb_id: str | None = None,
+    kb_map: dict[str, str] | None = None,
 ) -> list[EvidenceItem]:
+    """按范围检索证据包。
+
+    `kb_id` 用于单库范围；`kb_map`（video_id → kb_id）用于双库范围，
+    让每条证据仍能标出它属于哪个库，引用校验也据此判断越界。
+    """
     if not video_ids:
         return []
     analyses = list(
@@ -379,7 +415,11 @@ def build_evidence_pack(
                     index=0,
                     segment_id=segment.id,
                     video_id=video.id,
-                    kb_id=kb_id if kb_id else _first_kb_id(db, owner_id, video.id),
+                    kb_id=(
+                        kb_map.get(video.id)
+                        if kb_map is not None
+                        else (kb_id or _first_kb_id(db, owner_id, video.id))
+                    ),
                     video_title=video.title,
                     part_key=video.part_key,
                     start_seconds=segment.start_seconds,
@@ -405,10 +445,18 @@ def build_evidence_pack(
 
 
 def _scope_topics(
-    db: Session, kb: KnowledgeBase | None, video: Video | None, owner_id: str
+    db: Session,
+    kbs: list[KnowledgeBase],
+    video: Video | None,
+    owner_id: str,
 ) -> list[str]:
-    if kb is not None:
-        return [concept["name"] for concept in build_concepts(db, kb)[:5]]
+    if kbs:
+        names: list[str] = []
+        for kb in kbs:
+            for concept in build_concepts(db, kb):
+                if concept["name"] not in names:
+                    names.append(concept["name"])
+        return names[:5]
     if video is not None:
         analysis = db.scalar(
             select(Analysis).where(
@@ -447,7 +495,7 @@ def _validate_citations(
     pack: list[EvidenceItem],
     raw_citations: list[Any],
     scope_video_ids: set[str],
-    scope_kb_id: str | None,
+    scope_kb_ids: set[str],
 ) -> list[dict[str, Any]]:
     by_index = {item.index: item for item in pack}
     validated: list[dict[str, Any]] = []
@@ -466,7 +514,7 @@ def _validate_citations(
             continue
         if item.video_id not in scope_video_ids:
             continue
-        if scope_kb_id is not None and item.kb_id != scope_kb_id:
+        if scope_kb_ids and item.kb_id not in scope_kb_ids:
             continue
         if extra.get("segment_id") not in (None, item.segment_id):
             continue
@@ -529,7 +577,7 @@ def run_qa(
     if len(clean_question) > QA_MAX_QUESTION:
         raise ApiError(400, "QUESTION_TOO_LONG", "问题不能超过 500 字。")
 
-    kb, video, video_ids = _scope_videos(db, owner_id, scope_type, scope_ids)
+    kbs, video, video_ids = _scope_videos(db, owner_id, scope_type, scope_ids)
     if thread_id:
         thread = db.scalar(
             select(QaThread).where(
@@ -565,14 +613,22 @@ def run_qa(
     )
     db.flush()
 
+    # 双库范围：每个视频归属到请求顺序中第一个包含它的库，引用据此标注来源库。
+    kb_map: dict[str, str] | None = None
+    if len(kbs) > 1:
+        kb_map = {}
+        for kb in kbs:
+            for video_id in member_video_ids(db, kb.id):
+                kb_map.setdefault(video_id, kb.id)
     pack = build_evidence_pack(
         db,
         owner_id=owner_id,
         question=clean_question,
         video_ids=video_ids,
-        kb_id=kb.id if kb else None,
+        kb_id=kbs[0].id if len(kbs) == 1 else None,
+        kb_map=kb_map,
     )
-    topics = _scope_topics(db, kb, video, owner_id)
+    topics = _scope_topics(db, kbs, video, owner_id)
     refused = False
     answer_text = ""
     citations: list[dict[str, Any]] = []
@@ -602,7 +658,7 @@ def run_qa(
             pack=pack,
             raw_citations=generated.citations,
             scope_video_ids=set(video_ids),
-            scope_kb_id=kb.id if kb else None,
+            scope_kb_ids={kb.id for kb in kbs},
         )
         if citations:
             answer_text = generated.answer
