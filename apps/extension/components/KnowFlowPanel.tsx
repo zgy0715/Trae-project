@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
-import type {
-  AnalysisSubmitGuard,
-  ExtensionInfo,
-  VideoContext,
-} from "@knowflow/contracts";
+import type { ExtensionInfo, VideoContext } from "@knowflow/contracts";
 
 import { pageObservationSignature, readPageObservation } from "../adapters/bilibili-dom";
 import { createBilibiliAdapter } from "../adapters/bilibili";
@@ -18,7 +14,6 @@ interface PanelState {
   generation: number;
   context: VideoContext | null;
   resolution: IdentityResolution;
-  guard: AnalysisSubmitGuard;
 }
 
 interface ExtensionInfoResponse {
@@ -31,21 +26,14 @@ function buildState(session: VideoContextSession): PanelState {
     generation: session.generation,
     context: session.currentContext,
     resolution: session.currentResolution,
-    guard: session.canSubmitAnalysis(),
   };
 }
 
-function statusLabel(state: PanelState): string {
-  if (state.resolution.status === "ready" && state.guard.allowed) {
-    return "身份已就绪";
+function playerLabel(context: VideoContext): string {
+  if (context.playerState === "ready") {
+    return "播放器已就绪";
   }
-  if (state.resolution.status === "ready") {
-    return "身份已就绪 · 标题待确认";
-  }
-  if (state.resolution.status === "identity_incomplete") {
-    return "身份信息不完整";
-  }
-  return "当前页面不受支持";
+  return context.playerState === "loading" ? "播放器加载中" : "未找到播放器";
 }
 
 function resolutionMessage(resolution: IdentityResolution): string {
@@ -148,90 +136,40 @@ export function KnowFlowPanel() {
       <PanelStyles />
       <section style={styles.panel} aria-label="KnowFlow 学习面板">
         <header style={styles.header}>
-          <div>
-            <div style={styles.brand}>KnowFlow</div>
-            <div style={styles.subtitle}>阶段 2 · 字幕、Seek 与账号同步</div>
+          <div style={styles.brandRow}>
+            <span style={styles.mark} aria-hidden="true" />
+            <span style={styles.brand}>KnowFlow</span>
           </div>
           <button type="button" style={styles.collapseButton} onClick={() => setCollapsed(true)}>
             收起
           </button>
         </header>
 
-        <div
-          style={{
-            ...styles.statusChip,
-            ...(panelState.guard.allowed ? styles.statusChipOk : styles.statusChipBlocked),
-          }}
-        >
-          {statusLabel(panelState)}
-        </div>
-
         {context ? (
-          <dl style={styles.list}>
-            <Row label="标题" value={context.title || "（标题尚未获得）"} />
-            <Row label="BV 号" value={context.platformVideoId} />
-            <Row
-              label="分 P"
-              value={`P${context.partNumber ?? context.partKey}${
-                context.cid ? ` · CID ${context.cid}` : " · CID 未获取"
-              }`}
-            />
-            <Row label="video_key" value={context.pageVideoKey} mono />
-            <Row
-              label="播放器"
-              value={
-                context.playerState === "ready"
-                  ? "已就绪"
-                  : context.playerState === "loading"
-                    ? "加载中"
-                    : "未找到"
-              }
-            />
-          </dl>
+          <div style={styles.video}>
+            <h1 style={styles.videoTitle}>{context.title || "标题尚未获得"}</h1>
+            <p style={styles.videoMeta}>
+              <span>P{context.partNumber ?? context.partKey}</span>
+              <span style={styles.sep}>·</span>
+              <span>{playerLabel(context)}</span>
+            </p>
+          </div>
         ) : (
-          <p style={styles.message}>{resolutionMessage(panelState.resolution)}</p>
+          <p style={styles.blocked}>
+            {resolutionMessage(panelState.resolution) || "当前页面不是受支持的 B 站视频页。"}
+          </p>
         )}
-
-        <div
-          style={{
-            ...styles.guardBox,
-            ...(panelState.guard.allowed ? styles.guardBoxOk : styles.guardBoxBlocked),
-          }}
-        >
-          <strong style={styles.guardTitle}>分析提交</strong>
-          <span>
-            {panelState.guard.allowed
-              ? "身份已确认；本阶段只做本地验证与字幕保存，不提交 AI 分析。"
-              : panelState.guard.message}
-          </span>
-        </div>
 
         <LocalValidationSection
           key={`${panelState.generation}:${panelState.context?.pageVideoKey ?? "none"}`}
           session={sessionRef.current}
+          context={context}
+          version={version}
+          backgroundStatus={backgroundStatus}
+          generation={panelState.generation}
         />
-
-        <footer style={styles.footer}>
-          <span>扩展 v{version}</span>
-          <span>Background：{backgroundStatus}</span>
-          <span>generation {panelState.generation}</span>
-        </footer>
-
-        <p style={styles.note}>
-          BV、分 P 与 SPA 身份已通过真实 B 站样本验证；CID 获取尚未实现。字幕与 seek
-          用于本地验证；字幕只在你明确点击后上传，不自动提交 AI 分析。
-        </p>
       </section>
     </>
-  );
-}
-
-function Row({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div style={styles.row}>
-      <dt style={styles.rowLabel}>{label}</dt>
-      <dd style={{ ...styles.rowValue, ...(mono ? styles.mono : {}) }}>{value}</dd>
-    </div>
   );
 }
 
@@ -240,89 +178,123 @@ function PanelStyles() {
     <style>{`
       :host { all: initial; }
       * { box-sizing: border-box; }
-      button { font-family: inherit; }
+      button, input, summary { font-family: inherit; }
+      button { transition: opacity .16s ease, background-color .16s ease; }
+      button:not(:disabled):hover { opacity: .84; }
+      button:disabled { opacity: .42; cursor: default; }
+      input:focus { outline: 2px solid rgba(15, 107, 88, .32); outline-offset: 1px; }
+      summary:hover { opacity: .78; }
+      details > summary { list-style: none; }
+      details > summary::-webkit-details-marker { display: none; }
+      @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
     `}</style>
   );
 }
 
+const INK = "#17161a";
+const INK_2 = "#46434d";
+const MUTED = "#7a7682";
+const LINE = "rgba(23, 22, 26, 0.09)";
+const ACCENT = "#0f6b58";
+const ACCENT_SOFT = "rgba(15, 107, 88, 0.09)";
+const BG = "#faf9f6";
+const CARD = "#ffffff";
+const ERROR = "#ac3327";
+const ERROR_SOFT = "rgba(172, 51, 39, 0.07)";
+const WARN = "#a1600a";
+
 const styles: Record<string, CSSProperties> = {
   panel: {
     fontFamily:
-      '-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif',
-    fontSize: "13px",
-    lineHeight: 1.5,
-    color: "#1f2933",
-    background: "#ffffff",
-    border: "1px solid #d9e2e8",
-    borderRadius: "12px",
-    boxShadow: "0 8px 24px rgba(15, 42, 56, 0.12)",
-    padding: "14px",
-    width: "360px",
+      '"Segoe UI Variable Text", "SF Pro Text", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif',
+    fontSize: "15px",
+    lineHeight: 1.6,
+    color: INK,
+    background: BG,
+    border: `1px solid ${LINE}`,
+    borderRadius: "20px",
+    boxShadow: "0 2px 6px rgba(23,22,26,.05), 0 28px 56px -28px rgba(23,22,26,.25)",
+    padding: "18px",
+    width: "392px",
+    maxHeight: "calc(100vh - 112px)",
+    overflowY: "auto",
+    overscrollBehavior: "contain",
   },
-  header: { display: "flex", justifyContent: "space-between", alignItems: "flex-start" },
-  brand: { fontSize: "16px", fontWeight: 700, color: "#0f6f7a", letterSpacing: "0.2px" },
-  subtitle: { fontSize: "12px", color: "#61707b" },
-  collapseButton: {
-    border: "1px solid #c8d4dc",
-    background: "#f6f8fa",
-    borderRadius: "6px",
-    padding: "2px 8px",
-    fontSize: "12px",
-    cursor: "pointer",
-    color: "#43535e",
-  },
-  statusChip: {
-    display: "inline-block",
-    marginTop: "10px",
-    padding: "3px 10px",
-    borderRadius: "999px",
-    fontSize: "12px",
-    fontWeight: 600,
-  },
-  statusChipOk: { background: "#e3f5f1", color: "#0b6b5f" },
-  statusChipBlocked: { background: "#fdeceb", color: "#a12b23" },
-  list: { margin: "10px 0 0", display: "grid", gap: "6px" },
-  row: { display: "grid", gridTemplateColumns: "64px 1fr", gap: "8px" },
-  rowLabel: { margin: 0, color: "#61707b", fontSize: "12px" },
-  rowValue: { margin: 0, wordBreak: "break-all", color: "#1f2933" },
-  mono: { fontFamily: "Consolas, 'Courier New', monospace", fontSize: "12px" },
-  message: { margin: "10px 0 0", color: "#a12b23" },
-  guardBox: {
-    marginTop: "12px",
-    padding: "8px 10px",
-    borderRadius: "8px",
-    display: "grid",
-    gap: "2px",
-    fontSize: "12px",
-  },
-  guardBoxOk: { background: "#eef7f5", color: "#0b6b5f" },
-  guardBoxBlocked: { background: "#fdf3f2", color: "#a12b23" },
-  guardTitle: { fontSize: "12px" },
-  footer: {
-    marginTop: "10px",
+  header: {
     display: "flex",
-    flexWrap: "wrap",
-    gap: "10px",
-    color: "#7a8791",
-    fontSize: "11px",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: "8px",
   },
-  note: {
+  brandRow: { display: "inline-flex", alignItems: "center", gap: "7px" },
+  mark: {
+    width: "8px",
+    height: "8px",
+    borderRadius: "3px",
+    background: ACCENT,
+    boxShadow: `0 0 0 4px ${ACCENT_SOFT}`,
+  },
+  brand: {
+    fontFamily:
+      '"Segoe UI Variable Display", "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif',
+    fontSize: "16px",
+    fontWeight: 600,
+    letterSpacing: "-0.03em",
+    color: INK,
+  },
+  collapseButton: {
+    border: "none",
+    background: "none",
+    padding: "4px 6px",
+    borderRadius: "999px",
+    color: MUTED,
+    fontSize: "14px",
+    cursor: "pointer",
+  },
+  video: { marginTop: "16px" },
+  videoTitle: {
+    margin: 0,
+    fontFamily:
+      '"Segoe UI Variable Display", "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif',
+    fontSize: "19px",
+    fontWeight: 600,
+    lineHeight: 1.4,
+    letterSpacing: "-0.02em",
+    color: INK,
+    display: "-webkit-box",
+    WebkitLineClamp: 2,
+    WebkitBoxOrient: "vertical",
+    overflow: "hidden",
+    overflowWrap: "break-word",
+  },
+  videoMeta: {
+    display: "flex",
+    alignItems: "center",
+    gap: "6px",
     margin: "8px 0 0",
-    paddingTop: "8px",
-    borderTop: "1px dashed #d9e2e8",
-    color: "#7a8791",
-    fontSize: "11px",
+    color: MUTED,
+    fontSize: "14px",
+  },
+  sep: { color: LINE },
+  blocked: {
+    margin: "16px 0 0",
+    padding: "12px 14px",
+    borderRadius: "12px",
+    background: ERROR_SOFT,
+    color: ERROR,
+    fontSize: "14px",
+    lineHeight: 1.6,
   },
   collapsedButton: {
     fontFamily: "inherit",
-    background: "#0f6f7a",
-    color: "#ffffff",
+    background: ACCENT,
+    color: "#fdfcfa",
     border: "none",
     borderRadius: "999px",
-    padding: "8px 14px",
-    fontSize: "12px",
-    fontWeight: 600,
+    padding: "9px 16px",
+    fontSize: "14px",
+    fontWeight: 500,
     cursor: "pointer",
-    boxShadow: "0 4px 12px rgba(15, 42, 56, 0.24)",
+    boxShadow: "0 8px 22px -10px rgba(15,107,88,.6)",
   },
 };

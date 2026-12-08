@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties } from "react";
+﻿import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties } from "react";
+
+import type { VideoContext } from "@knowflow/contracts";
 
 import type { VideoContextSession } from "../lib/video-context-session";
 import {
@@ -24,11 +26,15 @@ import {
 
 interface LocalValidationSectionProps {
   session: VideoContextSession;
+  context: VideoContext | null;
+  version: string;
+  backgroundStatus: string;
+  generation: number;
 }
 
 const QUALITY_LABELS: Record<SubtitleQualityStatus, string> = {
   usable: "可用",
-  warning: "警告",
+  warning: "有警告",
   unusable: "不可用",
 };
 
@@ -46,7 +52,7 @@ const REASON_LABELS: Record<NonNullable<LocalSeekResult["reason"]>, string> = {
 };
 
 function sourceLabel(sourceType: SubtitleSourceType): string {
-  return sourceType === "uploaded_srt" ? "上传 SRT" : "上传 VTT";
+  return sourceType === "uploaded_srt" ? "SRT" : "VTT";
 }
 
 export function formatClock(seconds: number): string {
@@ -63,6 +69,19 @@ export function formatClock(seconds: number): string {
   const ss = String(remainderSeconds).padStart(2, "0");
   const mmm = String(milliseconds).padStart(3, "0");
   return hours > 0 ? `${hours}:${mm}:${ss}.${mmm}` : `${mm}:${ss}.${mmm}`;
+}
+
+function formatClockShort(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) {
+    return "—";
+  }
+  const totalSeconds = Math.floor(seconds);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const remainderSeconds = totalSeconds % 60;
+  const mm = String(minutes).padStart(2, "0");
+  const ss = String(remainderSeconds).padStart(2, "0");
+  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
 function formatFileSize(bytes: number): string {
@@ -113,7 +132,13 @@ function captureIdentity(session: VideoContextSession): DraftIdentity | null {
   return { generation: session.generation, pageVideoKey: context.pageVideoKey };
 }
 
-export function LocalValidationSection({ session }: LocalValidationSectionProps) {
+export function LocalValidationSection({
+  session,
+  context,
+  version,
+  backgroundStatus,
+  generation,
+}: LocalValidationSectionProps) {
   const draftControllerRef = useRef<SubtitleDraftController | null>(null);
   const seekControllerRef = useRef<LocalSeekController | null>(null);
 
@@ -137,7 +162,6 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
   const [draftState, setDraftState] = useState<SubtitleDraftState>(() =>
     draftController.getState(),
   );
-  const [sectionOpen, setSectionOpen] = useState(false);
   const [seekResult, setSeekResult] = useState<LocalSeekResult | null>(null);
   const [seekPending, setSeekPending] = useState(false);
   const [seekHistory, setSeekHistory] = useState<LocalSeekResult[]>([]);
@@ -389,151 +413,246 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
     void requestSeek(trimmed === "" ? Number.NaN : Number(trimmed));
   };
 
-  return (
-    <section style={styles.section} aria-label="本地字幕验证">
-      <button
-        type="button"
-        style={styles.sectionToggle}
-        onClick={() => setSectionOpen((open) => !open)}
-      >
-        <span>本地字幕验证</span>
-        <span style={styles.sectionToggleHint}>
-          {track ? `${QUALITY_LABELS[track.quality.status]} · ${track.segments.length} 段` : "SRT / VTT"}
-          {" · "}
-          {sectionOpen ? "收起" : "展开"}
-        </span>
-      </button>
+  const quality = track?.quality ?? null;
+  const segmentCount = track?.segments.length ?? 0;
+  const connected = Boolean(authInfo && "connected" in authInfo && authInfo.connected);
+  const pairingKnown = authInfo !== null;
+  const fileLabel = track ? "换一个字幕文件" : "选择 SRT / VTT 文件";
 
-      {sectionOpen && (
-        <div style={styles.sectionBody}>
-          <div style={styles.fileRow}>
-            <input
-              type="file"
-              accept=".srt,.vtt"
-              onChange={handleFileChange}
-              disabled={!hasIdentity}
-              style={styles.fileInput}
-              aria-label="选择本地 SRT 或 VTT 字幕"
+  return (
+    <div style={styles.body}>
+      {/* ---------- 字幕 ---------- */}
+      <section style={styles.block}>
+        <div style={styles.blockHead}>
+          <h2 style={styles.blockTitle}>字幕</h2>
+          {quality ? (
+            <span style={quality.status === "usable" ? styles.pillOk : styles.pillWarn}>
+              {QUALITY_LABELS[quality.status]}
+            </span>
+          ) : (
+            <span style={styles.pillMuted}>未选择</span>
+          )}
+        </div>
+
+        {track ? (
+          <p style={styles.fileLine}>
+            {selectedFile
+              ? selectedFile.name
+              : draftState.status === "ready"
+                ? draftState.fileName
+                : ""}
+            <span style={styles.fileMeta}>
+              {sourceLabel(track.sourceType)} · {segmentCount} 段
+              {selectedFile ? ` · ${formatFileSize(selectedFile.size)}` : ""}
+            </span>
+          </p>
+        ) : (
+          <p style={styles.note}>这份视频还没有字幕。选一个你自己有权限使用的字幕文件。</p>
+        )}
+
+        <label style={track ? styles.linkLabel : styles.fileLabel}>
+          <input
+            type="file"
+            accept=".srt,.vtt"
+            onChange={handleFileChange}
+            disabled={!hasIdentity}
+            style={styles.hiddenInput}
+            aria-label="选择本地 SRT 或 VTT 字幕"
+          />
+          <span style={track ? styles.linkText : styles.fileButton}>{fileLabel}</span>
+        </label>
+
+        {!hasIdentity && (
+          <p style={styles.errorText}>当前页面还没识别出视频，不能加载字幕。</p>
+        )}
+        {draftState.status === "parsing" && (
+          <p style={styles.pending}>正在解析 {draftState.fileName}…</p>
+        )}
+        {draftState.status === "error" && (
+          <div style={styles.errorBox}>
+            <span>{draftState.error.message}</span>
+            <span style={styles.errorCode}>{draftState.error.code}</span>
+          </div>
+        )}
+        {quality?.status === "unusable" && (
+          <p style={styles.errorText}>这份字幕质量不可用，不能作为证据保存。</p>
+        )}
+        {quality?.status === "warning" && (
+          <p style={styles.warnText}>有少量问题，可以继续保存；明细在诊断里。</p>
+        )}
+        {!track && hasIdentity && draftState.status !== "parsing" && (
+          <p style={styles.note}>只读本地文件，不会自动上传，也不会提交 AI 分析。</p>
+        )}
+      </section>
+
+      {/* ---------- 片段 ---------- */}
+      {track && quality && quality.status !== "unusable" && (
+        <details style={styles.disclosure}>
+          <summary style={styles.summary}>
+            <span style={styles.summaryTitle}>字幕片段</span>
+            <span style={styles.summaryMeta}>{segmentCount} 段 · 点时间跳回视频</span>
+          </summary>
+          <div style={styles.disclosureBody}>
+            <SegmentList
+              segments={track.segments}
+              visibleCount={visibleCount}
+              onShowMore={() => setVisibleCount((count) => count + 100)}
+              onSeek={(segment) => void requestSeek(segment.startSeconds, trackIdentity ?? undefined)}
             />
           </div>
-          {selectedFile && (
-            <p style={styles.selectedFile}>
-              已选择：{selectedFile.name}（{formatFileSize(selectedFile.size)}）
+        </details>
+      )}
+
+      {/* ---------- 保存 ---------- */}
+      <section style={styles.block}>
+        <div style={styles.blockHead}>
+          <h2 style={styles.blockTitle}>保存到视频库</h2>
+          {pairingKnown && (
+            <span style={connected ? styles.pillOk : styles.pillMuted}>
+              {connected ? "已配对" : "未配对"}
+            </span>
+          )}
+        </div>
+
+        {!pairingKnown && <p style={styles.note}>正在检查配对状态…</p>}
+
+        {pairingKnown && !connected && (
+          <>
+            <p style={styles.note}>
+              在 Web 的「设置 → 扩展配对」生成一次性配对码，填在这里，以后不用再填。
             </p>
-          )}
-          <p style={styles.hint}>
-            本地验证，不会上传字幕或提交 AI 分析。选择新文件会立即替换当前草稿，不追加合并。
-          </p>
-
-          {!hasIdentity && (
-            <p style={styles.errorText}>当前页面尚未识别视频身份，不能加载字幕草稿。</p>
-          )}
-
-          {draftState.status === "parsing" && (
-            <p style={styles.pendingText}>正在解析：{draftState.fileName}…</p>
-          )}
-
-          {draftState.status === "error" && (
-            <div style={styles.errorBox}>
-              <strong>{draftState.error.code}</strong>
-              <span>{draftState.error.message}</span>
+            <div style={styles.inlineRow}>
+              <input
+                value={pairingCode}
+                onChange={(event) => setPairingCode(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    void handlePair();
+                  }
+                }}
+                placeholder="8 位配对码"
+                style={styles.inlineInput}
+                spellCheck={false}
+              />
+              <button
+                type="button"
+                style={styles.primarySmall}
+                onClick={() => void handlePair()}
+                disabled={serverBusy || !pairingCode.trim()}
+              >
+                {serverBusy ? "配对中" : "配对"}
+              </button>
             </div>
+          </>
+        )}
+
+        {pairingKnown && connected && track && quality?.status !== "unusable" && (
+          <button
+            type="button"
+            style={styles.primary}
+            onClick={() => void handleUpload()}
+            disabled={serverBusy}
+          >
+            {serverBusy ? "正在保存…" : "保存字幕到视频库"}
+          </button>
+        )}
+
+        {pairingKnown && connected && !track && (
+          <p style={styles.note}>选好字幕后就能保存。</p>
+        )}
+
+        {uploadResult && (
+          <div style={styles.successBox}>
+            已保存 · {uploadResult.segmentCount} 段字幕
+            {uploadResult.videoIsNew ? "，视频已建档" : ""}。去 Web 的视频库查看学习结果。
+          </div>
+        )}
+
+        {serverError && <p style={styles.errorText}>{serverError}</p>}
+      </section>
+
+      {/* ---------- 诊断 ---------- */}
+      <details style={styles.diag}>
+        <summary style={styles.diagSummary}>诊断</summary>
+        <div style={styles.diagBody}>
+          <dl style={styles.diagList}>
+            <DiagRow label="BV 号" value={context?.platformVideoId ?? "—"} mono />
+            <DiagRow
+              label="分 P"
+              value={context ? `P${context.partNumber ?? context.partKey}` : "—"}
+            />
+            <DiagRow label="CID" value={context?.cid ? String(context.cid) : "未获取"} mono />
+            <DiagRow label="video_key" value={context?.pageVideoKey ?? "—"} mono />
+            <DiagRow label="播放器" value={context?.playerState ?? "—"} />
+            <DiagRow label="页面代次" value={String(generation)} mono />
+            <DiagRow label="扩展版本" value={`v${version}`} />
+            <DiagRow label="Background" value={backgroundStatus} />
+          </dl>
+
+          <label style={styles.diagField}>
+            <span style={styles.diagKey}>API 地址</span>
+            <input
+              value={apiBaseUrl}
+              onChange={(event) => setApiBaseUrl(event.currentTarget.value)}
+              style={styles.diagInput}
+              spellCheck={false}
+            />
+          </label>
+
+          {connected && (
+            <button
+              type="button"
+              style={styles.linkButton}
+              onClick={() => void handleDisconnect()}
+              disabled={serverBusy}
+            >
+              断开配对
+            </button>
           )}
 
-          {draftState.status === "idle" && hasIdentity && (
-            <p style={styles.muted}>
-              尚未选择字幕。可选择自己有权使用的 SRT / VTT 文件进行本地验证。
-            </p>
-          )}
-
-          {draftState.status === "ready" && track && (
+          {quality && (
             <>
-              <div style={styles.qualityHeader}>
-                <span
-                  style={{
-                    ...styles.qualityBadge,
-                    ...(track.quality.status === "usable"
-                      ? styles.qualityUsable
-                      : track.quality.status === "warning"
-                        ? styles.qualityWarning
-                        : styles.qualityUnusable),
-                  }}
-                >
-                  {QUALITY_LABELS[track.quality.status]}
-                </span>
-                <span style={styles.muted}>
-                  {sourceLabel(track.sourceType)} · {draftState.fileName}
-                </span>
-              </div>
-
-              {draftState.duplicate && (
-                <p style={styles.duplicateText}>
-                  检测到相同语义内容，未追加片段；仍以本次文件替换当前单轨草稿。
-                </p>
-              )}
-
               <div style={styles.statGrid}>
-                <Stat label="有效片段" value={`${track.segments.length}`} />
-                <Stat label="总块数" value={`${track.quality.totalBlocks}`} />
-                <Stat label="隔离" value={`${track.quality.isolatedInvalidCount}`} />
-                <Stat label="问题" value={`${track.quality.issues.length}`} />
+                <Stat label="有效片段" value={String(segmentCount)} />
+                <Stat label="总块数" value={String(quality.totalBlocks)} />
+                <Stat label="隔离" value={String(quality.isolatedInvalidCount)} />
+                <Stat label="问题" value={String(quality.issues.length)} />
                 <Stat
                   label="信息比"
-                  value={`${(track.quality.informativeCueRatio * 100).toFixed(1)}%`}
+                  value={`${(quality.informativeCueRatio * 100).toFixed(1)}%`}
                 />
-                <Stat label="trackHash" value={track.trackHash.slice(0, 12)} mono />
+                <Stat label="trackHash" value={track ? track.trackHash.slice(0, 12) : "—"} mono />
               </div>
 
-              {track.quality.issues.length > 0 && (
+              {quality.issues.length > 0 && (
                 <div style={styles.issueList}>
-                  {(issuesExpanded
-                    ? track.quality.issues
-                    : track.quality.issues.slice(0, 5)
-                  ).map((issue, index) => (
-                    <div
-                      key={`${issue.code}-${issue.sourceBlockIndex}-${index}`}
-                      style={styles.issueRow}
-                    >
-                      <span style={styles.issueCode}>{issue.code}</span>
-                      <span>
-                        {issue.message}（块 {issue.sourceBlockIndex + 1}）
-                      </span>
-                    </div>
-                  ))}
-                  {track.quality.issues.length > 5 && (
+                  {(issuesExpanded ? quality.issues : quality.issues.slice(0, 5)).map(
+                    (issue, index) => (
+                      <div key={`${issue.code}-${issue.sourceBlockIndex}-${index}`} style={styles.issueRow}>
+                        <span style={styles.issueCode}>{issue.code}</span>
+                        <span>
+                          {issue.message}（块 {issue.sourceBlockIndex + 1}）
+                        </span>
+                      </div>
+                    ),
+                  )}
+                  {quality.issues.length > 5 && (
                     <button
                       type="button"
-                      style={styles.issueToggle}
+                      style={styles.linkButton}
                       onClick={() => setIssuesExpanded((expanded) => !expanded)}
                     >
-                      {issuesExpanded
-                        ? "收起问题"
-                        : `展开全部（共 ${track.quality.issues.length} 条）`}
+                      {issuesExpanded ? "收起问题" : `展开全部 ${quality.issues.length} 条`}
                     </button>
                   )}
                 </div>
-              )}
-
-              {track.quality.status === "unusable" ? (
-                <p style={styles.errorText}>
-                  质量不可用：不显示“可分析”，也不提供证据 seek 列表。请检查字幕内容或更换文件。
-                </p>
-              ) : (
-                <SegmentList
-                  segments={track.segments}
-                  visibleCount={visibleCount}
-                  onShowMore={() => setVisibleCount((count) => count + 100)}
-                  onSeek={(segment) =>
-                    void requestSeek(segment.startSeconds, trackIdentity ?? undefined)
-                  }
-                />
               )}
             </>
           )}
 
           <div style={styles.seekBox}>
-            <div style={styles.seekTitle}>TV-04 验证</div>
-            <div style={styles.seekRow}>
+            <div style={styles.seekTitle}>跳转测试（TV-04）</div>
+            <div style={styles.inlineRow}>
               <input
                 type="number"
                 min={0}
@@ -545,26 +664,25 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
                     handleManualSeek();
                   }
                 }}
-                placeholder="目标秒数，例如 12.5"
-                style={styles.seekInput}
-                aria-label="TV-04 验证目标秒数"
+                placeholder="目标秒数，如 12.5"
+                style={styles.inlineInput}
+                aria-label="跳转测试目标秒数"
                 disabled={!hasIdentity}
               />
               <button
                 type="button"
-                style={styles.primaryButton}
+                style={styles.primarySmall}
                 onClick={handleManualSeek}
                 disabled={!hasIdentity}
               >
                 跳转
               </button>
             </div>
-            <p style={styles.hint}>
-              按钮与 Enter 使用同一路径；连续提交由控制器串行化，以最后一次有效请求为准。只操作当前
-              HTML5 播放器；不调用 play()，不改变用户原有暂停状态。成功标准为目标与实际误差 ≤ 1.5 秒。
+            <p style={styles.diagHint}>
+              只操作当前 HTML5 播放器，不调用 play()，不改你的暂停状态。容差 1.5 秒。
             </p>
 
-            {seekPending && <p style={styles.pendingText}>正在等待播放器完成 seek…</p>}
+            {seekPending && <p style={styles.pending}>等待播放器完成跳转…</p>}
 
             {seekResult && (
               <div
@@ -575,39 +693,30 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
               >
                 <div style={styles.resultLine}>
                   目标 {formatClock(seekResult.targetSeconds)} · 实际{" "}
-                  {seekResult.actualSeconds === null
-                    ? "—"
-                    : formatClock(seekResult.actualSeconds)}{" "}
-                  · 误差{" "}
+                  {seekResult.actualSeconds === null ? "—" : formatClock(seekResult.actualSeconds)} ·
+                  误差{" "}
                   {seekResult.errorSeconds === null
                     ? "—"
                     : `${seekResult.errorSeconds.toFixed(3)}s`}
                 </div>
                 <div style={styles.resultLine}>
-                  已定位 {seekResult.positionReached ? "是" : "否"} · 媒体就绪{" "}
-                  {seekResult.mediaReady ? "是" : "否"} · 缓冲{" "}
-                  {seekResult.buffering ? "是" : "否"} · 精确落点{" "}
-                  {seekResult.exactLanding ? "是" : "否"} · 达标{" "}
-                  {seekResult.withinTolerance ? "是" : "否"}
+                  定位 {seekResult.positionReached ? "是" : "否"} · 就绪{" "}
+                  {seekResult.mediaReady ? "是" : "否"} · 缓冲 {seekResult.buffering ? "是" : "否"} ·
+                  达标 {seekResult.withinTolerance ? "是" : "否"}
                 </div>
                 <div style={styles.resultLine}>
                   结果 <strong>{seekOutcomeLabel(seekResult)}</strong>
+                  {seekResult.reason ? ` · ${REASON_LABELS[seekResult.reason]}` : ""}
                 </div>
-                {seekResult.reason && (
-                  <div style={styles.resultLine}>
-                    原因：{REASON_LABELS[seekResult.reason]}
-                  </div>
-                )}
                 <div style={styles.monoSmall}>
-                  request #{seekResult.requestId} · generation {seekResult.generation} ·{" "}
-                  {seekResult.pageVideoKey}
+                  #{seekResult.requestId} · gen {seekResult.generation} · {seekResult.pageVideoKey}
                 </div>
               </div>
             )}
 
             {seekHistory.length > 0 && (
               <div style={styles.historyWrap}>
-                <div style={styles.historyTitle}>本次页面 seek 记录（最近 30 条）</div>
+                <div style={styles.historyTitle}>本次页面跳转记录（最近 30 条）</div>
                 <table style={styles.historyTable}>
                   <thead>
                     <tr>
@@ -626,18 +735,12 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
                         <td style={styles.td}>{result.requestId}</td>
                         <td style={styles.td}>{formatClock(result.targetSeconds)}</td>
                         <td style={styles.td}>
-                          {result.actualSeconds === null
-                            ? "—"
-                            : formatClock(result.actualSeconds)}
+                          {result.actualSeconds === null ? "—" : formatClock(result.actualSeconds)}
                         </td>
                         <td style={styles.td}>
-                          {result.errorSeconds === null
-                            ? "—"
-                            : result.errorSeconds.toFixed(2)}
+                          {result.errorSeconds === null ? "—" : result.errorSeconds.toFixed(2)}
                         </td>
-                        <td style={styles.td}>
-                          {historyPositionLabel(result)}
-                        </td>
+                        <td style={styles.td}>{historyPositionLabel(result)}</td>
                         <td style={styles.td}>{historyOutcomeLabel(result)}</td>
                         <td style={styles.td}>
                           {result.reason ? REASON_LABELS[result.reason] : "—"}
@@ -649,99 +752,18 @@ export function LocalValidationSection({ session }: LocalValidationSectionProps)
               </div>
             )}
           </div>
-
-          <div style={styles.serverBox}>
-            <div style={styles.serverTitle}>服务端保存（Task B）</div>
-            {authInfo === null && <p style={styles.muted}>正在检查扩展配对状态…</p>}
-
-            {authInfo && authInfo.connected && (
-              <div style={styles.serverStack}>
-                <p style={styles.serverLine}>
-                  已配对：{authInfo.clientName} · token {authInfo.tokenId.slice(0, 8)}…
-                </p>
-                <button
-                  type="button"
-                  style={styles.smallButton}
-                  onClick={handleDisconnect}
-                  disabled={serverBusy}
-                >
-                  断开扩展
-                </button>
-              </div>
-            )}
-
-            {authInfo && !authInfo.connected && (
-              <div style={styles.serverStack}>
-                <p style={styles.hint}>
-                  先在 Web 登录并生成一次性配对码，再在这里填写 API 地址和配对码。
-                </p>
-                <label style={styles.serverField}>
-                  <span>API 地址</span>
-                  <input
-                    value={apiBaseUrl}
-                    onChange={(event) => setApiBaseUrl(event.currentTarget.value)}
-                    style={styles.serverInput}
-                    spellCheck={false}
-                  />
-                </label>
-                <label style={styles.serverField}>
-                  <span>配对码</span>
-                  <input
-                    value={pairingCode}
-                    onChange={(event) => setPairingCode(event.currentTarget.value)}
-                    style={styles.serverInput}
-                    placeholder="Web 生成的 8 位配对码"
-                    spellCheck={false}
-                  />
-                </label>
-                <button
-                  type="button"
-                  style={styles.primaryButton}
-                  onClick={handlePair}
-                  disabled={serverBusy || !pairingCode.trim()}
-                >
-                  配对扩展
-                </button>
-              </div>
-            )}
-
-            {track && track.quality.status !== "unusable" && (
-              <div style={styles.serverStack}>
-                <button
-                  type="button"
-                  style={styles.primaryButton}
-                  onClick={handleUpload}
-                  disabled={serverBusy || !authInfo?.connected}
-                >
-                  {serverBusy ? "上传中…" : "保存字幕到服务端"}
-                </button>
-                <p style={styles.hint}>
-                  只在你明确点击后上传；未配对会明确失败。不会自动提交 AI 分析。
-                </p>
-              </div>
-            )}
-
-            {track?.quality.status === "unusable" && (
-              <p style={styles.errorText}>字幕质量不可用，禁止上传为证据。</p>
-            )}
-
-            {uploadResult && (
-              <div style={styles.uploadResult}>
-                <div>video_id：{uploadResult.videoId}</div>
-                <div>track_id：{uploadResult.trackId}</div>
-                <div>
-                  片段 {uploadResult.segmentCount} · 视频
-                  {uploadResult.videoIsNew ? "新建" : "复用"} · 字幕
-                  {uploadResult.trackIsNew ? "新建" : "复用"}
-                </div>
-              </div>
-            )}
-
-            {serverError && <p style={styles.errorText}>{serverError}</p>}
-          </div>
         </div>
-      )}
-    </section>
+      </details>
+    </div>
+  );
+}
+
+function DiagRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <div style={styles.diagRow}>
+      <dt style={styles.diagKey}>{label}</dt>
+      <dd style={{ ...styles.diagValue, ...(mono ? styles.mono : {}) }}>{value}</dd>
+    </div>
   );
 }
 
@@ -770,271 +792,310 @@ function SegmentList({
 
   return (
     <div style={styles.segmentBlock}>
-      <div style={styles.segmentHeader}>
-        <span>证据片段</span>
-        <span style={styles.muted}>
-          显示 {visible.length} / {segments.length}
-        </span>
-      </div>
       <div style={styles.segmentList}>
         {visible.map((segment) => (
           <div key={segment.segmentId} style={styles.segmentRow}>
-            <div style={styles.segmentMeta}>
-              <span style={styles.monoSmall}>
-                {formatClock(segment.startSeconds)} – {formatClock(segment.endSeconds)}
-              </span>
-              <button
-                type="button"
-                style={styles.smallButton}
-                onClick={() => onSeek(segment)}
-              >
-                回到视频
-              </button>
-            </div>
-            <div style={styles.segmentText}>{segment.normalizedText}</div>
-            <details style={styles.rawDetails}>
-              <summary style={styles.rawSummary}>查看原文</summary>
-              <div style={styles.rawText}>{segment.rawText}</div>
-            </details>
+            <button
+              type="button"
+              style={styles.timeButton}
+              onClick={() => onSeek(segment)}
+              title="跳回这一段"
+            >
+              {formatClockShort(segment.startSeconds)}
+            </button>
+            <span style={styles.segmentText}>{segment.normalizedText}</span>
           </div>
         ))}
       </div>
       {remaining > 0 && (
-        <button type="button" style={styles.moreButton} onClick={onShowMore}>
-          显示更多（剩余 {remaining} 条）
+        <button type="button" style={styles.linkButton} onClick={onShowMore}>
+          显示更多（还有 {remaining} 段）
         </button>
       )}
     </div>
   );
 }
 
+/* ---------- 设计 token，对齐 Web 端 ---------- */
+
+const INK = "#17161a";
+const INK_2 = "#46434d";
+const MUTED = "#7a7682";
+const LINE = "rgba(23, 22, 26, 0.09)";
+const ACCENT = "#0f6b58";
+const ACCENT_SOFT = "rgba(15, 107, 88, 0.09)";
+const CARD = "#ffffff";
+const ERROR = "#ac3327";
+const ERROR_SOFT = "rgba(172, 51, 39, 0.07)";
+const WARN = "#a1600a";
+
 const styles: Record<string, CSSProperties> = {
-  section: {
-    marginTop: "12px",
-    borderTop: "1px solid #e1e9ec",
-    paddingTop: "10px",
+  body: { marginTop: "4px" },
+  block: {
+    marginTop: "18px",
+    paddingTop: "16px",
+    borderTop: `1px solid ${LINE}`,
   },
-  sectionToggle: {
-    width: "100%",
+  blockHead: {
     display: "flex",
-    justifyContent: "space-between",
     alignItems: "center",
+    justifyContent: "space-between",
     gap: "8px",
-    border: "none",
-    background: "transparent",
-    padding: 0,
-    cursor: "pointer",
-    color: "#0f6f7a",
-    fontSize: "13px",
-    fontWeight: 700,
-    textAlign: "left",
+    marginBottom: "10px",
   },
-  sectionToggleHint: { color: "#7a8791", fontSize: "11px", fontWeight: 400 },
-  sectionBody: { marginTop: "8px", display: "grid", gap: "8px" },
-  fileRow: { display: "flex" },
-  fileInput: { width: "100%", fontSize: "11px", color: "#43535e" },
-  selectedFile: { margin: 0, color: "#43535e", fontSize: "11px", wordBreak: "break-all" },
-  hint: { margin: 0, color: "#7a8791", fontSize: "11px", lineHeight: 1.5 },
-  muted: { margin: 0, color: "#7a8791", fontSize: "11px", lineHeight: 1.5 },
-  pendingText: { margin: 0, color: "#8a5a00", fontSize: "12px" },
-  errorText: { margin: 0, color: "#a12b23", fontSize: "12px", lineHeight: 1.5 },
-  errorBox: {
-    display: "grid",
-    gap: "2px",
-    padding: "8px 10px",
-    borderRadius: "8px",
-    background: "#fdf3f2",
-    color: "#a12b23",
-    fontSize: "12px",
-  },
-  qualityHeader: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" },
-  qualityBadge: {
-    padding: "2px 8px",
-    borderRadius: "999px",
-    fontSize: "11px",
-    fontWeight: 700,
-  },
-  qualityUsable: { background: "#e3f5f1", color: "#0b6b5f" },
-  qualityWarning: { background: "#fff4df", color: "#8a5a00" },
-  qualityUnusable: { background: "#fdeceb", color: "#a12b23" },
-  duplicateText: { margin: 0, color: "#8a5a00", fontSize: "11px", lineHeight: 1.5 },
-  statGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-    gap: "4px 8px",
-    padding: "8px",
-    borderRadius: "8px",
-    background: "#f6f9fa",
-  },
-  stat: { display: "grid", gap: "1px", minWidth: 0 },
-  statLabel: { color: "#7a8791", fontSize: "10px" },
-  statValue: { color: "#1f2933", fontSize: "11px", wordBreak: "break-all" },
-  issueList: { display: "grid", gap: "3px" },
-  issueRow: { display: "grid", gridTemplateColumns: "auto 1fr", gap: "6px", fontSize: "11px" },
-  issueCode: { color: "#a12b23", fontFamily: "Consolas, monospace", fontSize: "10px" },
-  issueToggle: {
-    justifySelf: "start",
-    border: "1px dashed #cfe0e3",
-    background: "transparent",
-    color: "#0f6f7a",
-    borderRadius: "6px",
-    padding: "2px 6px",
-    fontSize: "10px",
-    cursor: "pointer",
-  },
-  segmentBlock: { display: "grid", gap: "5px" },
-  segmentHeader: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    fontSize: "12px",
+  blockTitle: {
+    margin: 0,
+    fontFamily:
+      '"Segoe UI Variable Display", "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif',
+    fontSize: "16px",
     fontWeight: 600,
+    letterSpacing: "-0.02em",
+    color: INK,
   },
-  segmentList: {
-    maxHeight: "230px",
-    overflowY: "auto",
-    border: "1px solid #e1e9ec",
-    borderRadius: "8px",
-    background: "#fbfdfd",
-  },
-  segmentRow: {
-    padding: "6px 8px",
-    borderBottom: "1px solid #edf2f4",
-    display: "grid",
-    gap: "2px",
-  },
-  segmentMeta: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: "8px",
-  },
-  segmentText: {
-    color: "#1f2933",
-    fontSize: "11px",
-    lineHeight: 1.5,
-    whiteSpace: "pre-wrap",
-    wordBreak: "break-word",
-  },
-  rawDetails: { marginTop: "1px" },
-  rawSummary: { color: "#7a8791", fontSize: "10px", cursor: "pointer" },
-  rawText: {
-    marginTop: "2px",
-    padding: "4px 6px",
-    borderRadius: "4px",
-    background: "#f4f7f8",
-    color: "#43535e",
-    fontSize: "10px",
-    lineHeight: 1.5,
-    whiteSpace: "pre-wrap",
-    wordBreak: "break-word",
-  },
-  smallButton: {
-    border: "1px solid #cfe0e3",
-    background: "#eef4f6",
-    color: "#0f6f7a",
-    borderRadius: "6px",
-    padding: "1px 6px",
-    fontSize: "10px",
-    cursor: "pointer",
+  pillOk: {
+    padding: "2px 9px",
+    borderRadius: "999px",
+    background: ACCENT_SOFT,
+    color: ACCENT,
+    fontSize: "14px",
+    fontWeight: 500,
     whiteSpace: "nowrap",
   },
-  moreButton: {
-    border: "1px dashed #cfe0e3",
-    background: "transparent",
-    color: "#0f6f7a",
-    borderRadius: "6px",
-    padding: "4px 8px",
-    fontSize: "11px",
+  pillWarn: {
+    padding: "2px 9px",
+    borderRadius: "999px",
+    background: "rgba(161, 96, 10, 0.10)",
+    color: WARN,
+    fontSize: "14px",
+    fontWeight: 500,
+    whiteSpace: "nowrap",
+  },
+  pillMuted: {
+    padding: "2px 9px",
+    borderRadius: "999px",
+    background: "rgba(23, 22, 26, 0.05)",
+    color: MUTED,
+    fontSize: "14px",
+    whiteSpace: "nowrap",
+  },
+  fileLine: {
+    margin: "0 0 10px",
+    color: INK,
+    fontSize: "15px",
+    overflowWrap: "anywhere",
+  },
+  fileMeta: { display: "block", marginTop: "2px", color: MUTED, fontSize: "14px" },
+  note: { margin: "6px 0 0", color: MUTED, fontSize: "14px", lineHeight: 1.6 },
+  hiddenInput: { display: "none" },
+  fileLabel: { display: "inline-flex" },
+  fileButton: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    height: "38px",
+    padding: "0 18px",
+    borderRadius: "999px",
+    border: "1px solid rgba(23, 22, 26, 0.16)",
+    background: CARD,
+    color: INK,
+    fontSize: "15px",
     cursor: "pointer",
   },
-  seekBox: {
-    marginTop: "4px",
-    paddingTop: "8px",
-    borderTop: "1px dashed #d9e2e8",
-    display: "grid",
-    gap: "6px",
+  linkLabel: { display: "inline-flex" },
+  linkText: {
+    display: "inline-flex",
+    color: ACCENT,
+    fontSize: "14px",
+    fontWeight: 500,
+    cursor: "pointer",
   },
-  seekTitle: { fontSize: "12px", fontWeight: 700, color: "#0f6f7a" },
-  seekRow: { display: "flex", gap: "6px" },
-  seekInput: {
+  linkButton: {
+    alignSelf: "flex-start",
+    padding: "4px 0",
+    border: "none",
+    background: "none",
+    color: ACCENT,
+    fontSize: "14px",
+    fontWeight: 500,
+    cursor: "pointer",
+  },
+  pending: { margin: "8px 0 0", color: WARN, fontSize: "14px" },
+  warnText: { margin: "8px 0 0", color: WARN, fontSize: "14px", lineHeight: 1.6 },
+  errorText: { margin: "8px 0 0", color: ERROR, fontSize: "14px", lineHeight: 1.6 },
+  errorBox: {
+    display: "grid",
+    gap: "4px",
+    margin: "10px 0 0",
+    padding: "10px 12px",
+    borderRadius: "10px",
+    background: ERROR_SOFT,
+    color: ERROR,
+    fontSize: "14px",
+    lineHeight: 1.55,
+  },
+  errorCode: {
+    fontFamily: 'ui-monospace, "SF Mono", Consolas, monospace',
+    fontSize: "14px",
+    opacity: 0.75,
+  },
+  successBox: {
+    margin: "10px 0 0",
+    padding: "12px 14px",
+    borderRadius: "12px",
+    background: ACCENT_SOFT,
+    color: ACCENT,
+    fontSize: "14px",
+    lineHeight: 1.6,
+  },
+  inlineRow: { display: "flex", gap: "8px", alignItems: "center", marginTop: "10px" },
+  inlineInput: {
     flex: 1,
     minWidth: 0,
-    border: "1px solid #c8d4dc",
-    borderRadius: "6px",
-    padding: "5px 8px",
-    fontSize: "12px",
+    height: "38px",
+    padding: "0 12px",
+    border: `1px solid ${LINE}`,
+    borderRadius: "10px",
+    background: CARD,
+    color: INK,
+    fontSize: "15px",
   },
-  primaryButton: {
+  primary: {
+    width: "100%",
+    height: "44px",
+    marginTop: "12px",
     border: "none",
-    borderRadius: "6px",
-    background: "#0f6f7a",
-    color: "#ffffff",
-    padding: "5px 12px",
-    fontSize: "12px",
-    fontWeight: 600,
+    borderRadius: "999px",
+    background: INK,
+    color: "#fdfcfa",
+    fontSize: "15px",
+    fontWeight: 500,
     cursor: "pointer",
   },
-  resultBox: {
-    display: "grid",
-    gap: "2px",
-    padding: "8px 10px",
+  primarySmall: {
+    flex: "none",
+    height: "38px",
+    padding: "0 16px",
+    border: "none",
+    borderRadius: "999px",
+    background: INK,
+    color: "#fdfcfa",
+    fontSize: "14px",
+    fontWeight: 500,
+    cursor: "pointer",
+  },
+  disclosure: {
+    marginTop: "18px",
+    paddingTop: "14px",
+    borderTop: `1px solid ${LINE}`,
+  },
+  summary: {
+    display: "flex",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    gap: "8px",
+    cursor: "pointer",
+  },
+  summaryTitle: {
+    fontFamily:
+      '"Segoe UI Variable Display", "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif',
+    fontSize: "16px",
+    fontWeight: 600,
+    color: INK,
+  },
+  summaryMeta: { color: MUTED, fontSize: "14px" },
+  disclosureBody: { marginTop: "10px" },
+  diag: {
+    marginTop: "18px",
+    paddingTop: "14px",
+    borderTop: `1px dashed ${LINE}`,
+  },
+  diagSummary: {
+    color: MUTED,
+    fontSize: "14px",
+    cursor: "pointer",
+  },
+  diagBody: { marginTop: "12px", display: "grid", gap: "12px" },
+  diagList: { margin: 0, display: "grid", gap: "6px" },
+  diagRow: { display: "grid", gridTemplateColumns: "88px 1fr", gap: "10px" },
+  diagKey: { color: MUTED, fontSize: "14px" },
+  diagValue: { margin: 0, color: INK_2, fontSize: "14px", overflowWrap: "anywhere" },
+  diagField: { display: "grid", gap: "4px" },
+  diagInput: {
+    height: "34px",
+    padding: "0 10px",
+    border: `1px solid ${LINE}`,
     borderRadius: "8px",
-    fontSize: "11px",
+    background: CARD,
+    color: INK_2,
+    fontSize: "14px",
   },
-  resultOk: { background: "#eef7f5", color: "#0b6b5f" },
-  resultFail: { background: "#fdf3f2", color: "#a12b23" },
-  resultLine: { lineHeight: 1.5 },
-  mono: { fontFamily: "Consolas, 'Courier New', monospace", fontSize: "11px" },
-  monoSmall: { fontFamily: "Consolas, 'Courier New', monospace", fontSize: "10px" },
-  historyWrap: { display: "grid", gap: "4px", overflowX: "auto" },
-  historyTitle: { fontSize: "11px", fontWeight: 600, color: "#43535e" },
-  historyTable: {
-    width: "100%",
-    borderCollapse: "collapse",
-    fontSize: "10px",
-    tableLayout: "fixed",
+  diagHint: { margin: "6px 0 0", color: MUTED, fontSize: "14px", lineHeight: 1.55 },
+  mono: { fontFamily: 'ui-monospace, "SF Mono", Consolas, monospace', fontSize: "14px" },
+  monoSmall: {
+    fontFamily: 'ui-monospace, "SF Mono", Consolas, monospace',
+    fontSize: "14px",
+    color: MUTED,
+    overflowWrap: "anywhere",
   },
-  serverBox: {
-    marginTop: "4px",
-    paddingTop: "8px",
-    borderTop: "1px dashed #d9e2e8",
+  statGrid: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "8px" },
+  stat: { display: "grid", gap: "2px" },
+  statLabel: { color: MUTED, fontSize: "14px" },
+  statValue: { color: INK_2, fontSize: "14px", overflowWrap: "anywhere" },
+  issueList: { display: "grid", gap: "6px" },
+  issueRow: { display: "grid", gridTemplateColumns: "auto 1fr", gap: "8px", fontSize: "14px" },
+  issueCode: {
+    color: ERROR,
+    fontFamily: 'ui-monospace, "SF Mono", Consolas, monospace',
+    fontSize: "14px",
+  },
+  seekBox: {
     display: "grid",
-    gap: "6px",
+    gap: "8px",
+    padding: "12px",
+    borderRadius: "12px",
+    background: "rgba(23, 22, 26, 0.03)",
   },
-  serverTitle: { fontSize: "12px", fontWeight: 700, color: "#0f6f7a" },
-  serverStack: { display: "grid", gap: "6px" },
-  serverLine: { margin: 0, color: "#43535e", fontSize: "11px", wordBreak: "break-all" },
-  serverField: { display: "grid", gap: "2px", color: "#61707b", fontSize: "10px" },
-  serverInput: {
-    width: "100%",
-    border: "1px solid #c8d4dc",
-    borderRadius: "6px",
-    padding: "5px 7px",
-    fontSize: "11px",
-    color: "#1f2933",
-  },
-  uploadResult: {
-    display: "grid",
-    gap: "2px",
-    padding: "7px 9px",
-    borderRadius: "8px",
-    background: "#eef7f5",
-    color: "#0b6b5f",
-    fontSize: "10px",
-    wordBreak: "break-all",
-  },
+  seekTitle: { color: INK_2, fontSize: "14px", fontWeight: 600 },
+  resultBox: { display: "grid", gap: "4px", padding: "10px", borderRadius: "10px", fontSize: "14px" },
+  resultOk: { background: ACCENT_SOFT, color: ACCENT },
+  resultFail: { background: ERROR_SOFT, color: ERROR },
+  resultLine: { fontSize: "14px", lineHeight: 1.55, overflowWrap: "anywhere" },
+  historyWrap: { marginTop: "4px" },
+  historyTitle: { color: MUTED, fontSize: "14px", marginBottom: "4px" },
+  historyTable: { width: "100%", borderCollapse: "collapse", fontSize: "14px" },
   th: {
     textAlign: "left",
-    color: "#7a8791",
-    fontWeight: 600,
-    borderBottom: "1px solid #e1e9ec",
-    padding: "2px 3px",
+    padding: "4px 4px",
+    color: MUTED,
+    fontWeight: 500,
+    borderBottom: `1px solid ${LINE}`,
   },
-  td: {
-    color: "#43535e",
-    borderBottom: "1px solid #edf2f4",
-    padding: "2px 3px",
-    wordBreak: "break-word",
+  td: { padding: "4px 4px", color: INK_2, borderBottom: `1px solid ${LINE}` },
+  segmentBlock: { display: "grid", gap: "8px" },
+  segmentList: { display: "grid", gap: "2px" },
+  segmentRow: {
+    display: "grid",
+    gridTemplateColumns: "52px 1fr",
+    columnGap: "14px",
+    alignItems: "baseline",
+    padding: "7px 0",
+    borderBottom: `1px solid ${LINE}`,
+  },
+  timeButton: {
+    padding: "2px 0",
+    border: "none",
+    background: "none",
+    color: ACCENT,
+    fontFamily: 'ui-monospace, "SF Mono", Consolas, monospace',
+    fontSize: "14px",
+    textAlign: "left",
+    cursor: "pointer",
+  },
+  segmentText: {
+    color: INK_2,
+    fontSize: "14px",
+    lineHeight: 1.6,
+    overflowWrap: "anywhere",
   },
 };
+

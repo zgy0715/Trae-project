@@ -20,7 +20,8 @@ export default defineContentScript({
     host.style.right = "16px";
     host.style.zIndex = "2147483000";
     host.style.maxHeight = "calc(100vh - 112px)";
-    host.style.overflow = "auto";
+    host.style.overflow = "visible";
+    host.style.fontFamily = "inherit";
 
     const shadowRoot = host.attachShadow({ mode: "open" });
     const container = document.createElement("div");
