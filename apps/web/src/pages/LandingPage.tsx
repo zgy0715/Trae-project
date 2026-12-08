@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 
-import { Backdrop } from "../components/Backdrop";
 import { HScroll } from "../components/HScroll";
 import { Marquee } from "../components/Marquee";
 import { FormMock } from "../components/LandingMocks";
@@ -134,7 +133,6 @@ export function LandingPage({ authed }: LandingPageProps) {
       </header>
 
       <section className="hero" ref={heroRef}>
-        <Backdrop tone="warm" local />
         <div className="hero-inner">
           <div className="hero-copy">
             <p className="hero-kicker hero-in" style={delay(0)}>
@@ -345,7 +343,6 @@ export function LandingPage({ authed }: LandingPageProps) {
       </section>
 
       <section className="section is-warm-band" id="evidence">
-        <Backdrop tone="warm" local />
         <div className="section-inner">
           <div className="story" ref={storyRef}>
             <div className="story-sticky">
@@ -411,8 +408,7 @@ export function LandingPage({ authed }: LandingPageProps) {
       <section className="cta">
         <div className="section-inner">
           <div className="cta-card">
-            <Backdrop tone="warm" local />
-            <div className="cta-copy">
+                <div className="cta-copy">
               <h2>把下一个想看的视频，存成能查的资料</h2>
               <p>登录进控制台，或者先在 B 站视频页用插件试一次。</p>
             </div>

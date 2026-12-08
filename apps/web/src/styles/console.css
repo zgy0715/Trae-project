@@ -24,8 +24,7 @@
   height: 100dvh;
   padding: 1.15rem 0.9rem 1.25rem;
   border-right: 1px solid var(--line);
-  background: rgba(250, 249, 245, 0.7);
-  backdrop-filter: blur(12px);
+  background: rgba(250, 249, 245, 0.92);
 }
 
 .brand {
@@ -140,8 +139,7 @@
   top: 0;
   z-index: 30;
   border-bottom: 1px solid var(--line);
-  background: rgba(250, 249, 245, 0.84);
-  backdrop-filter: blur(14px) saturate(130%);
+  background: rgba(250, 249, 245, 0.96);
 }
 
 .topbar-inner {

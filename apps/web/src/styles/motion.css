@@ -19,35 +19,34 @@
 .backdrop-glow {
   position: absolute;
   border-radius: 50%;
-  filter: blur(64px);
-  opacity: 0.85;
+  opacity: 0.9;
   will-change: transform;
 }
 
 .backdrop-glow.is-a {
-  top: -22vmax;
+  top: -20vmax;
   left: -12vmax;
-  width: 58vmax;
-  height: 58vmax;
-  background: radial-gradient(circle at 40% 40%, var(--glow-warm), transparent 62%);
+  width: 54vmax;
+  height: 54vmax;
+  background: radial-gradient(circle at 42% 42%, var(--glow-warm), transparent 58%);
   animation: drift-a 26s var(--ease-in-out) infinite alternate;
 }
 
 .backdrop-glow.is-b {
-  right: -20vmax;
-  top: 6vmax;
-  width: 52vmax;
-  height: 52vmax;
-  background: radial-gradient(circle at 55% 45%, var(--glow-cool), transparent 64%);
+  right: -18vmax;
+  top: 4vmax;
+  width: 48vmax;
+  height: 48vmax;
+  background: radial-gradient(circle at 55% 45%, var(--glow-cool), transparent 58%);
   animation: drift-b 34s var(--ease-in-out) infinite alternate;
 }
 
 .backdrop-glow.is-c {
-  left: 28vw;
-  bottom: -28vmax;
-  width: 62vmax;
-  height: 62vmax;
-  background: radial-gradient(circle at 50% 50%, var(--glow-milk), transparent 66%);
+  left: 26vw;
+  bottom: -24vmax;
+  width: 54vmax;
+  height: 54vmax;
+  background: radial-gradient(circle at 50% 50%, var(--glow-milk), transparent 60%);
   animation: drift-c 30s var(--ease-in-out) infinite alternate;
 }
 
@@ -67,6 +66,15 @@
   inset: 0;
   opacity: 0.035;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.backdrop.is-local .backdrop-glow {
+  animation: none;
+}
+
+.backdrop.is-paused .backdrop-glow {
+  animation-play-state: paused;
+  will-change: auto;
 }
 
 @keyframes drift-a {
@@ -115,7 +123,6 @@
 
 [data-parallax] {
   transform: translate3d(0, calc(var(--py, 0) * 1px), 0);
-  will-change: transform;
 }
 
 [data-parallax="slow"] {
@@ -349,8 +356,7 @@
 .veil-expand-veil {
   position: absolute;
   inset: 0;
-  background: rgba(13, 14, 16, 0.62);
-  backdrop-filter: blur(6px);
+  background: rgba(25, 25, 25, 0.55);
   animation: veil-fade var(--dur-2) var(--ease) both;
 }
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, type RefObject } from "react";
 
 /**
  * 视差：把容器内 [data-parallax="<比率>"] 元素的滚动偏移写入 --py。
- * 只在容器附近有滚动变化时计算，rAF 合并，不读布局属性的次数超过一次。
+ * 只在容器与视口相交时计算；离开视口后停止，避免整页滚动都在跑 rAF。
  * 系统开启"减少动态效果"时直接跳过。
  */
 export function useParallax<T extends HTMLElement>(): RefObject<T | null> {
@@ -28,9 +28,17 @@ export function useParallax<T extends HTMLElement>(): RefObject<T | null> {
     }
 
     let frame = 0;
+    let visible = true;
+
     const update = () => {
       frame = 0;
+      if (!visible) {
+        return;
+      }
       const offset = window.scrollY - root.offsetTop;
+      if (offset > window.innerHeight * 1.2) {
+        return;
+      }
       const limited = Math.max(-1.5 * window.innerHeight, Math.min(offset, window.innerHeight));
       for (const target of targets) {
         target.element.style.setProperty("--py", (limited * target.rate).toFixed(2));
@@ -42,10 +50,22 @@ export function useParallax<T extends HTMLElement>(): RefObject<T | null> {
       }
     };
 
+    const observer = new IntersectionObserver(
+      (entries) => {
+        visible = entries.some((entry) => entry.isIntersecting);
+        if (visible) {
+          onScroll();
+        }
+      },
+      { rootMargin: "200px 0px" },
+    );
+    observer.observe(root);
+
     update();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll, { passive: true });
     return () => {
+      observer.disconnect();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       if (frame) {

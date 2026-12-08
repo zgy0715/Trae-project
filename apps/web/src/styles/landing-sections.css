@@ -424,18 +424,13 @@
 /* ---------- 暖色证据段 ---------- */
 
 .section.is-warm-band {
-  background: var(--bg-deep);
   color: var(--ink);
   overflow: hidden;
   isolation: isolate;
-}
-
-.section.is-warm-band .backdrop-glow.is-a {
-  background: radial-gradient(circle at 40% 45%, rgba(214, 139, 104, 0.38), transparent 62%);
-}
-
-.section.is-warm-band .backdrop-glow.is-b {
-  background: radial-gradient(circle at 55% 45%, rgba(190, 178, 150, 0.3), transparent 66%);
+  background-image:
+    radial-gradient(50vmax 40vmax at 8% 30%, rgba(219, 152, 118, 0.28), transparent 60%),
+    radial-gradient(44vmax 36vmax at 88% 70%, rgba(226, 208, 180, 0.34), transparent 62%);
+  background-color: var(--bg-deep);
 }
 
 .story {
@@ -610,19 +605,12 @@
   margin: 0 auto;
   padding: clamp(2rem, 5vw, 3.5rem);
   border-radius: var(--r-xl);
-  background: linear-gradient(135deg, #cf7452 0%, #c96442 52%, #b25539 100%);
   color: #ffffff;
   overflow: hidden;
   isolation: isolate;
-}
-
-.cta-card .backdrop-glow.is-a {
-  background: radial-gradient(circle at 40% 45%, rgba(255, 231, 214, 0.4), transparent 60%);
-}
-
-.cta-card .backdrop-glow.is-b,
-.cta-card .backdrop-glow.is-c {
-  display: none;
+  background-image:
+    radial-gradient(40rem 26rem at 18% 20%, rgba(255, 226, 208, 0.42), transparent 62%),
+    linear-gradient(135deg, #cf7452 0%, #c96442 52%, #b25539 100%);
 }
 
 .cta-copy h2 {
