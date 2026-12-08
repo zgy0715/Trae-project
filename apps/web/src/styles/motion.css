@@ -1,0 +1,465 @@
+/* ==========================================================================
+   动效层
+   1 呼吸背景（极光 + 网格 + 颗粒）   2 视差   3 吸顶   4 滚动渐显
+   5 悬停菜单   6 开场   7 跑马灯   8 横向滚动   9 遮罩展开   10 滚动叙事
+   全部只动 transform / opacity / clip-path，且尊重 prefers-reduced-motion。
+   ========================================================================== */
+
+/* ---------- 1 · 呼吸背景 ---------- */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--bg);
+}
+
+.backdrop-glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(64px);
+  opacity: 0.85;
+  will-change: transform;
+}
+
+.backdrop-glow.is-a {
+  top: -22vmax;
+  left: -12vmax;
+  width: 58vmax;
+  height: 58vmax;
+  background: radial-gradient(circle at 40% 40%, var(--glow-warm), transparent 62%);
+  animation: drift-a 26s var(--ease-in-out) infinite alternate;
+}
+
+.backdrop-glow.is-b {
+  right: -20vmax;
+  top: 6vmax;
+  width: 52vmax;
+  height: 52vmax;
+  background: radial-gradient(circle at 55% 45%, var(--glow-cool), transparent 64%);
+  animation: drift-b 34s var(--ease-in-out) infinite alternate;
+}
+
+.backdrop-glow.is-c {
+  left: 28vw;
+  bottom: -28vmax;
+  width: 62vmax;
+  height: 62vmax;
+  background: radial-gradient(circle at 50% 50%, var(--glow-milk), transparent 66%);
+  animation: drift-c 30s var(--ease-in-out) infinite alternate;
+}
+
+.backdrop-grid {
+  position: absolute;
+  inset: -1px;
+  background-image:
+    linear-gradient(to right, rgba(25, 25, 25, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(25, 25, 25, 0.028) 1px, transparent 1px);
+  background-size: 96px 96px;
+  mask-image: radial-gradient(circle at 50% 18%, #000 4%, transparent 62%);
+  -webkit-mask-image: radial-gradient(circle at 50% 18%, #000 4%, transparent 62%);
+}
+
+.backdrop-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@keyframes drift-a {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(6vw, 5vh, 0) scale(1.12);
+  }
+}
+
+@keyframes drift-b {
+  from {
+    transform: translate3d(0, 0, 0) scale(1.05);
+  }
+  to {
+    transform: translate3d(-5vw, 8vh, 0) scale(1);
+  }
+}
+
+@keyframes drift-c {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(-4vw, -6vh, 0) scale(1.1);
+  }
+}
+
+/* 内容层永远在背景之上 */
+.page-stack {
+  position: relative;
+  z-index: 1;
+}
+
+/* 暖色段落：光更集中，网格更淡，全站不出现黑色底 */
+.backdrop.is-warm .backdrop-grid {
+  background-image:
+    linear-gradient(to right, rgba(25, 25, 25, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(25, 25, 25, 0.05) 1px, transparent 1px);
+  mask-image: radial-gradient(circle at 38% 30%, #000 6%, transparent 68%);
+  -webkit-mask-image: radial-gradient(circle at 38% 30%, #000 6%, transparent 68%);
+}
+
+/* ---------- 2 · 视差 ---------- */
+
+[data-parallax] {
+  transform: translate3d(0, calc(var(--py, 0) * 1px), 0);
+  will-change: transform;
+}
+
+[data-parallax="slow"] {
+  transform: translate3d(0, calc(var(--py, 0) * 0.35px), 0);
+}
+
+/* ---------- 3 · 吸顶 ---------- */
+
+.sticky-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+/* ---------- 4 · 滚动渐显 ---------- */
+
+.reveal {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  transition:
+    opacity var(--dur-4) var(--ease),
+    transform var(--dur-4) var(--ease);
+  transition-delay: calc(var(--i, 0) * 70ms);
+}
+
+.reveal[data-in="true"] {
+  opacity: 1;
+  transform: none;
+}
+
+/* 行内遮罩揭示：标题专用，做"打字感"的开场 */
+.line-mask {
+  display: block;
+  overflow: hidden;
+}
+
+.line-mask > span {
+  display: block;
+  transform: translate3d(0, 105%, 0);
+  animation: line-rise var(--dur-5) var(--ease) forwards;
+  animation-delay: var(--d, 0ms);
+}
+
+@keyframes line-rise {
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* ---------- 5 · 悬停菜单 ---------- */
+
+.popnav {
+  position: relative;
+}
+
+.popnav-panel {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 50%;
+  min-width: 20rem;
+  padding: 0.5rem;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-2);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate3d(-50%, -6px, 0) scale(0.98);
+  transform-origin: top center;
+  transition:
+    opacity var(--dur-2) var(--ease),
+    transform var(--dur-2) var(--ease),
+    visibility var(--dur-2) linear;
+}
+
+.popnav:hover .popnav-panel,
+.popnav:focus-within .popnav-panel,
+.popnav.is-open .popnav-panel {
+  opacity: 1;
+  visibility: visible;
+  transform: translate3d(-50%, 0, 0) scale(1);
+}
+
+/* ---------- 6 · 开场 ---------- */
+
+.boot {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  background: var(--bg);
+}
+
+.boot-mark {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--r-md);
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+  font-size: 1.25rem;
+  animation: boot-pulse 1.6s var(--ease-in-out) infinite;
+}
+
+.boot-label {
+  font-size: var(--fs-sm);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+@keyframes boot-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.94);
+    opacity: 0.6;
+  }
+}
+
+/* 页面进场：切路由时整页轻微升起 */
+.page-in {
+  animation: page-rise var(--dur-4) var(--ease) both;
+}
+
+@keyframes page-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+}
+
+/* ---------- 7 · 跑马灯 ---------- */
+
+.marquee {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+}
+
+.marquee-track {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2.5rem;
+  padding-right: 2.5rem;
+  animation: marquee-run 34s linear infinite;
+  will-change: transform;
+}
+
+.marquee:hover .marquee-track,
+.marquee:focus-within .marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes marquee-run {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+/* ---------- 8 · 横向滚动 ---------- */
+
+.hscroll {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  padding-bottom: 0.75rem;
+  scrollbar-width: none;
+}
+
+.hscroll::-webkit-scrollbar {
+  display: none;
+}
+
+.hscroll > * {
+  flex: 0 0 clamp(15rem, 26vw, 21rem);
+  scroll-snap-align: start;
+}
+
+/* 横向轨道到达两端时，箭头禁用 */
+.rail-arrow {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+  color: var(--ink);
+  transition:
+    background-color var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease),
+    opacity var(--dur-2) var(--ease),
+    transform var(--dur-2) var(--ease-spring);
+}
+
+.rail-arrow:hover:not(:disabled) {
+  border-color: var(--line-3);
+  transform: translateY(-1px);
+}
+
+.rail-arrow:disabled {
+  opacity: 0.35;
+}
+
+/* ---------- 9 · 遮罩展开 ---------- */
+
+.veil-expand {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 4vw, 3rem);
+}
+
+.veil-expand-veil {
+  position: absolute;
+  inset: 0;
+  background: rgba(13, 14, 16, 0.62);
+  backdrop-filter: blur(6px);
+  animation: veil-fade var(--dur-2) var(--ease) both;
+}
+
+.veil-expand-panel {
+  position: relative;
+  width: min(64rem, 100%);
+  max-height: 88dvh;
+  overflow: auto;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-3);
+  animation: expand-in var(--dur-4) var(--ease) both;
+}
+
+@keyframes veil-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes expand-in {
+  from {
+    opacity: 0;
+    clip-path: inset(18% 24% 18% 24% round 1.5rem);
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round 1rem);
+    transform: scale(1);
+  }
+}
+
+/* ---------- 10 · 滚动叙事 ---------- */
+
+.story {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(2rem, 5vw, 5rem);
+  align-items: start;
+}
+
+.story-sticky {
+  position: sticky;
+  top: 22vh;
+}
+
+.story-steps {
+  display: grid;
+  gap: clamp(3rem, 12vh, 9rem);
+  padding-bottom: 20vh;
+}
+
+.story-step {
+  opacity: 0.46;
+  transform: translate3d(0, 8px, 0);
+  transition:
+    opacity var(--dur-4) var(--ease),
+    transform var(--dur-4) var(--ease);
+}
+
+.story-step.is-current {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- 降级 ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop-glow,
+  .marquee-track,
+  .boot-mark,
+  .page-in,
+  .line-mask > span {
+    animation: none !important;
+  }
+
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .line-mask > span {
+    transform: none;
+  }
+
+  .veil-expand-panel {
+    animation: veil-fade var(--dur-1) linear both;
+  }
+
+  .story-step {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 52rem) {
+  .story {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .story-sticky {
+    position: relative;
+    top: 0;
+  }
+
+  .story-steps {
+    padding-bottom: 2rem;
+    gap: 2.5rem;
+  }
+}

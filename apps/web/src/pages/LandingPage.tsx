@@ -1,102 +1,63 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { ArrowIcon, CheckIcon, SearchIcon, SparkIcon } from "../components/icons";
+import { Backdrop } from "../components/Backdrop";
+import { HScroll } from "../components/HScroll";
+import { Marquee } from "../components/Marquee";
+import { FormMock } from "../components/LandingMocks";
 import { Reveal } from "../components/Reveal";
+import { VeilExpand } from "../components/VeilExpand";
+import {
+  ArrowIcon,
+  CardIcon,
+  ChatIcon,
+  CheckIcon,
+  ChevronIcon,
+  DownloadIcon,
+  GraphIcon,
+  PlayIcon,
+  SearchIcon,
+  SparkIcon,
+  TimelineIcon,
+} from "../components/icons";
+import { useParallax } from "../lib/use-parallax";
+import { useStorySteps } from "../lib/use-story-steps";
 import { AnchorLink, Link, navigate } from "../router";
+import {
+  CAPABILITIES,
+  FORMS,
+  MARQUEE,
+  NAV_MENU,
+  RULES,
+  STORY,
+  delay,
+} from "./landing-content";
 
-const HERO_CARDS = [
-  {
-    title: "插件一键解析",
-    body: "在 B 站视频页点一下，保存字幕并开始解析，结果直接回到面板里。",
-    highlight: true,
-  },
-  {
-    title: "证据可回跳",
-    body: "每张卡片都绑着原字幕片段，点时间就回到原视频的那一刻。",
-    highlight: false,
-  },
-  {
-    title: "沉淀成知识库",
-    body: "相关视频收进一个库，概念跨视频聚合，提问只在你的资料里回答。",
-    highlight: false,
-  },
-];
+const CAP_ICONS = {
+  quick: SparkIcon,
+  chapters: TimelineIcon,
+  cards: CardIcon,
+  graph: GraphIcon,
+  qa: ChatIcon,
+  export: DownloadIcon,
+} as const;
 
-const SHOWCASE = [
-  {
-    id: "extension",
-    label: "浏览器插件",
-    title: "在视频页就把结论看完",
-    body: "识别当前视频与分 P，保存你可见的字幕（或你上传的 SRT / VTT），面板里直接给出速览、时间轴和卡片。没有字幕会明说，不会假装解析过。",
-    points: ["只申请 B 站视频页权限", "不下载视频，不绕过任何平台限制"],
-    cta: "进入控制台",
-  },
-  {
-    id: "console",
-    label: "Web 控制台",
-    title: "把看过的视频变成能查的资料",
-    body: "视频库、知识库、概念图谱和引用问答都在这里。卡片可以改、可以收藏、可以导出成 Markdown 或 JSON。",
-    points: ["概念跨视频聚合", "检索不到证据时明确拒答"],
-    cta: "进入控制台",
-  },
-  {
-    id: "mobile",
-    label: "手机网页",
-    title: "手机上继续看同一份结果",
-    body: "同一套 API、同一套页面，电脑上解析好的视频，手机上打开就能读速览、翻卡片、回到原视频。",
-    points: ["不需要另装 App", "核心页面无横向溢出"],
-    cta: "进入控制台",
-  },
-];
+interface LandingPageProps {
+  authed: boolean;
+}
 
-const SCENES = [
-  { name: "课程", note: "一学期的课拆成可复习的要点" },
-  { name: "访谈", note: "两小时长谈，快速找到关键观点" },
-  { name: "播客", note: "逐段定位观点，谁说的、说到哪" },
-  { name: "纪录片", note: "按章节回看，不用来回拖进度条" },
-  { name: "发布会", note: "参数与结论逐条对上原话" },
-  { name: "攻略", note: "步骤与坑点跳到演示那一刻" },
-  { name: "会议录像", note: "决议与待办逐条可回溯" },
-  { name: "游戏实况", note: "关键操作与结论按时间归档" },
-];
-
-const PRINCIPLES = [
-  {
-    title: "卡片必须绑字幕",
-    body: "没有至少一段真实字幕片段的卡片，在生成阶段就被丢弃，不会出现在你面前。",
-  },
-  {
-    title: "时间来自字幕",
-    body: "章节与证据的起止时间取自字幕片段本身，不按字数估算，也不给没有时间的片段编造时间戳。",
-  },
-  {
-    title: "没证据就拒答",
-    body: "问答只在你的知识库范围内检索。找不到证据时明确说「资料不足」，并告诉你现有资料涉及哪些主题。",
-  },
-];
-
-const DEPLOY = [
-  {
-    title: "单进程后端",
-    body: "FastAPI 模块化单体加 SQLite，账号、视频、字幕、卡片、图谱、问答都在同一个库里。",
-  },
-  {
-    title: "模型密钥只在服务端",
-    body: "扩展只保存一次性配对得到的不透明令牌。字幕文本会发送给你在服务端配置的模型服务。",
-  },
-  {
-    title: "只申请必要权限",
-    body: "只声明 B 站视频页的 host 权限与 storage，不申请全站权限。",
-  },
-];
-
-function useScrolled(threshold = 12): boolean {
+export function LandingPage({ authed }: LandingPageProps) {
+  const heroRef = useParallax<HTMLElement>();
+  const storyRef = useStorySteps<HTMLDivElement>();
   const [scrolled, setScrolled] = useState(false);
+  const [query, setQuery] = useState("");
+  const [opened, setOpened] = useState<string | null>(null);
+  const primaryTo = authed ? "/videos" : "/login";
+
   useEffect(() => {
     let frame = 0;
     const update = () => {
       frame = 0;
-      setScrolled(window.scrollY > threshold);
+      setScrolled(window.scrollY > 24);
     };
     const onScroll = () => {
       if (!frame) {
@@ -111,293 +72,335 @@ function useScrolled(threshold = 12): boolean {
         window.cancelAnimationFrame(frame);
       }
     };
-  }, [threshold]);
-  return scrolled;
-}
-
-/** 示意视觉：只表达结构，不代表真实数据。 */
-function ShowcaseVisual({ id }: { id: string }) {
-  if (id === "extension") {
-    return (
-      <div className="mock" aria-label="插件面板示意">
-        <div className="mock-bar">
-          <span className="mock-dot" />
-          <span>当前视频 · P2</span>
-        </div>
-        <div className="mock-body">
-          <p className="mock-title">示例视频 · 45 分钟访谈</p>
-          <div className="mock-track">
-            <span style={{ left: "8%", width: "26%" }} />
-            <span style={{ left: "40%", width: "22%" }} />
-            <span style={{ left: "68%", width: "20%" }} />
-          </div>
-          <div className="mock-rows">
-            <div className="mock-row is-on">
-              <span className="mono">05:00</span>
-              <span>先做能跑的最小版本</span>
-            </div>
-            <div className="mock-row">
-              <span className="mono">18:00</span>
-              <span>把访谈当成需求文档</span>
-            </div>
-            <div className="mock-row">
-              <span className="mono">32:00</span>
-              <span>慢就是快</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (id === "console") {
-    return (
-      <div className="mock" aria-label="控制台示意">
-        <div className="mock-bar">
-          <span className="mock-dot" />
-          <span>视频库</span>
-        </div>
-        <div className="mock-body">
-          <div className="mock-list">
-            <div className="mock-item">
-              <span className="mock-item-title">示例访谈视频</span>
-              <span className="mock-pill">已解析</span>
-            </div>
-            <div className="mock-item">
-              <span className="mock-item-title">示例纪录片</span>
-              <span className="mock-pill">已解析</span>
-            </div>
-            <div className="mock-item">
-              <span className="mock-item-title">示例播客</span>
-              <span className="mock-pill is-idle">待解析</span>
-            </div>
-          </div>
-          <div className="mock-note">
-            <span className="mono">05:00</span>
-            <span>“我们前三个月只做一件事。”</span>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="mock is-phone" aria-label="手机网页示意">
-      <div className="mock-bar">
-        <span className="mock-dot" />
-        <span>速览</span>
-      </div>
-      <div className="mock-body">
-        <p className="mock-title">示例视频的核心内容</p>
-        <div className="mock-rows">
-          <div className="mock-row is-on">
-            <span className="mono">01</span>
-            <span>先做能跑的最小版本</span>
-          </div>
-          <div className="mock-row">
-            <span className="mono">02</span>
-            <span>把访谈当成需求文档</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-interface LandingPageProps {
-  authed: boolean;
-}
-
-export function LandingPage({ authed }: LandingPageProps) {
-  const scrolled = useScrolled();
-  const [tab, setTab] = useState(0);
-  const [query, setQuery] = useState("");
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const primaryTo = authed ? "/videos" : "/login";
-  const current = SHOWCASE[tab] ?? SHOWCASE[0]!;
+  }, []);
 
   const submitSearch = () => {
     const clean = query.trim();
-    if (!clean) {
-      navigate(primaryTo);
+    if (!authed) {
+      navigate("/login");
       return;
     }
-    navigate(`/videos?q=${encodeURIComponent(clean)}`);
+    navigate(clean ? `/videos?q=${encodeURIComponent(clean)}` : "/videos");
   };
 
+  const openCapability = CAPABILITIES.find((item) => item.id === opened) ?? null;
+
   return (
-    <div className="landing">
+    <div className="landing page-stack">
       <header className={`lnav${scrolled ? " is-scrolled" : ""}`}>
         <div className="lnav-inner">
-          <Link to="/" className="brand" aria-label="KnowFlow">
+          <Link to="/" className="brand" aria-label="KnowFlow 首页">
             <span className="brand-mark" aria-hidden="true">
               K
             </span>
             <span className="brand-name">KnowFlow</span>
           </Link>
+
           <nav className="lnav-links" aria-label="页面导航">
-            <AnchorLink to="#showcase">产品</AnchorLink>
-            <AnchorLink to="#scenes">适用场景</AnchorLink>
-            <AnchorLink to="#evidence">证据</AnchorLink>
-            <AnchorLink to="#arch">部署</AnchorLink>
+            <div className="popnav">
+              <button type="button" className="lnav-link" aria-haspopup="true">
+                产品
+                <ChevronIcon className="lnav-caret" />
+              </button>
+              <div className="popnav-panel">
+                {NAV_MENU.map((item) => (
+                  <AnchorLink key={item.title} to={item.href} className="popnav-item">
+                    <span className="popnav-title">{item.title}</span>
+                    <span className="popnav-body">{item.body}</span>
+                  </AnchorLink>
+                ))}
+              </div>
+            </div>
+            <AnchorLink to="#scenes" className="lnav-link">
+              能力
+            </AnchorLink>
+            <AnchorLink to="#evidence" className="lnav-link">
+              证据
+            </AnchorLink>
+            <AnchorLink to="#deploy" className="lnav-link">
+              部署
+            </AnchorLink>
           </nav>
-          <Link to={primaryTo} className="lnav-console">
-            控制台
-          </Link>
-          <button type="button" className="btn btn-sm" onClick={() => navigate(primaryTo)}>
-            {authed ? "进入控制台" : "登录 / 进入"}
-          </button>
+
+          <div className="lnav-actions">
+            <Link to={primaryTo} className="lnav-console">
+              控制台
+            </Link>
+            <button type="button" className="btn btn-sm" onClick={() => navigate(primaryTo)}>
+              {authed ? "继续学习" : "登录 / 进入"}
+            </button>
+          </div>
         </div>
       </header>
 
-      <section className="hero">
-        <div className="hero-grid" aria-hidden="true" />
-        <div className="hero-glow" aria-hidden="true" />
+      <section className="hero" ref={heroRef}>
+        <Backdrop tone="warm" local />
         <div className="hero-inner">
-          <h1 className="hero-title hero-in" style={{ animationDelay: "0ms" }}>
-            不止看完，
-            <br />
-            <span className="hero-em">把视频变成能跳回去的知识</span>
-          </h1>
-          <p className="hero-lede hero-in" style={{ animationDelay: "80ms" }}>
-            在 B 站视频页点一下，插件保存字幕并解析出速览、章节时间轴和要点卡片。
-            每一条结论都绑着原视频的那一句话。
-          </p>
+          <div className="hero-copy">
+            <p className="hero-kicker hero-in" style={delay(0)}>
+              <SparkIcon />
+              B 站视频 → 可跳回证据的知识库
+            </p>
+            <h1 className="hero-title">
+              <span className="line-mask">
+                <span style={delay(60)}>任何视频，</span>
+              </span>
+              <span className="line-mask">
+                <span style={delay(160)}>拆成能跳回去的知识</span>
+              </span>
+            </h1>
+            <p className="hero-lede hero-in" style={delay(320)}>
+              在视频页点一下，插件保存字幕并解析出速览、章节时间轴和要点卡片。
+              每一条结论都绑着原视频里的那一句话，点时间就回到那里。
+            </p>
 
-          <form
-            className="ask hero-in"
-            style={{ animationDelay: "160ms" }}
-            onSubmit={(event) => {
-              event.preventDefault();
-              submitSearch();
-            }}
-          >
-            <SearchIcon />
-            <input
-              ref={inputRef}
-              value={query}
-              onChange={(event) => setQuery(event.currentTarget.value)}
-              placeholder="粘贴 BV 号或视频标题，找回你解析过的视频"
-              aria-label="搜索已解析的视频"
-            />
-            <button type="submit" className="ask-send" aria-label="搜索">
-              <ArrowIcon />
-            </button>
-          </form>
-
-          <ul className="hero-cards">
-            {HERO_CARDS.map((card, index) => (
-              <li key={card.title}>
-                <Reveal index={index}>
-                  <span className="hero-card-icon" aria-hidden="true">
-                    <SparkIcon />
-                  </span>
-                  <h2>{card.title}</h2>
-                  <p>{card.body}</p>
-                </Reveal>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section className="section" id="showcase">
-        <div className="section-inner">
-          <Reveal>
-            <h2 className="section-title">从视频到知识，一站完成</h2>
-            <p className="lede">插件负责采集与解析，控制台负责沉淀与提问，手机负责随时回看。</p>
-          </Reveal>
-
-          <div className="tabs" role="tablist" aria-label="产品形态">
-            {SHOWCASE.map((item, index) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={index === tab}
-                className={index === tab ? "is-active" : undefined}
-                onClick={() => setTab(index)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="showcase" key={current.id}>
-            <div className="showcase-copy">
-              <h3>{current.title}</h3>
-              <p>{current.body}</p>
-              <ul>
-                {current.points.map((point) => (
-                  <li key={point}>
-                    <CheckIcon />
-                    {point}
-                  </li>
-                ))}
-              </ul>
-              <button type="button" className="btn" onClick={() => navigate(primaryTo)}>
-                {current.cta}
+            <form
+              className="ask hero-in"
+              style={delay(400)}
+              onSubmit={(event) => {
+                event.preventDefault();
+                submitSearch();
+              }}
+            >
+              <SearchIcon />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.currentTarget.value)}
+                placeholder="搜 BV 号或视频标题"
+                aria-label="搜索已解析的视频"
+              />
+              <button type="submit" className="ask-send" aria-label="搜索">
                 <ArrowIcon />
               </button>
+            </form>
+
+            <div className="hero-actions hero-in" style={delay(470)}>
+              <button type="button" className="btn btn-lg" onClick={() => navigate(primaryTo)}>
+                {authed ? "进入控制台" : "登录并进入控制台"}
+                <ArrowIcon />
+              </button>
+              <AnchorLink to="#forms" className="btn btn-lg btn-ghost">
+                <PlayIcon />
+                看看怎么用
+              </AnchorLink>
             </div>
-            <div className="showcase-visual">
-              <ShowcaseVisual id={current.id} />
+
+            <ul className="hero-facts hero-in" style={delay(540)}>
+              <li>
+                <CheckIcon />
+                每张卡片至少一段原字幕
+              </li>
+              <li>
+                <CheckIcon />
+                没有证据就拒答
+              </li>
+              <li>
+                <CheckIcon />
+                数据留在本机
+              </li>
+            </ul>
+          </div>
+
+          <div className="hero-visual" aria-hidden="false">
+            <div className="hero-float is-back" data-parallax="0.12">
+              <div className="float-head">
+                <span>章节</span>
+                <span className="mono">3 段</span>
+              </div>
+              <div className="float-timeline">
+                <span style={{ width: "28%" }} />
+                <span style={{ width: "22%" }} />
+                <span style={{ width: "34%" }} />
+              </div>
+              <div className="float-lines">
+                <i style={{ width: "72%" }} />
+                <i style={{ width: "48%" }} />
+              </div>
+            </div>
+
+            <div className="hero-float is-main" data-parallax="0.26">
+              <div className="float-head">
+                <span className="float-tag">要点</span>
+                <span className="mono">05:00 → 05:42</span>
+              </div>
+              <p className="float-title">先做能跑的最小版本</p>
+              <p className="float-quote">“我们前三个月只做一件事，把最小可用的东西跑起来。”</p>
+              <div className="float-foot">
+                <span className="float-chip">
+                  <PlayIcon />
+                  回到原画面
+                </span>
+                <span className="float-chip is-quiet">概念 · 最小可用</span>
+              </div>
+            </div>
+
+            <div className="hero-float is-note" data-parallax="0.4">
+              <SparkIcon />
+              证据来自第 42 段字幕
             </div>
           </div>
         </div>
       </section>
 
-      <section className="section is-alt" id="scenes">
+      <section className="band-marquee" aria-label="产品要点滚动">
+        <Marquee items={MARQUEE} ariaLabel="产品要点" />
+      </section>
+
+      <section className="section" id="forms">
         <div className="section-inner">
           <Reveal>
-            <h2 className="section-title">什么视频都能拆</h2>
-            <p className="lede">
-              KnowFlow 不假设你在上课。只要有字幕，长视频就能变成可以检索、可以引用、可以回到原话的资料。
-            </p>
+            <div className="section-head">
+              <p className="eyebrow">三种形态，一套系统</p>
+              <h2 className="section-title">插件采集，控制台沉淀，手机回看</h2>
+              <p className="lede">不是三套产品：一个后端、一个数据库、一套页面。</p>
+            </div>
           </Reveal>
-          <ul className="wall">
-            {SCENES.map((scene, index) => (
-              <li key={scene.name}>
-                <Reveal index={index % 4}>
-                  <span className="wall-name">{scene.name}</span>
-                  <span className="wall-note">{scene.note}</span>
+
+          <HScroll ariaLabel="产品形态">
+            {FORMS.map((form, index) => (
+              <Reveal key={form.id} index={index % 3}>
+                <article className="form-card">
+                  <p className="form-kicker">{form.kicker}</p>
+                  <h3 className="form-title">{form.title}</h3>
+                  <p className="form-body">{form.body}</p>
+                  <ul className="form-points">
+                    {form.points.map((point) => (
+                      <li key={point}>
+                        <CheckIcon />
+                        {point}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className={`form-mock is-${form.mock}`}>
+                    <FormMock kind={form.mock} />
+                  </div>
+                </article>
+              </Reveal>
+            ))}
+          </HScroll>
+        </div>
+      </section>
+
+      <section className="band-marquee is-quiet" aria-label="适用场景滚动">
+        <Marquee
+          items={[
+            "课程录像",
+            "长访谈",
+            "播客",
+            "纪录片",
+            "发布会",
+            "游戏攻略",
+            "会议记录",
+            "技术分享",
+          ]}
+          ariaLabel="适用场景"
+        />
+      </section>
+
+      <section className="section" id="scenes">
+        <div className="section-inner">
+          <Reveal>
+            <div className="section-head is-split">
+              <div>
+                <p className="eyebrow">能力</p>
+                <h2 className="section-title">六件事，一件都不含糊</h2>
+              </div>
+              <p className="lede">
+                从速览到导出，每一层都能追到原字幕。点开任意一格看它到底怎么做。
+              </p>
+            </div>
+          </Reveal>
+
+          <ul className="caps">
+            {CAPABILITIES.map((item, index) => {
+              const Icon = CAP_ICONS[item.id as keyof typeof CAP_ICONS] ?? SparkIcon;
+              return (
+              <li key={item.id}>
+                <Reveal index={index % 3}>
+                  <button
+                    type="button"
+                    className="cap"
+                    onClick={() => setOpened(item.id)}
+                    aria-haspopup="dialog"
+                  >
+                    <span className="cap-top">
+                      <span className="cap-index mono">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                      <Icon className="cap-icon" />
+                    </span>
+                    <span className="cap-title">{item.title}</span>
+                    <span className="cap-body">{item.body}</span>
+                    <span className="cap-more">
+                      看细节
+                      <ArrowIcon />
+                    </span>
+                  </button>
                 </Reveal>
               </li>
-            ))}
+              );
+            })}
           </ul>
         </div>
       </section>
 
-      <section className="section" id="evidence">
+      <section className="section is-warm-band" id="evidence">
+        <Backdrop tone="warm" local />
         <div className="section-inner">
-          <Reveal>
-            <h2 className="section-title">证据先于生成</h2>
-            <p className="lede">这是我们唯一不打折的地方。</p>
-          </Reveal>
-          <ul className="trio">
-            {PRINCIPLES.map((item, index) => (
-              <li key={item.title}>
-                <Reveal index={index}>
-                  <h3>{item.title}</h3>
-                  <p>{item.body}</p>
-                </Reveal>
-              </li>
-            ))}
-          </ul>
+          <div className="story" ref={storyRef}>
+            <div className="story-sticky">
+              <p className="eyebrow">证据先于生成</p>
+              <h2 className="section-title">每条结论都能对回原话</h2>
+              <div className="proof" aria-label="证据核对示意">
+                <div className="proof-card">
+                  <div className="proof-head">
+                    <span className="mono">05:00 → 05:42</span>
+                    <span className="proof-badge">已绑定 1 段</span>
+                  </div>
+                  <p className="proof-title">先做能跑的最小版本</p>
+                  <p className="proof-text">
+                    先做能跑的最小版本，再做那些听起来更漂亮的功能。
+                  </p>
+                </div>
+                <div className="proof-link" aria-hidden="true">
+                  <span />
+                  <i />
+                  <span />
+                </div>
+                <div className="proof-source">
+                  <span className="mono">第 42 段字幕</span>
+                  <p>“我们前三个月只做一件事，把最小可用的东西跑起来。”</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="story-steps">
+              {STORY.map((step) => (
+                <div className="story-step" key={step.n}>
+                  <span className="story-n mono">{step.n}</span>
+                  <h3>{step.title}</h3>
+                  <p>{step.body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
 
-      <section className="section is-alt" id="arch">
+      <section className="section" id="deploy">
         <div className="section-inner">
           <Reveal>
-            <h2 className="section-title">本地跑，数据留在你自己的机器上</h2>
+            <div className="section-head">
+              <p className="eyebrow">部署</p>
+              <h2 className="section-title">本地跑，数据留在自己的机器上</h2>
+            </div>
           </Reveal>
-          <ul className="trio">
-            {DEPLOY.map((item, index) => (
-              <li key={item.title}>
+          <ul className="rules">
+            {RULES.map((rule, index) => (
+              <li key={rule.title}>
                 <Reveal index={index}>
-                  <h3>{item.title}</h3>
-                  <p>{item.body}</p>
+                  <h3>{rule.title}</h3>
+                  <p>{rule.body}</p>
                 </Reveal>
               </li>
             ))}
@@ -408,15 +411,18 @@ export function LandingPage({ authed }: LandingPageProps) {
       <section className="cta">
         <div className="section-inner">
           <div className="cta-card">
-            <h2>把下一个想看的视频，存成能查的资料</h2>
-            <p>登录后进入控制台，或者先在 B 站视频页用插件试一次。</p>
+            <Backdrop tone="warm" local />
+            <div className="cta-copy">
+              <h2>把下一个想看的视频，存成能查的资料</h2>
+              <p>登录进控制台，或者先在 B 站视频页用插件试一次。</p>
+            </div>
             <div className="cta-actions">
               <button type="button" className="btn btn-lg" onClick={() => navigate(primaryTo)}>
-                {authed ? "进入控制台" : "登录并进入控制台"}
+                {authed ? "进入控制台" : "登录并进入"}
                 <ArrowIcon />
               </button>
-              <AnchorLink to="#showcase" className="btn btn-lg btn-ghost">
-                了解如何使用
+              <AnchorLink to="#forms" className="btn btn-lg btn-ghost is-on-clay">
+                了解怎么用
               </AnchorLink>
             </div>
           </div>
@@ -434,6 +440,26 @@ export function LandingPage({ authed }: LandingPageProps) {
           <p className="lfoot-note">本地部署 · SQLite 单一事实源 · 首版支持 B 站视频页</p>
         </div>
       </footer>
+
+      <VeilExpand
+        open={openCapability !== null}
+        title={openCapability?.title ?? ""}
+        onClose={() => setOpened(null)}
+      >
+        {openCapability && (
+          <div className="veil-body">
+            <p className="veil-lede">{openCapability.body}</p>
+            <p>{openCapability.detail}</p>
+            <div className="veil-actions">
+              <button type="button" className="btn" onClick={() => navigate(primaryTo)}>
+                进控制台看实际效果
+                <ArrowIcon />
+              </button>
+            </div>
+          </div>
+        )}
+      </VeilExpand>
     </div>
   );
 }
+

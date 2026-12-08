@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
 import type { WebUser } from "../api";
-import { Link, type Route } from "../router";
+import { Link, navigate, type Route } from "../router";
 import { LibraryIcon, LogoutIcon, SettingsIcon, VideoIcon } from "./icons";
 
 const NAV = [
@@ -28,6 +28,23 @@ function routeKey(route: Route): string {
     return `knowledge:${route.id}`;
   }
   return route.name;
+}
+
+function routeLabel(route: Route): string {
+  switch (route.name) {
+    case "library":
+      return "视频库";
+    case "video":
+      return "视频详情";
+    case "knowledge":
+      return "知识库";
+    case "knowledge_detail":
+      return "知识库详情";
+    case "settings":
+      return "设置";
+    default:
+      return "控制台";
+  }
 }
 
 interface ConsoleShellProps {
@@ -79,27 +96,61 @@ export function ConsoleShell({ user, route, onLogout, children }: ConsoleShellPr
         </nav>
 
         <div className="rail-foot">
-          <div className="rail-user">
-            <span className="avatar" aria-hidden="true">
-              {user.username.slice(0, 1).toUpperCase()}
-            </span>
-            <span className="rail-user-name">{user.username}</span>
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={onLogout}
-              aria-label="退出登录"
-              title="退出登录"
-            >
-              <LogoutIcon />
-            </button>
-          </div>
+          <p className="rail-note">本地部署 · SQLite 单一事实源</p>
         </div>
       </aside>
 
-      <main className="console-main" ref={mainRef}>
-        <div className="console-inner">{children}</div>
-      </main>
+      <div className="console-body">
+        <header className="topbar">
+          <div className="topbar-inner">
+            <nav className="topbar-crumbs" aria-label="位置">
+              <Link to="/">KnowFlow</Link>
+              <span className="topbar-sep" aria-hidden="true">
+                /
+              </span>
+              <span className="topbar-here">{routeLabel(route)}</span>
+            </nav>
+
+            <div className="topbar-actions">
+              <span className="topbar-user">{user.username}</span>
+              <div className="popnav is-end">
+                <button
+                  type="button"
+                  className="avatar-btn"
+                  aria-haspopup="true"
+                  aria-label="账号菜单"
+                >
+                  {user.username.slice(0, 1).toUpperCase()}
+                </button>
+                <div className="popnav-panel is-tight">
+                  <button
+                    type="button"
+                    className="popnav-item"
+                    onClick={() => navigate("/settings")}
+                  >
+                    <span className="popnav-title">
+                      <SettingsIcon />
+                      设置
+                    </span>
+                    <span className="popnav-body">账号、扩展配对、服务状态</span>
+                  </button>
+                  <button type="button" className="popnav-item" onClick={onLogout}>
+                    <span className="popnav-title">
+                      <LogoutIcon />
+                      退出登录
+                    </span>
+                    <span className="popnav-body">清除本机会话</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <main className="console-main" ref={mainRef}>
+          <div className="console-inner">{children}</div>
+        </main>
+      </div>
 
       <nav className="tabbar" aria-label="主导航">
         {NAV.map((item) => {

@@ -84,6 +84,52 @@ export function ArrowIcon({ className }: IconProps) {
   return base(<path d="M4 10h12M11.6 5.6L16 10l-4.4 4.4" />, className);
 }
 
+export function PlayIcon({ className }: IconProps) {
+  return base(<path d="M7.6 5.2v9.6l7.8-4.8z" fill="currentColor" stroke="none" />, className);
+}
+
+export function TimelineIcon({ className }: IconProps) {
+  return base(
+    <>
+      <path d="M3.2 6.4h8.2M3.2 10h5.6M3.2 13.6h10.4" />
+      <circle cx="15.6" cy="6.4" r="1.4" />
+    </>,
+    className,
+  );
+}
+
+export function CardIcon({ className }: IconProps) {
+  return base(
+    <>
+      <rect x="3" y="4.4" width="14" height="11.2" rx="2" />
+      <path d="M6.2 8h5.2M6.2 11.4h7.6" />
+    </>,
+    className,
+  );
+}
+
+export function GraphIcon({ className }: IconProps) {
+  return base(
+    <>
+      <circle cx="10" cy="4.6" r="1.7" />
+      <circle cx="4.6" cy="14.6" r="1.7" />
+      <circle cx="15.4" cy="14.6" r="1.7" />
+      <path d="M8.8 6.1L5.8 12.9M11.2 6.1l3 6.8M6.3 14.6h7.4" />
+    </>,
+    className,
+  );
+}
+
+export function ChatIcon({ className }: IconProps) {
+  return base(
+    <>
+      <path d="M3.2 9.4c0-2.9 2.6-5.2 6-5.2s6 2.3 6 5.2-2.6 5.2-6 5.2c-.7 0-1.3-.1-1.9-.3l-3.3 1.3 1-2.6a5 5 0 01-1.8-3.6z" />
+      <path d="M7.4 9.6h.1M10 9.6h.1M12.6 9.6h.1" />
+    </>,
+    className,
+  );
+}
+
 export function ChevronIcon({ className }: IconProps) {
   return base(<path d="M7.6 5.4L12.6 10l-5 4.6" />, className);
 }

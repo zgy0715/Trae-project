@@ -911,7 +911,7 @@ function PanelStyles() {
       button:not(:disabled):hover { opacity: .88; }
       button:not(:disabled):active { transform: scale(.98); }
       button:disabled { opacity: .45; cursor: default; }
-      input:focus { outline: 2px solid rgba(217, 84, 43, .28); outline-offset: 1px; }
+      input:focus { outline: 2px solid rgba(201, 100, 66, .3); outline-offset: 1px; }
       @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
     `}</style>
   );

@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 
 import { fetchMe, logout, type WebUser } from "./api";
+import { Backdrop } from "./components/Backdrop";
 import { ConsoleShell } from "./components/ConsoleShell";
 import { CONSOLE_HOME, navigate, useRoute } from "./router";
 
@@ -99,9 +100,14 @@ export function App() {
 
   if (route.name === "landing") {
     return (
-      <Suspense fallback={<Boot />}>
-        <LandingPage authed={authed} />
-      </Suspense>
+      <>
+        <Backdrop />
+        <div className="page-stack">
+          <Suspense fallback={<Boot />}>
+            <LandingPage authed={authed} />
+          </Suspense>
+        </div>
+      </>
     );
   }
 
@@ -111,11 +117,18 @@ export function App() {
 
   if (!authed) {
     const next =
-      route.name === "login" ? CONSOLE_HOME : `${window.location.pathname}`;
+      route.name === "login"
+        ? CONSOLE_HOME
+        : `${window.location.pathname}${window.location.search}`;
     return (
-      <Suspense fallback={<Boot />}>
-        <LoginPage next={next} onAuthenticated={handleAuthenticated} />
-      </Suspense>
+      <>
+        <Backdrop />
+        <div className="page-stack">
+          <Suspense fallback={<Boot />}>
+            <LoginPage next={next} onAuthenticated={handleAuthenticated} />
+          </Suspense>
+        </div>
+      </>
     );
   }
 

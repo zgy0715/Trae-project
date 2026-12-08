@@ -1,17 +1,17 @@
 import type { CSSProperties } from "react";
 
 /** 面板与 Web 控制台共用同一套颜色与圆角，避免两边看起来像两个产品。 */
-export const INK = "#0f1115";
-export const INK_2 = "#3d4350";
-export const MUTED = "#6b7280";
-export const FAINT = "#9aa1ad";
-export const LINE = "rgba(15,17,21,0.09)";
-export const LINE_2 = "rgba(15,17,21,0.16)";
-export const BG = "#ffffff";
-export const BG_2 = "#f6f4ef";
-export const BG_3 = "#ece9e1";
-export const ACCENT = "#d9542b";
-export const ACCENT_INK = "#b3401e";
+export const INK = "#191919";
+export const INK_2 = "#3d3d3a";
+export const MUTED = "#6b6a63";
+export const FAINT = "#96948c";
+export const LINE = "rgba(25,25,25,0.085)";
+export const LINE_2 = "rgba(25,25,25,0.16)";
+export const BG = "#fffdfa";
+export const BG_2 = "#f7f3ea";
+export const BG_3 = "#eae4d7";
+export const ACCENT = "#c96442";
+export const ACCENT_INK = "#a8492a";
 export const OK = "#15795d";
 export const OK_WASH = "rgba(21,121,93,0.10)";
 export const WARN = "#a1660a";
@@ -20,7 +20,7 @@ export const DANGER = "#c0392b";
 export const DANGER_WASH = "rgba(192,57,43,0.09)";
 
 export const SANS =
-  '"Inter", "Segoe UI Variable Text", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif';
+  '"Inter", "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Source Han Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif';
 export const MONO = '"Cascadia Mono", "JetBrains Mono", Consolas, ui-monospace, monospace';
 
 const base: CSSProperties = {
@@ -38,9 +38,9 @@ export const styles: Record<string, CSSProperties> = {
     overflowY: "auto",
     overscrollBehavior: "contain",
     background: BG,
-    border: `1px solid ${LINE_2}`,
-    borderRadius: "16px",
-    boxShadow: "0 2px 6px rgba(15,17,21,.06), 0 28px 60px -32px rgba(15,17,21,.45)",
+    border: `1px solid ${LINE}`,
+    borderRadius: "18px",
+    boxShadow: "0 1px 2px rgba(25,25,25,.05), 0 30px 60px -34px rgba(25,25,25,.38)",
   },
   header: {
     display: "flex",
@@ -112,7 +112,8 @@ export const styles: Record<string, CSSProperties> = {
     margin: "0 14px",
     padding: "3px",
     borderRadius: "999px",
-    background: BG_3,
+    background: BG_2,
+    border: `1px solid ${LINE}`,
   },
   tab: {
     padding: "5px 0",
@@ -122,7 +123,7 @@ export const styles: Record<string, CSSProperties> = {
     color: MUTED,
     textAlign: "center",
   },
-  tabActive: { background: BG, color: INK, boxShadow: "0 1px 2px rgba(15,17,21,.08)" },
+  tabActive: { background: BG, color: INK, boxShadow: "0 1px 2px rgba(25,25,25,.08)" },
   body: { padding: "12px 14px 14px", display: "grid", gap: "12px" },
   block: { display: "grid", gap: "8px" },
   blockHead: { display: "flex", alignItems: "center", gap: "8px" },
@@ -240,8 +241,8 @@ export const styles: Record<string, CSSProperties> = {
     display: "grid",
     gap: "6px",
     padding: "10px",
-    borderRadius: "10px",
-    border: `1px solid ${LINE}`,
+    borderRadius: "12px",
+    border: "none",
     background: BG_2,
   },
   headline: { fontSize: "13.5px", fontWeight: 600, lineHeight: 1.55 },
@@ -276,7 +277,7 @@ export const styles: Record<string, CSSProperties> = {
     gap: "2px",
     padding: "6px 8px",
     borderRadius: "8px",
-    borderLeft: "2px solid rgba(217,84,43,.3)",
+    borderLeft: "2px solid rgba(201,100,66,.34)",
     background: BG_2,
     fontSize: "11.5px",
     color: INK_2,
@@ -316,7 +317,7 @@ export const styles: Record<string, CSSProperties> = {
     color: "#fff",
     fontSize: "12.5px",
     fontWeight: 560,
-    boxShadow: "0 10px 26px -14px rgba(15,17,21,.7)",
+    boxShadow: "0 10px 26px -14px rgba(25,25,25,.55)",
   },
   collapsedMark: {
     display: "grid",
