@@ -27,15 +27,17 @@ export function DetailSkeleton() {
         <SkeletonBlock className="sk-line is-lg" />
         <SkeletonBlock className="sk-line is-short" />
       </div>
-      <div className="notes">
-        {[0, 1, 2].map((index) => (
-          <div className="note" key={index}>
+      <div className="lead">
+        <SkeletonBlock className="sk-line is-sm" />
+        <SkeletonBlock className="sk-line is-lg" />
+        <SkeletonBlock className="sk-line" />
+      </div>
+      <div className="cards" style={{ marginTop: "1.5rem" }}>
+        {[0, 1].map((index) => (
+          <div className="card" key={index}>
             <SkeletonBlock className="sk-line is-sm" />
-            <div>
-              <SkeletonBlock className="sk-line is-lg" />
-              <SkeletonBlock className="sk-line" />
-              <SkeletonBlock className="sk-line is-short" />
-            </div>
+            <SkeletonBlock className="sk-line is-lg" />
+            <SkeletonBlock className="sk-line is-short" />
           </div>
         ))}
       </div>

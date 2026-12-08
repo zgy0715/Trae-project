@@ -1,6 +1,7 @@
 /* ==========================================================================
    KnowFlow 设计令牌
-   暖白纸感底色 + 衬线标题 + 一个橙色信号色；全站不使用暗色背景。
+   浅色冷中性底 + 白色表面 + 一个橙色信号色；全站不使用暗色背景。
+   层级靠「字号 / 字重 / 留白 / 表面」建立，不靠卡片堆叠。
    所有尺寸用 rem，浏览器缩放（110% / 125% / 150%）时整体等比放大。
    ========================================================================== */
 
@@ -14,32 +15,33 @@
 
 :root {
   /* 表面 */
-  --bg: #f8f6f1;
-  --bg-2: #f1eee7;
+  --bg: #f7f8fa;
+  --bg-2: #eef1f5;
   --surface: #ffffff;
-  --surface-2: #f6f4ef;
-  --surface-3: #ece9e1;
+  --surface-2: #f4f6f9;
+  --surface-3: #e9edf2;
   --overlay: rgba(20, 20, 20, 0.42);
 
   /* 文字 */
   --ink: #141414;
-  --ink-2: #4a4742;
-  --muted: #7a766e;
-  --faint: #a5a199;
+  --ink-2: #3b4250;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
 
   /* 线条 */
-  --line: rgba(20, 20, 20, 0.08);
-  --line-2: rgba(20, 20, 20, 0.14);
-  --line-3: rgba(20, 20, 20, 0.24);
+  --line: rgba(20, 20, 20, 0.07);
+  --line-2: rgba(20, 20, 20, 0.13);
+  --line-3: rgba(20, 20, 20, 0.22);
 
   /* 信号色：只用于"证据 / 时间 / 主操作" */
   --accent: #d9542b;
   --accent-ink: #b3401e;
   --accent-wash: rgba(217, 84, 43, 0.1);
-  --accent-line: rgba(217, 84, 43, 0.28);
+  --accent-line: rgba(217, 84, 43, 0.26);
+  --accent-gradient: linear-gradient(135deg, #f0764a 0%, #d9542b 55%, #b3401e 100%);
 
-  --ok: #2e7d5b;
-  --ok-wash: rgba(46, 125, 91, 0.1);
+  --ok: #15795d;
+  --ok-wash: rgba(21, 121, 93, 0.1);
   --warn: #a1660a;
   --warn-wash: rgba(161, 102, 10, 0.1);
   --danger: #c0392b;
@@ -47,11 +49,9 @@
   --info: #2b5fd9;
   --info-wash: rgba(43, 95, 217, 0.09);
 
-  /* 字体：标题用衬线，界面用 Inter */
-  --font-serif: Georgia, "Songti SC", "Source Han Serif SC", "Noto Serif SC", SimSun,
-    "Times New Roman", serif;
-  --font-sans: "Inter", "Segoe UI Variable Text", "PingFang SC", "Microsoft YaHei UI",
-    "Microsoft YaHei", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  /* 字体：全站无衬线，标题靠字重与字号建立层级 */
+  --font-sans: "Inter", "PingFang SC", "PingFang HK", "Microsoft YaHei UI",
+    "Microsoft YaHei", "Helvetica Neue", Arial, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", "SFMono-Regular", Consolas,
     ui-monospace, monospace;
 
@@ -61,12 +61,13 @@
   --r-md: 0.75rem;
   --r-lg: 1rem;
   --r-xl: 1.25rem;
+  --r-2xl: 1.75rem;
   --r-pill: 999px;
 
   /* 阴影：分层，克制 */
   --shadow-1: 0 1px 2px rgba(20, 20, 20, 0.04);
-  --shadow-2: 0 1px 2px rgba(20, 20, 20, 0.04), 0 10px 28px -14px rgba(20, 20, 20, 0.16);
-  --shadow-3: 0 2px 6px rgba(20, 20, 20, 0.05), 0 28px 56px -28px rgba(20, 20, 20, 0.26);
+  --shadow-2: 0 1px 2px rgba(20, 20, 20, 0.04), 0 12px 32px -16px rgba(20, 20, 20, 0.16);
+  --shadow-3: 0 2px 6px rgba(20, 20, 20, 0.05), 0 32px 64px -32px rgba(20, 20, 20, 0.28);
 
   /* 动效：一条曲线贯穿全站 */
   --ease: cubic-bezier(0.16, 1, 0.3, 1);

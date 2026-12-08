@@ -89,7 +89,7 @@ export function EvidenceDrawer({ card, video, open, onClose }: EvidenceDrawerPro
         </div>
 
         <div className="stack">
-          <p className="note-body">{card.user_explanation ?? card.explanation}</p>
+          <p className="drawer-text">{card.user_explanation ?? card.explanation}</p>
 
           {card.evidence.length === 0 && <p className="muted">这张卡片没有可展示的字幕片段。</p>}
 

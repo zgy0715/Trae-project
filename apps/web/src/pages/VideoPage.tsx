@@ -74,12 +74,12 @@ const CARD_TYPE_LABELS: Record<LearningCard["type"], string> = {
 };
 
 const ERROR_LABELS: Record<string, string> = {
-  LLM_NOT_CONFIGURED: "尚未配置模型密钥。请在 server/.env 设置 DEEPSEEK_API_KEY 后重新解析。",
-  LLM_TIMEOUT: "模型响应超时，可以重试一次。",
-  LLM_HTTP_ERROR: "模型服务暂时不可用，请稍后重试。",
-  JSON_INVALID: "模型输出格式异常，自动修复一次后仍然失败。",
+  LLM_NOT_CONFIGURED: "服务端还没有配置模型密钥。",
+  LLM_TIMEOUT: "模型响应超时，可以再试一次。",
+  LLM_HTTP_ERROR: "模型服务暂时不可用。",
+  JSON_INVALID: "模型输出格式异常。",
   EVIDENCE_INVALID: "生成的章节或卡片证据不足，本次结果没有发布。",
-  TRANSCRIPT_TOO_LONG: "字幕超过 2 万字，请拆分视频或使用较短分 P。",
+  TRANSCRIPT_TOO_LONG: "字幕超过 2 万字，请换较短的视频。",
   SUBTITLE_NOT_FOUND: "这个视频还没有可用字幕。",
   INTERNAL_ERROR: "解析任务遇到未预期错误，请重试。",
 };
@@ -109,7 +109,9 @@ function toMarkdown(learning: LearningResult): string {
   lines.push(`- 原始视频：${video.original_url}`);
   lines.push(`- 分 P：${partLabel(video.part_number)}`);
   if (learning.analysis) {
-    lines.push(`- 解析时间：${new Date(learning.analysis.published_at ?? learning.analysis.created_at).toLocaleString("zh-CN")}`);
+    lines.push(
+      `- 解析时间：${new Date(learning.analysis.published_at ?? learning.analysis.created_at).toLocaleString("zh-CN")}`,
+    );
     lines.push(`- 模型：${learning.analysis.model}（${learning.analysis.pipeline_version}）`);
   }
   lines.push("");
@@ -156,9 +158,7 @@ function toMarkdown(learning: LearningResult): string {
         lines.push(`> 备注：${card.user_note}`, "");
       }
       card.evidence.forEach((segment) => {
-        lines.push(
-          `> 证据 ${formatRange(segment.start_seconds, segment.end_seconds)}：${segment.text}`,
-        );
+        lines.push(`> 证据 ${formatRange(segment.start_seconds, segment.end_seconds)}：${segment.text}`);
       });
       lines.push("");
     });
@@ -177,68 +177,74 @@ interface CardNoteProps {
 }
 
 function CardNote({ card, videoUrl, onStar, onHide, onEdit, onEvidence }: CardNoteProps) {
-  const shown = card.evidence.slice(0, 2);
-  const extra = card.evidence.length - shown.length;
+  const [open, setOpen] = useState(false);
+  const first = card.evidence[0];
 
   return (
-    <article className="note" id={`card-${card.id}`}>
-      <div className={`note-type is-${card.type}`}>{CARD_TYPE_LABELS[card.type]}</div>
-      <div>
-        <h3 className="note-title">{card.user_title ?? card.title}</h3>
-        <p className="note-body">{card.user_explanation ?? card.explanation}</p>
+    <article className="card" id={`card-${card.id}`}>
+      <header className="card-head">
+        <span className={`card-type is-${card.type}`}>{CARD_TYPE_LABELS[card.type]}</span>
+        <span className="spacer" />
+        <button
+          type="button"
+          className={`icon-btn${card.starred ? " is-on" : ""}`}
+          aria-label={card.starred ? "取消收藏" : "收藏"}
+          aria-pressed={card.starred}
+          onClick={() => onStar(card)}
+        >
+          <StarIcon filled={card.starred} />
+        </button>
+        <button type="button" className="icon-btn" aria-label="编辑卡片" onClick={() => onEdit(card)}>
+          <EditIcon />
+        </button>
+      </header>
 
-        {card.key_points.length > 0 && (
-          <ul className="note-points">
-            {card.key_points.map((point) => (
-              <li key={point}>{point}</li>
-            ))}
-          </ul>
-        )}
+      <h3 className="card-title">{card.user_title ?? card.title}</h3>
+      <p className="card-text">{card.user_explanation ?? card.explanation}</p>
+      {card.user_note && <p className="card-note">备注：{card.user_note}</p>}
 
-        {card.user_note && <p className="note-user">备注：{card.user_note}</p>}
-
-        {shown.length > 0 && (
-          <div className="evidence-list" style={{ marginTop: "0.75rem" }}>
-            {shown.map((segment) => (
-              <div className="quote" key={segment.segment_id}>
-                <p className="quote-text">{segment.text}</p>
-                <a
-                  className="quote-meta"
-                  href={originalUrlAt(videoUrl, segment.start_seconds)}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <ExternalIcon />
-                  {formatRange(segment.start_seconds, segment.end_seconds)} · 回到原视频
-                </a>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="note-foot">
-          <button
-            type="button"
-            className={`icon-btn${card.starred ? " is-on" : ""}`}
-            aria-label={card.starred ? "取消收藏" : "收藏"}
-            aria-pressed={card.starred}
-            onClick={() => onStar(card)}
+      <footer className="card-foot">
+        {first && (
+          <a
+            className="evidence-chip"
+            href={originalUrlAt(videoUrl, first.start_seconds)}
+            target="_blank"
+            rel="noreferrer"
           >
-            <StarIcon filled={card.starred} />
+            <ExternalIcon />
+            {formatRange(first.start_seconds, first.end_seconds)}
+          </a>
+        )}
+        {card.evidence.length > 1 && (
+          <button type="button" className="evidence-chip" onClick={() => setOpen((value) => !value)}>
+            {open ? "收起证据" : `+${card.evidence.length - 1} 段证据`}
           </button>
-          <button type="button" className="btn btn-quiet btn-sm" onClick={() => onEdit(card)}>
-            <EditIcon />
-            编辑
-          </button>
-          <button type="button" className="btn btn-quiet btn-sm" onClick={() => onEvidence(card)}>
-            全部证据{extra > 0 ? `（+${extra}）` : ""}
-          </button>
-          <span className="spacer" />
-          <button type="button" className="btn btn-quiet btn-sm" onClick={() => onHide(card)}>
-            隐藏
-          </button>
+        )}
+        <button type="button" className="btn btn-quiet btn-sm" onClick={() => onEvidence(card)}>
+          全部证据
+        </button>
+        <span className="spacer" />
+        <button type="button" className="btn btn-quiet btn-sm" onClick={() => onHide(card)}>
+          隐藏
+        </button>
+      </footer>
+
+      {open && (
+        <div className="card-evidence">
+          {card.evidence.map((segment) => (
+            <a
+              key={segment.segment_id}
+              className="quote"
+              href={originalUrlAt(videoUrl, segment.start_seconds)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <span className="mono">{formatRange(segment.start_seconds, segment.end_seconds)}</span>
+              <span>{segment.text}</span>
+            </a>
+          ))}
         </div>
-      </div>
+      )}
     </article>
   );
 }
@@ -270,6 +276,7 @@ export function VideoPage({ videoId }: VideoPageProps) {
   const [kbNotice, setKbNotice] = useState<string | null>(null);
   const [kbError, setKbError] = useState<string | null>(null);
   const [kbMenuOpen, setKbMenuOpen] = useState(false);
+  const [chapter, setChapter] = useState(0);
   const [searchTick, setSearchTick] = useState(0);
   const closeTimer = useRef<number | null>(null);
   const handledTickRef = useRef<number | null>(null);
@@ -482,11 +489,7 @@ export function VideoPage({ videoId }: VideoPageProps) {
         ? { ...previous, cards: previous.cards.filter((item) => item.id !== card.id) }
         : previous,
     );
-    rememberHiddenCard({
-      cardId: card.id,
-      videoId,
-      title: card.user_title ?? card.title,
-    });
+    rememberHiddenCard({ cardId: card.id, videoId, title: card.user_title ?? card.title });
     try {
       await patchCard(card.id, { status: "hidden" });
     } catch (caught) {
@@ -602,31 +605,6 @@ export function VideoPage({ videoId }: VideoPageProps) {
     return () => window.clearTimeout(timer);
   }, [learning, searchTick]);
 
-  const scrollTo = (id: string) => {
-    const element = document.getElementById(id);
-    if (!element) {
-      return;
-    }
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    element.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
-  };
-
-  const jumpToChapter = (chapter: Chapter) => {
-    if (!learning) {
-      return;
-    }
-    const segmentIds = new Set(chapter.evidence.map((item) => item.segment_id));
-    const target = learning.cards.find((card) =>
-      card.evidence.some((item) => segmentIds.has(item.segment_id)),
-    );
-    const element = document.getElementById(target ? `card-${target.id}` : "cards");
-    if (!element) {
-      return;
-    }
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    element.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
-  };
-
   const availableKbs = useMemo(
     () => allKbs.filter((kb) => !memberships.some((member) => member.id === kb.id)),
     [allKbs, memberships],
@@ -664,9 +642,11 @@ export function VideoPage({ videoId }: VideoPageProps) {
   const detailed = learning.detailed_summary;
   const cards = learning.cards;
   const currentStageIndex = job?.stage ? STAGE_ORDER.indexOf(job.stage) : -1;
-  const duration = detailed.chapters.length
-    ? Math.max(...detailed.chapters.map((chapter) => chapter.end_seconds))
-    : null;
+  const chapters = detailed.chapters;
+  const duration = chapters.length
+    ? Math.max(...chapters.map((item) => item.end_seconds))
+    : 0;
+  const activeChapter: Chapter | undefined = chapters[chapter] ?? chapters[0];
 
   return (
     <div>
@@ -677,405 +657,360 @@ export function VideoPage({ videoId }: VideoPageProps) {
           <span>{learning.video.title}</span>
         </nav>
 
-        <h1 className="h1">{learning.video.title}</h1>
+        <div className="page-head-row">
+          <h1 className="h1">{learning.video.title}</h1>
+          {learning.analysis && (
+            <div className="row">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() =>
+                  download(
+                    `${learning.video.title}.md`,
+                    toMarkdown(learning),
+                    "text/markdown;charset=utf-8",
+                  )
+                }
+              >
+                <DownloadIcon />
+                导出
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => void startAnalysis()}
+                disabled={busy || analyzing}
+              >
+                <RefreshIcon />
+                重新解析
+              </button>
+            </div>
+          )}
+        </div>
 
-        <div className="vrow-meta">
-          <span>{partLabel(learning.video.part_number)}</span>
-          <span>{segmentCount > 0 ? `${segmentCount} 段字幕` : "尚无字幕"}</span>
-          {duration ? <span>约 {formatClock(duration)}</span> : null}
+        <div className="meta-row">
+          <span className="tag">{partLabel(learning.video.part_number)}</span>
+          <span className="tag">{segmentCount > 0 ? `${segmentCount} 段字幕` : "尚无字幕"}</span>
+          {duration > 0 && <span className="tag">{formatClock(duration)}</span>}
           <a
-            className="row"
-            style={{ gap: "0.25rem", color: "var(--accent-ink)" }}
+            className="tag"
             href={learning.video.original_url}
             target="_blank"
             rel="noreferrer"
           >
-            原始视频
+            原视频
             <ExternalIcon />
           </a>
         </div>
-
-        {learning.analysis && (
-          <div className="row-wrap" style={{ marginTop: "0.25rem" }}>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() =>
-                download(
-                  `${learning.video.title}.md`,
-                  toMarkdown(learning),
-                  "text/markdown;charset=utf-8",
-                )
-              }
-            >
-              <DownloadIcon />
-              导出 Markdown
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() =>
-                download(
-                  `${learning.video.title}.json`,
-                  JSON.stringify(learning, null, 2),
-                  "application/json;charset=utf-8",
-                )
-              }
-            >
-              <DownloadIcon />
-              导出 JSON
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => void startAnalysis()}
-              disabled={busy || analyzing}
-            >
-              <RefreshIcon />
-              重新解析
-            </button>
-          </div>
-        )}
       </header>
 
       <ErrorBar message={kbError} onDismiss={() => setKbError(null)} />
       <NoticeBar message={kbNotice} onDismiss={() => setKbNotice(null)} />
       <ErrorBar message={actionError} onDismiss={() => setActionError(null)} />
 
-      <div className="detail">
-        <div className="detail-main">
-          {analyzing && (
-            <section className="job" aria-live="polite">
-              <div className="row">
-                <h2 className="h2">正在解析这个视频</h2>
-                <span className="spacer" />
-                <span className="inline-note">
-                  {typeof job?.progress === "number"
-                    ? `约 ${Math.round(job.progress * 100)}%`
-                    : "进度准备中"}
-                  {job ? ` · 已用时 ${formatElapsed(elapsedSeconds)}` : ""}
-                </span>
-              </div>
-              <div
-                className="progress"
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={
-                  typeof job?.progress === "number" ? Math.round(job.progress * 100) : undefined
-                }
+      {analyzing && (
+        <section className="lead" aria-live="polite">
+          <div className="row">
+            <h2 className="h2">正在解析</h2>
+            <span className="spacer" />
+            <span className="inline-note">
+              {typeof job?.progress === "number" ? `${Math.round(job.progress * 100)}%` : "准备中"}
+              {job ? ` · ${formatElapsed(elapsedSeconds)}` : ""}
+            </span>
+          </div>
+          <div
+            className="progress"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={
+              typeof job?.progress === "number" ? Math.round(job.progress * 100) : undefined
+            }
+          >
+            <span
+              style={{
+                transform: `scaleX(${
+                  typeof job?.progress === "number" ? Math.max(0.04, job.progress) : 0.04
+                })`,
+              }}
+            />
+          </div>
+          <ul className="job-stages">
+            {STAGE_ORDER.map((stage, index) => (
+              <li
+                key={stage}
+                className={`job-stage${
+                  index < currentStageIndex
+                    ? " is-done"
+                    : index === currentStageIndex
+                      ? " is-current"
+                      : ""
+                }`}
               >
-                <span
-                  style={{
-                    transform: `scaleX(${
-                      typeof job?.progress === "number" ? Math.max(0.04, job.progress) : 0.04
-                    })`,
-                  }}
-                />
-              </div>
-              <ul className="job-stages">
-                {STAGE_ORDER.map((stage, index) => (
-                  <li
-                    key={stage}
-                    className={`job-stage${
-                      index < currentStageIndex
-                        ? " is-done"
-                        : index === currentStageIndex
-                          ? " is-current"
-                          : ""
-                    }`}
-                  >
-                    {STAGE_LABELS[stage]}
-                  </li>
-                ))}
-              </ul>
-              <p className="inline-note">全程只用已入库的字幕片段，结果会带证据。</p>
-            </section>
-          )}
+                {STAGE_LABELS[stage]}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-          {!analyzing && failed && (
-            <section className="job" role="alert">
-              <h2 className="h2">解析没有完成</h2>
-              <p className="job-error">{friendlyError(job)}</p>
-              {job?.error?.code && <p className="inline-note">错误代码：{job.error.code}</p>}
-              <div className="row">
-                {job && job.attempts < job.max_attempts ? (
-                  <button type="button" className="btn" onClick={() => void retry()} disabled={busy}>
-                    {busy ? "正在重试" : "重试"}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => void startAnalysis()}
-                    disabled={busy}
-                  >
-                    {busy ? "正在创建" : "重新解析"}
-                  </button>
+      {!analyzing && failed && (
+        <section className="lead" role="alert">
+          <h2 className="h2">解析没有完成</h2>
+          <p className="job-error">{friendlyError(job)}</p>
+          <div className="row">
+            {job && job.attempts < job.max_attempts ? (
+              <button type="button" className="btn" onClick={() => void retry()} disabled={busy}>
+                {busy ? "正在重试" : "重试"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => void startAnalysis()}
+                disabled={busy}
+              >
+                {busy ? "正在创建" : "重新解析"}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
+      {!analyzing && !failed && !learning.analysis && (
+        <section className="lead">
+          <h2 className="h2">{hasSubtitle ? "还没有解析这个视频" : "这个视频还没有字幕"}</h2>
+          <p className="inline-note">
+            {hasSubtitle
+              ? "从字幕里整理速览、章节和要点卡片，通常需要几十秒。每张卡片都会保留可回跳的字幕证据。"
+              : "在 B 站视频页用插件保存字幕后，再回到这里开始解析。"}
+          </p>
+          {hasSubtitle && (
+            <div className="row">
+              <button
+                type="button"
+                className="btn btn-lg"
+                onClick={() => void startAnalysis()}
+                disabled={busy}
+              >
+                {busy ? "正在创建" : "开始解析"}
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {!analyzing && !failed && learning.analysis && (
+        <div className="detail">
+          <div className="detail-main">
+            {quick && (
+              <section className="lead" id="quick">
+                <p className="eyebrow">速览</p>
+                <p className="lead-headline">{quick.headline}</p>
+                {quick.bullets.length > 0 && (
+                  <ul className="lead-bullets">
+                    {quick.bullets.map((bullet) => (
+                      <li key={bullet}>{bullet}</li>
+                    ))}
+                  </ul>
                 )}
-              </div>
-            </section>
-          )}
-
-          {!analyzing && !failed && !learning.analysis && (
-            <section className="job">
-              <h2 className="h2">
-                {hasSubtitle ? "还没有解析这个视频" : "这个视频还没有字幕"}
-              </h2>
-              <p className="inline-note">
-                {hasSubtitle
-                  ? "从字幕里整理速览、章节和要点卡片，通常需要几十秒。每张卡片都会保留可回跳的字幕证据。"
-                  : "在 B 站视频页用插件保存字幕后，再回到这里开始解析。"}
-              </p>
-              {hasSubtitle && (
-                <div className="row">
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => void startAnalysis()}
-                    disabled={busy}
-                  >
-                    {busy ? "正在创建" : "开始解析"}
-                  </button>
-                </div>
-              )}
-            </section>
-          )}
-
-          {!analyzing && !failed && learning.analysis && (
-            <>
-              {quick && (
-                <section className="block" id="quick">
-                  <div className="block-head">
-                    <h2 className="h2">速览</h2>
+                {quick.key_terms.length > 0 && (
+                  <div className="row-wrap">
+                    {quick.key_terms.map((term) => (
+                      <span className="tag" key={term}>
+                        {term}
+                      </span>
+                    ))}
                   </div>
-                  <div className="quick">
-                    <p className="quick-headline">{quick.headline}</p>
-                    {quick.bullets.length > 0 && (
-                      <ul className="quick-bullets">
-                        {quick.bullets.map((bullet) => (
-                          <li key={bullet}>{bullet}</li>
-                        ))}
-                      </ul>
-                    )}
-                    {quick.key_terms.length > 0 && (
-                      <div className="row-wrap">
-                        {quick.key_terms.map((term) => (
-                          <span className="tag" key={term}>
-                            {term}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </section>
-              )}
+                )}
+              </section>
+            )}
 
+            {chapters.length > 0 && (
               <section className="block" id="chapters">
                 <div className="block-head">
                   <h2 className="h2">章节</h2>
-                  <span className="block-count">{detailed.chapters.length} 节</span>
+                  <span className="block-count">{chapters.length} 节</span>
                 </div>
-                {detailed.overview && (
-                  <p className="lede" style={{ marginBottom: "1rem" }}>
-                    {detailed.overview}
-                  </p>
-                )}
-                {detailed.chapters.length > 0 ? (
-                  <ol className="chapters">
-                    {detailed.chapters.map((chapter) => (
-                      <li className="chapter" key={chapter.index}>
-                        <span className="chapter-time mono">
-                          {formatClock(chapter.start_seconds)}
+
+                <div className="timeline" role="tablist" aria-label="章节">
+                  {chapters.map((item, index) => {
+                    const width = duration
+                      ? Math.max(6, ((item.end_seconds - item.start_seconds) / duration) * 100)
+                      : 100 / chapters.length;
+                    return (
+                      <button
+                        key={item.index}
+                        type="button"
+                        role="tab"
+                        aria-selected={index === chapter}
+                        className={`timeline-seg${index === chapter ? " is-active" : ""}`}
+                        style={{ width: `${width}%` }}
+                        onClick={() => setChapter(index)}
+                        title={item.title}
+                      >
+                        <span className="timeline-time mono">
+                          {formatClock(item.start_seconds)}
                         </span>
-                        <div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {activeChapter && (
+                  <div className="chapter-card" key={activeChapter.index}>
+                    <div className="row">
+                      <span className="mono muted">
+                        {formatRange(activeChapter.start_seconds, activeChapter.end_seconds)}
+                      </span>
+                      <span className="spacer" />
+                      <a
+                        className="btn btn-ghost btn-sm"
+                        href={originalUrlAt(
+                          learning.video.original_url,
+                          activeChapter.start_seconds,
+                        )}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <ExternalIcon />
+                        在 B 站打开这一段
+                      </a>
+                    </div>
+                    <h3 className="chapter-title">{activeChapter.title}</h3>
+                    <p className="chapter-summary">{activeChapter.summary}</p>
+                  </div>
+                )}
+              </section>
+            )}
+
+            <section className="block" id="cards">
+              <div className="block-head">
+                <h2 className="h2">要点卡片</h2>
+                <span className="block-count">{cards.length} 张</span>
+              </div>
+              {cards.length === 0 ? (
+                <p className="muted">暂时没有可展示的卡片，可能都已被隐藏。</p>
+              ) : (
+                <div className="cards">
+                  {cards.map((card) => (
+                    <CardNote
+                      key={card.id}
+                      card={card}
+                      videoUrl={learning.video.original_url}
+                      onStar={(item) => void toggleStar(item)}
+                      onHide={(item) => void hideCard(item)}
+                      onEdit={openEdit}
+                      onEvidence={openDrawer}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {learning.warnings.length > 0 && (
+              <details className="block">
+                <summary className="inline-note" style={{ cursor: "pointer" }}>
+                  有 {learning.warnings.length} 条内容因证据不足被忽略
+                </summary>
+                <ul className="stack" style={{ marginTop: "0.75rem" }}>
+                  {learning.warnings.map((warning) => (
+                    <li className="inline-note" key={warning}>
+                      {warning}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+
+            <section className="block" id="qa">
+              <QaPanel scope={{ type: "video", ids: [videoId] }} title="问这个视频" />
+            </section>
+          </div>
+
+          <aside className="detail-side">
+            <div className="panel">
+              <p className="panel-title">知识库</p>
+              {memberships.length > 0 ? (
+                <div className="row-wrap" style={{ marginBottom: "0.75rem" }}>
+                  {memberships.map((kb) => (
+                    <Link className="tag is-active" key={kb.id} to={`/knowledge/${kb.id}`}>
+                      {kb.name}
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p className="inline-note" style={{ marginBottom: "0.75rem" }}>
+                  还没有加入任何知识库。
+                </p>
+              )}
+
+              {allKbs.length > 0 && (
+                <div className="menu">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setKbMenuOpen((value) => !value)}
+                    aria-expanded={kbMenuOpen}
+                  >
+                    <PlusIcon />
+                    加入知识库
+                  </button>
+                  {kbMenuOpen && (
+                    <div className="menu-list">
+                      {availableKbs.length === 0 ? (
+                        <p className="inline-note" style={{ padding: "0.5rem 0.625rem" }}>
+                          已经加入所有知识库。
+                        </p>
+                      ) : (
+                        availableKbs.map((kb) => (
                           <button
                             type="button"
-                            className="chapter-title"
-                            onClick={() => jumpToChapter(chapter)}
-                            title="跳到相关卡片"
+                            className="menu-item"
+                            key={kb.id}
+                            onClick={() => void addToKb(kb)}
+                            disabled={kbBusy === kb.id}
                           >
-                            {chapter.title}
+                            <span>{kb.name}</span>
+                            <span className="spacer" />
+                            <span className="muted">
+                              {kbBusy === kb.id ? "正在加入" : `${kb.video_count} 个视频`}
+                            </span>
                           </button>
-                          <p className="chapter-summary">{chapter.summary}</p>
-                          <a
-                            className="quote-meta"
-                            href={originalUrlAt(learning.video.original_url, chapter.start_seconds)}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            <ExternalIcon />
-                            在 B 站打开这一段
-                          </a>
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p className="muted">这次解析没有生成可展示的章节。</p>
-                )}
-              </section>
-
-              <section className="block" id="cards">
-                <div className="block-head">
-                  <h2 className="h2">要点卡片</h2>
-                  <span className="block-count">{cards.length} 张</span>
+                        ))
+                      )}
+                    </div>
+                  )}
                 </div>
-                {cards.length === 0 ? (
-                  <p className="muted">暂时没有可展示的卡片，可能都已被隐藏。</p>
-                ) : (
-                  <div className="notes">
-                    {cards.map((card) => (
-                      <CardNote
-                        key={card.id}
-                        card={card}
-                        videoUrl={learning.video.original_url}
-                        onStar={(item) => void toggleStar(item)}
-                        onHide={(item) => void hideCard(item)}
-                        onEdit={openEdit}
-                        onEvidence={openDrawer}
-                      />
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              {learning.warnings.length > 0 && (
-                <details className="block">
-                  <summary className="inline-note" style={{ cursor: "pointer" }}>
-                    有 {learning.warnings.length} 条内容因证据不足被忽略
-                  </summary>
-                  <ul className="stack" style={{ marginTop: "0.75rem" }}>
-                    {learning.warnings.map((warning) => (
-                      <li className="inline-note" key={warning}>
-                        {warning}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
               )}
-
-              <section className="block" id="qa">
-                <QaPanel scope={{ type: "video", ids: [videoId] }} title="问这个视频" />
-              </section>
-            </>
-          )}
-        </div>
-
-        <aside className="detail-side">
-          <div className="panel">
-            <p className="panel-title">知识库</p>
-            {memberships.length > 0 ? (
-              <div className="row-wrap" style={{ marginBottom: "0.75rem" }}>
-                {memberships.map((kb) => (
-                  <Link className="tag is-active" key={kb.id} to={`/knowledge/${kb.id}`}>
-                    {kb.name}
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <p className="inline-note" style={{ marginBottom: "0.75rem" }}>
-                还没有加入任何知识库。
-              </p>
-            )}
-
-            {allKbs.length > 0 && (
-              <div className="menu">
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => setKbMenuOpen((value) => !value)}
-                  aria-expanded={kbMenuOpen}
-                >
-                  <PlusIcon />
-                  加入知识库
-                </button>
-                {kbMenuOpen && (
-                  <div className="menu-list">
-                    {availableKbs.length === 0 ? (
-                      <p className="inline-note" style={{ padding: "0.5rem 0.625rem" }}>
-                        已经加入所有知识库。
-                      </p>
-                    ) : (
-                      availableKbs.map((kb) => (
-                        <button
-                          type="button"
-                          className="menu-item"
-                          key={kb.id}
-                          onClick={() => void addToKb(kb)}
-                          disabled={kbBusy === kb.id}
-                        >
-                          <span>{kb.name}</span>
-                          <span className="spacer" />
-                          <span className="muted">
-                            {kbBusy === kb.id ? "正在加入" : `${kb.video_count} 个视频`}
-                          </span>
-                        </button>
-                      ))
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {learning.analysis && (
-            <div className="panel">
-              <p className="panel-title">本页</p>
-              <div className="stack" style={{ gap: "0.25rem" }}>
-                {quick && (
-                  <button type="button" className="menu-item" onClick={() => scrollTo("quick")}>
-                    速览
-                  </button>
-                )}
-                <button type="button" className="menu-item" onClick={() => scrollTo("chapters")}>
-                  章节
-                </button>
-                <button type="button" className="menu-item" onClick={() => scrollTo("cards")}>
-                  要点卡片
-                </button>
-                <button type="button" className="menu-item" onClick={() => scrollTo("qa")}>
-                  提问
-                </button>
-              </div>
             </div>
-          )}
 
-          <div className="panel">
-            <p className="panel-title">解析信息</p>
-            <dl className="kv">
-              <div>
-                <dt>字幕</dt>
-                <dd>{latestTrack ? `${latestTrack.file_name}` : "无"}</dd>
-              </div>
-              <div>
-                <dt>片段</dt>
-                <dd>{segmentCount} 段</dd>
-              </div>
-              {learning.analysis && (
-                <>
-                  <div>
-                    <dt>模型</dt>
-                    <dd>{learning.analysis.model}</dd>
-                  </div>
-                  <div>
-                    <dt>流水线</dt>
-                    <dd>{learning.analysis.pipeline_version}</dd>
-                  </div>
-                  <div>
-                    <dt>发布于</dt>
-                    <dd>
-                      {new Date(
-                        learning.analysis.published_at ?? learning.analysis.created_at,
-                      ).toLocaleString("zh-CN", { hour12: false })}
-                    </dd>
-                  </div>
-                </>
-              )}
-            </dl>
-          </div>
-        </aside>
-      </div>
+            <details className="panel">
+              <summary className="panel-title" style={{ cursor: "pointer", marginBottom: 0 }}>
+                解析信息
+              </summary>
+              <dl className="kv" style={{ marginTop: "0.75rem" }}>
+                <div>
+                  <dt>字幕</dt>
+                  <dd>{latestTrack ? latestTrack.file_name : "无"}</dd>
+                </div>
+                <div>
+                  <dt>片段</dt>
+                  <dd>{segmentCount} 段</dd>
+                </div>
+                <div>
+                  <dt>模型</dt>
+                  <dd>{learning.analysis?.model ?? "—"}</dd>
+                </div>
+                <div>
+                  <dt>流水线</dt>
+                  <dd>{learning.analysis?.pipeline_version ?? "—"}</dd>
+                </div>
+              </dl>
+            </details>
+          </aside>
+        </div>
+      )}
 
       <EvidenceDrawer
         card={drawerCard}

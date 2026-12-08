@@ -147,7 +147,10 @@ export function LibraryPage() {
   const [videos, setVideos] = useState<VideoListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => {
+    const raw = new URLSearchParams(window.location.search).get("q");
+    return raw ?? "";
+  });
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const sequence = useRef(0);
