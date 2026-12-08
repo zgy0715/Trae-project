@@ -11,6 +11,8 @@ import type {
 import {
   ApiRequestError,
   deleteKnowledgeBase,
+  exportKnowledgeBaseJson,
+  exportKnowledgeBaseMarkdown,
   getCardEvidence,
   getKnowledgeBase,
   removeVideoFromKnowledgeBase,
@@ -22,7 +24,7 @@ import { EvidenceDrawer } from "../components/EvidenceDrawer";
 import { KnowledgeGraph } from "../components/KnowledgeGraph";
 import { QaPanel } from "../components/QaPanel";
 import { SkeletonBlock } from "../components/Skeleton";
-import { ChevronIcon, EditIcon, TrashIcon } from "../components/icons";
+import { ChevronIcon, DownloadIcon, EditIcon, TrashIcon } from "../components/icons";
 import { errorMessage, partLabel } from "../lib/format";
 import { Link, navigate } from "../router";
 
@@ -58,6 +60,8 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
   const [graphOpen, setGraphOpen] = useState(false);
   const [graphNotice, setGraphNotice] = useState<string | null>(null);
   const graphCloseTimer = useRef<number | null>(null);
+  const [exportConfirm, setExportConfirm] = useState<"markdown" | "json" | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -135,6 +139,36 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
       setError(errorMessage(caught));
     } finally {
       setRemoving(null);
+    }
+  };
+
+  const handleExportMarkdown = () => {
+    setExportConfirm("markdown");
+  };
+
+  const handleExportJson = () => {
+    setExportConfirm("json");
+  };
+
+  const handleConfirmExport = async () => {
+    if (exportConfirm === null || !kb) {
+      return;
+    }
+    setExporting(true);
+    setError(null);
+    try {
+      const filename = `${kb.name}.${exportConfirm === "json" ? "json" : "md"}`;
+      const blob =
+        exportConfirm === "json"
+          ? await exportKnowledgeBaseJson(kbId)
+          : await exportKnowledgeBaseMarkdown(kbId);
+      triggerDownload(blob, filename);
+      setNotice(`已导出 ${exportConfirm === "json" ? "JSON" : "Markdown"} 文件。`);
+      setExportConfirm(null);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -230,10 +264,28 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
 
         <div className="page-head-row">
           <h1 className="h1">{kb.name}</h1>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={openRename}>
-            <EditIcon />
-            编辑
-          </button>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => void handleExportMarkdown()}
+            >
+              <DownloadIcon />
+              Markdown
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => void handleExportJson()}
+            >
+              <DownloadIcon />
+              JSON
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={openRename}>
+              <EditIcon />
+              编辑
+            </button>
+          </div>
           {deleteConfirm ? (
             <>
               <button
@@ -437,6 +489,38 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
         </form>
       </Dialog>
 
+      <Dialog
+        open={exportConfirm !== null}
+        title="导出确认"
+        onClose={() => setExportConfirm(null)}
+      >
+        <div className="stack">
+          <p className="muted">
+            导出将下载当前知识库的完整数据，包括视频、卡片、证据和概念关系。
+          </p>
+          <p className="muted">
+            文件将保存为 <strong>{exportConfirm === "json" ? "JSON" : "Markdown"}</strong> 格式。
+          </p>
+          <div className="row" style={{ justifyContent: "flex-end" }}>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => setExportConfirm(null)}
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => void handleConfirmExport()}
+              disabled={exporting}
+            >
+              {exporting ? "导出中" : "确认导出"}
+            </button>
+          </div>
+        </div>
+      </Dialog>
+
       <EvidenceDrawer
         card={graphCard}
         video={graphVideo}
@@ -445,4 +529,18 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
       />
     </div>
   );
+}
+
+function triggerDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  try {
+    anchor.click();
+  } finally {
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
+  }
 }

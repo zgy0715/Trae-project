@@ -349,3 +349,33 @@ export function revokeExtensionToken(tokenId: string) {
     method: "DELETE",
   });
 }
+
+async function requestBlob(path: string): Promise<Blob> {
+  const response = await fetch(path, { credentials: "same-origin" });
+  if (!response.ok) {
+    let code = "HTTP_ERROR";
+    let message = `HTTP ${response.status}`;
+    try {
+      const body = (await response.json()) as {
+        error?: { code?: string; message?: string };
+      };
+      code = body?.error?.code ?? code;
+      message = body?.error?.message ?? message;
+      if (response.status === 401) {
+        notifyUnauthorized(code);
+      }
+    } catch {
+      // 非 JSON 错误体，保留默认信息。
+    }
+    throw new ApiRequestError(code, message, response.status);
+  }
+  return response.blob();
+}
+
+export function exportKnowledgeBaseMarkdown(kbId: string) {
+  return requestBlob(`/api/v1/knowledge-bases/${encodeURIComponent(kbId)}/export/markdown`);
+}
+
+export function exportKnowledgeBaseJson(kbId: string) {
+  return requestBlob(`/api/v1/knowledge-bases/${encodeURIComponent(kbId)}/export/json`);
+}

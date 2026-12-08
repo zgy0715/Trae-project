@@ -4,6 +4,10 @@ import type { ExtensionInfo, VideoContext } from "@knowflow/contracts";
 
 import { pageObservationSignature, readPageObservation } from "../adapters/bilibili-dom";
 import { createBilibiliAdapter } from "../adapters/bilibili";
+import {
+  detectSubtitleAvailability,
+  type SubtitleAvailability,
+} from "../adapters/bilibili-subtitle";
 import type { IdentityResolution } from "../adapters/types";
 import { VideoContextSession } from "../lib/video-context-session";
 import {
@@ -116,6 +120,9 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
   const [draftState, setDraftState] = useState<SubtitleDraftState>(() =>
     draftController.getState(),
   );
+  // TV-05 保底路径：只检测页面字幕入口是否可见，供用户判断要不要改走上传。
+  const [subtitleAvailability, setSubtitleAvailability] =
+    useState<SubtitleAvailability>(() => detectSubtitleAvailability());
   const [seekResult, setSeekResult] = useState<LocalSeekResult | null>(null);
   const [seekPending, setSeekPending] = useState(false);
   const [seekHistory, setSeekHistory] = useState<LocalSeekResult[]>([]);
@@ -140,6 +147,17 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
     const unsubscribe = draftController.subscribe(setDraftState);
     return unsubscribe;
   }, [draftController]);
+
+  useEffect(() => {
+    setSubtitleAvailability(detectSubtitleAvailability());
+    const intervalId = window.setInterval(() => {
+      setSubtitleAvailability((previous) => {
+        const next = detectSubtitleAvailability();
+        return next.reason === previous.reason ? previous : next;
+      });
+    }, 2000);
+    return () => window.clearInterval(intervalId);
+  }, [context?.pageVideoKey]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -405,6 +423,9 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
 
             {!hasIdentity && (
               <p style={styles.errorText}>当前页面还没识别出视频，不能加载字幕。</p>
+            )}
+            {hasIdentity && !track && (
+              <p style={styles.note}>{subtitleAvailability.message}</p>
             )}
             {draftState.status === "parsing" && (
               <p style={styles.note}>正在解析 {draftState.fileName}…</p>

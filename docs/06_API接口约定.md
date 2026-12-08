@@ -512,6 +512,32 @@ X-KnowFlow-Client: extension/<version>
 
 跨库接受只建立连接；响应不得返回“已合并概念”。
 
+### 7.3 知识库导出
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/knowledge-bases/{kb_id}/export/markdown` | 下载 Markdown，`Content-Type: text/markdown; charset=utf-8` |
+| GET | `/knowledge-bases/{kb_id}/export/json` | 下载 JSON，`Content-Type: application/json; charset=utf-8` |
+
+两个接口都要求已登录且 `owner_id` 匹配（否则 404），响应带 `Content-Disposition: attachment; filename="<库名>.md|.json"`。
+
+导出内容固定包含：知识库元信息、视频列表（标题、`video_key`、原始 URL、分 P）、概念聚合、可见卡片（类型、标题、解释、关键词、星标、逐条证据的时间与所属视频）、概念关系（类型、来源 `deterministic|proposed`、审核状态）。
+
+- 不导出隐藏卡片（`status=hidden`）、密钥、Cookie、扩展令牌或内部路径。
+- 证据时间直接取 `transcript_segments.start/end_seconds`，不重新估算。
+- JSON 结构：
+
+```json
+{
+  "exported_at": "2026-12-08T10:00:00Z",
+  "knowledge_base": {"id": "uuid", "name": "计算机网络", "description": null},
+  "videos": [{"id": "uuid", "title": "TCP 拥塞控制", "video_key": "bilibili:BV...:1", "part_number": 1, "original_url": "https://www.bilibili.com/video/BV...", "analysis_status": "succeeded", "segment_count": 12}],
+  "concepts": [{"name": "拥塞控制", "card_count": 3, "video_count": 2}],
+  "cards": [{"id": "uuid", "type": "concept", "title": "拥塞窗口 cwnd", "explanation": "...", "key_points": ["..."], "starred": false, "evidence": [{"start_seconds": 20.0, "end_seconds": 30.0, "text": "...", "video_title": "TCP 拥塞控制", "original_url": "https://..."}]}],
+  "relations": [{"source_concept": "拥塞控制", "target_concept": "慢启动", "relation_type": "RELATED_TO", "origin": "proposed", "status": "proposed", "evidence_card_id": null}]
+}
+```
+
 ## 8. 问答接口
 
 | 方法 | 路径 | 说明 |

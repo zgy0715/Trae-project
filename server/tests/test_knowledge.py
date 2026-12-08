@@ -359,3 +359,102 @@ def test_empty_kb_graph_and_owner_filter(client, make_user, workspace) -> None:
     with bob:
         login(bob, "bob")
         assert bob.get(f"/api/v1/knowledge-bases/{kb_id}/graph").status_code == 404
+
+
+def test_export_markdown_and_json(client, workspace) -> None:
+    csrf = workspace["csrf"]
+    kb_id = create_kb(client, csrf, "计算机网络", "网络课程")
+    add_video(client, csrf, kb_id, workspace["dataset"]["tcp"]["video_id"])
+
+    markdown = client.get(f"/api/v1/knowledge-bases/{kb_id}/export/markdown")
+    assert markdown.status_code == 200
+    assert markdown.headers["content-type"].startswith("text/markdown")
+    assert "attachment" in markdown.headers["content-disposition"]
+    body = markdown.text
+    assert "# 计算机网络" in body
+    assert "TCP 拥塞控制" in body
+    assert "拥塞窗口 cwnd" in body
+    assert "#### 证据" in body
+
+    exported = client.get(f"/api/v1/knowledge-bases/{kb_id}/export/json")
+    assert exported.status_code == 200
+    assert exported.headers["content-type"].startswith("application/json")
+    payload = exported.json()
+    assert payload["knowledge_base"]["name"] == "计算机网络"
+    assert len(payload["videos"]) == 1
+    assert payload["videos"][0]["video_key"].startswith("bilibili:")
+    assert payload["cards"], "导出应包含可见卡片"
+    card = payload["cards"][0]
+    assert card["evidence"], "每张卡片应带证据"
+    evidence = card["evidence"][0]
+    assert evidence["video_title"] == "TCP 拥塞控制"
+    assert evidence["start_seconds"] < evidence["end_seconds"]
+    assert isinstance(payload["concepts"], list)
+    assert "relations" in payload
+
+
+def test_export_excludes_hidden_cards_and_foreign_kb(client, make_user, workspace) -> None:
+    csrf = workspace["csrf"]
+    kb_id = create_kb(client, csrf, "计算机网络")
+    add_video(client, csrf, kb_id, workspace["dataset"]["tcp"]["video_id"])
+
+    hidden_card_id = workspace["dataset"]["tcp"]["card_ids"][0]
+    patch = client.patch(
+        f"/api/v1/cards/{hidden_card_id}",
+        json={"status": "hidden"},
+        headers=web_headers(csrf),
+    )
+    assert patch.status_code == 200, patch.text
+
+    payload = client.get(f"/api/v1/knowledge-bases/{kb_id}/export/json").json()
+    exported_ids = {card["id"] for card in payload["cards"]}
+    assert hidden_card_id not in exported_ids
+    assert len(exported_ids) == len(workspace["dataset"]["tcp"]["card_ids"]) - 1
+
+    make_user("bob")
+    bob = client.__class__(client.app)
+    with bob:
+        login(bob, "bob")
+        assert (
+            bob.get(f"/api/v1/knowledge-bases/{kb_id}/export/json").status_code == 404
+        )
+        assert (
+            bob.get(f"/api/v1/knowledge-bases/{kb_id}/export/markdown").status_code
+            == 404
+        )
+
+
+SECRET_PATTERNS = (
+    "sk-",                 # 常见 API Key 前缀
+    "DEEPSEEK_API_KEY",
+    "knowflow_session",
+    "knowflow_csrf",
+    "Bearer ",
+)
+
+
+def test_export_contains_no_secrets_or_tokens(client, workspace) -> None:
+    csrf = workspace["csrf"]
+    kb_id = create_kb(client, csrf, "计算机网络")
+    add_video(client, csrf, kb_id, workspace["dataset"]["tcp"]["video_id"])
+
+    markdown = client.get(f"/api/v1/knowledge-bases/{kb_id}/export/markdown").text
+    exported_json = client.get(f"/api/v1/knowledge-bases/{kb_id}/export/json").text
+
+    for text, label in ((markdown, "markdown"), (exported_json, "json")):
+        for pattern in SECRET_PATTERNS:
+            assert pattern not in text, f"{label} 导出中出现了敏感标记：{pattern}"
+
+    payload = json.loads(exported_json)
+    assert "password" not in exported_json.lower()
+    assert "token" not in json.dumps(payload).lower()
+
+
+def test_export_markdown_names_subtitle_source(client, workspace) -> None:
+    csrf = workspace["csrf"]
+    kb_id = create_kb(client, csrf, "计算机网络")
+    add_video(client, csrf, kb_id, workspace["dataset"]["tcp"]["video_id"])
+
+    body = client.get(f"/api/v1/knowledge-bases/{kb_id}/export/markdown").text
+    assert "字幕来源：uploaded_srt" in body
+    assert "lesson-1.srt" in body
