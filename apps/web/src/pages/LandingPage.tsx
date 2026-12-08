@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { HScroll } from "../components/HScroll";
 import { Marquee } from "../components/Marquee";
 import { FormMock } from "../components/LandingMocks";
+import { ReplayCard } from "../components/ReplayCard";
 import { Reveal } from "../components/Reveal";
 import { VeilExpand } from "../components/VeilExpand";
 import {
@@ -204,42 +205,7 @@ export function LandingPage({ authed }: LandingPageProps) {
           </div>
 
           <div className="hero-visual" aria-hidden="false">
-            <div className="hero-float is-back" data-parallax="0.12">
-              <div className="float-head">
-                <span>章节</span>
-                <span className="mono">3 段</span>
-              </div>
-              <div className="float-timeline">
-                <span style={{ width: "28%" }} />
-                <span style={{ width: "22%" }} />
-                <span style={{ width: "34%" }} />
-              </div>
-              <div className="float-lines">
-                <i style={{ width: "72%" }} />
-                <i style={{ width: "48%" }} />
-              </div>
-            </div>
-
-            <div className="hero-float is-main" data-parallax="0.26">
-              <div className="float-head">
-                <span className="float-tag">要点</span>
-                <span className="mono">05:00 → 05:42</span>
-              </div>
-              <p className="float-title">先做能跑的最小版本</p>
-              <p className="float-quote">“我们前三个月只做一件事，把最小可用的东西跑起来。”</p>
-              <div className="float-foot">
-                <span className="float-chip">
-                  <PlayIcon />
-                  回到原画面
-                </span>
-                <span className="float-chip is-quiet">概念 · 最小可用</span>
-              </div>
-            </div>
-
-            <div className="hero-float is-note" data-parallax="0.4">
-              <SparkIcon />
-              证据来自第 42 段字幕
-            </div>
+            <ReplayCard />
           </div>
         </div>
       </section>

@@ -134,6 +134,25 @@ export function ChevronIcon({ className }: IconProps) {
   return base(<path d="M7.6 5.4L12.6 10l-5 4.6" />, className);
 }
 
+export function ToolIcon({ className }: IconProps) {
+  return base(
+    <>
+      <path d="M12.6 3.4a4.6 4.6 0 00-4 6.5L3.6 14.9a1.9 1.9 0 002.7 2.7l5-5a4.6 4.6 0 006.5-4l-2.6 2.6-2.7-.7-.7-2.7z" />
+    </>,
+    className,
+  );
+}
+
+export function LightIcon({ className }: IconProps) {
+  return base(
+    <>
+      <path d="M10 2.8a5 5 0 00-3 9v1.6h6V11.8a5 5 0 00-3-9z" />
+      <path d="M8 16.4h4M8.8 18h2.4" />
+    </>,
+    className,
+  );
+}
+
 export function CheckIcon({ className }: IconProps) {
   return base(<path d="M4.4 10.6l3.6 3.6 7.6-8" />, className);
 }
