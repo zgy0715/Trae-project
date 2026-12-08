@@ -186,7 +186,16 @@ export function GraphCanvas({ data, onNodeSelect, onEdgeSelect }: GraphCanvasPro
             return null;
           }
           const active = hoverId !== null && (edge.source === hoverId || edge.target === hoverId);
-          const opacity = hoverId ? (active ? 1 : 0.16) : edge.origin === "proposed" ? 0.55 : 0.35;
+          const isCrossKb = edge.type === "CROSS_KB";
+          const opacity = hoverId
+            ? active
+              ? 1
+              : 0.16
+            : isCrossKb
+              ? 0.85
+              : edge.origin === "proposed"
+                ? 0.55
+                : 0.35;
           return (
             <g key={edge.id} className="graph-edge">
               <line
@@ -194,9 +203,16 @@ export function GraphCanvas({ data, onNodeSelect, onEdgeSelect }: GraphCanvasPro
                 y1={from.y}
                 x2={to.x}
                 y2={to.y}
-                stroke={edge.origin === "proposed" ? "#9a6512" : "#3d382e"}
+                // 已接受的跨库连接用强调色实线，与同库内关系区分。
+                stroke={
+                  isCrossKb
+                    ? "#1d7a4a"
+                    : edge.origin === "proposed"
+                      ? "#9a6512"
+                      : "#3d382e"
+                }
                 strokeOpacity={opacity}
-                strokeWidth={active ? 1.4 : 0.9}
+                strokeWidth={active || isCrossKb ? 1.6 : 0.9}
                 strokeDasharray={edge.origin === "proposed" ? "5 5" : undefined}
               />
               <line

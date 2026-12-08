@@ -14,6 +14,7 @@ from hashlib import sha256
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..core.errors import ApiError, not_found
@@ -29,7 +30,9 @@ from ..models import (
 )
 from .knowledge import (
     build_concepts,
+    concept_node_id,
     get_owned_kb,
+    graph_data,
     load_kb_cards,
 )
 
@@ -145,8 +148,24 @@ def generate_candidates(
             score=float(min(len(left_concepts[key]), len(right_concepts[key]))),
             status="pending",
         )
+        # 用保存点隔离单条候选：并发下唯一约束冲突只回滚这一条，已插入的候选不受影响。
+        savepoint = db.begin_nested()
         db.add(link)
-        db.flush()
+        try:
+            db.flush()
+            savepoint.commit()
+        except IntegrityError:
+            savepoint.rollback()
+            existing = db.scalar(
+                select(CrossKbLink).where(
+                    CrossKbLink.owner_id == owner_id,
+                    CrossKbLink.candidate_key == candidate_key,
+                )
+            )
+            if existing is None:
+                raise
+            created.append(existing)
+            continue
         for side, evidence in (("left", left_evidence), ("right", right_evidence)):
             for card_id, segment in evidence:
                 db.add(
@@ -332,3 +351,95 @@ def review_link(
     link.review_note = (note or "").strip()[:500] or None
     link.reviewed_at = utcnow()
     return link
+
+
+def cross_kb_graph_data(
+    db: Session,
+    kbs: list[KnowledgeBase],
+    *,
+    types: set[str],
+    q: str = "",
+    limit: int = 60,
+) -> dict[str, Any]:
+    """合并两个知识库的 2D 图谱，并把已接受的跨库候选画成 CROSS_KB 边。
+
+    只有 `status=accepted` 的候选进入图谱：接受才建立连接，待审核/已拒绝不上图。
+    节点 id 只做去重合并，不重命名任何概念，也不把两侧概念合并成一个节点。
+    """
+    merged_nodes: dict[str, dict[str, Any]] = {}
+    merged_edges: dict[str, dict[str, Any]] = {}
+    for kb in kbs:
+        part = graph_data(db, kb, types=types, q=q, limit=limit)
+        for node in part["nodes"]:
+            merged_nodes.setdefault(node["id"], {**node, "kb_id": kb.id})
+        for edge in part["edges"]:
+            merged_edges.setdefault(edge["id"], edge)
+
+    if "concept" in types:
+        links = list(
+            db.scalars(
+                select(CrossKbLink).where(
+                    CrossKbLink.owner_id == kbs[0].owner_id,
+                    CrossKbLink.status == "accepted",
+                    CrossKbLink.kb_a_id.in_([kb.id for kb in kbs]),
+                    CrossKbLink.kb_b_id.in_([kb.id for kb in kbs]),
+                )
+            ).all()
+        )
+        for link in links:
+            source = concept_node_id(link.kb_a_id, link.left_ref)
+            target = concept_node_id(link.kb_b_id, link.right_ref)
+            if source not in merged_nodes or target not in merged_nodes:
+                # 概念被改名/移除或未通过 q 过滤时不上图，避免出现悬空边。
+                continue
+            evidence_ids = [
+                row.card_id
+                for row in db.scalars(
+                    select(CrossKbEvidence).where(
+                        CrossKbEvidence.link_id == link.id,
+                        CrossKbEvidence.card_id.is_not(None),
+                    )
+                ).all()
+                if row.card_id
+            ]
+            merged_edges[f"cross_kb:{link.id}"] = {
+                "id": f"cross_kb:{link.id}",
+                "source": source,
+                "target": target,
+                "type": "CROSS_KB",
+                "origin": "deterministic",
+                "status": "accepted",
+                "evidence_card_ids": evidence_ids,
+            }
+
+    nodes = list(merged_nodes.values())
+    edges = [
+        edge
+        for edge in merged_edges.values()
+        if edge["source"] in merged_nodes and edge["target"] in merged_nodes
+    ]
+    total_nodes = len(nodes)
+    limit = max(1, min(limit, 200))
+    truncated = total_nodes > limit
+    if truncated:
+        priority = {"video": 0, "concept": 1, "card": 2}
+        nodes.sort(
+            key=lambda node: (
+                priority.get(node["type"], 9),
+                -int(node.get("evidence_count", 0)),
+                str(node["label"]),
+            )
+        )
+        nodes = nodes[:limit]
+        kept = {node["id"] for node in nodes}
+        edges = [
+            edge for edge in edges if edge["source"] in kept and edge["target"] in kept
+        ]
+
+    return {
+        "nodes": nodes,
+        "edges": edges,
+        "truncated": truncated,
+        "total_nodes": total_nodes,
+        "limit": limit,
+    }

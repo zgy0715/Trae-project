@@ -457,7 +457,12 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
         />
       </section>
 
-      <CrossKbPanel kbId={kb.id} kbName={kb.name} />
+      <CrossKbPanel
+        kbId={kb.id}
+        kbName={kb.name}
+        onGraphNode={handleGraphNode}
+        onGraphEdge={handleGraphEdge}
+      />
 
       <Dialog open={renameOpen} title="编辑知识库" onClose={() => setRenameOpen(false)}>
         <form className="stack" onSubmit={handleRename}>

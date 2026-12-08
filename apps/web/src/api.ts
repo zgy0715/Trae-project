@@ -336,6 +336,25 @@ export function getKnowledgeGraph(
   );
 }
 
+/** 两库合并图谱：已接受的跨库候选以 CROSS_KB 边出现。 */
+export function getCrossKbGraph(
+  kbAId: string,
+  kbBId: string,
+  params: { types?: string; q?: string; limit?: number } = {},
+) {
+  const search = new URLSearchParams({ kb_a_id: kbAId, kb_b_id: kbBId });
+  if (params.types) {
+    search.set("types", params.types);
+  }
+  if (params.q) {
+    search.set("q", params.q);
+  }
+  if (params.limit !== undefined) {
+    search.set("limit", String(params.limit));
+  }
+  return requestData<GraphResult>(`/api/v1/cross-kb/graph?${search.toString()}`);
+}
+
 export function createPairingCode() {
   return requestData<PairingCode>("/api/v1/extension/pairing-codes", {
     method: "POST",

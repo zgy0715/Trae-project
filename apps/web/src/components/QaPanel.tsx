@@ -127,9 +127,14 @@ export function QaPanel({
                 <li key={citation.segment_id}>
                   <div className="qa-cite">
                     <span className="qa-cite-index">{citation.index}</span>
-                    {kbNames && citation.kb_id && kbNames[citation.kb_id] && (
-                      <span className="badge is-idle">{kbNames[citation.kb_id]}</span>
-                    )}
+                    {kbNames &&
+                      (citation.kb_ids ?? (citation.kb_id ? [citation.kb_id] : []))
+                        .filter((id) => kbNames[id])
+                        .map((id) => (
+                          <span className="badge is-idle" key={id}>
+                            {kbNames[id]}
+                          </span>
+                        ))}
                     <Link to={`/videos/${citation.video_id}?t=${Math.floor(citation.start_seconds)}`}>
                       {citation.video_title}
                     </Link>

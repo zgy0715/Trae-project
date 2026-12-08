@@ -8,14 +8,17 @@ from sqlalchemy.orm import Session
 
 from ..api.deps import AuthContext, get_auth_context, get_db_session, require_csrf
 from ..api.responses import envelope, json_response
+from ..core.errors import ApiError
 from ..services.auth import add_audit
 from ..services.cross_kb import (
+    cross_kb_graph_data,
     generate_candidates,
     get_link,
     link_payload,
     list_links,
     review_link,
 )
+from ..services.knowledge import get_owned_kb
 
 router = APIRouter(tags=["cross-kb"])
 
@@ -122,3 +125,29 @@ def post_cross_kb_review(
     )
     db.commit()
     return json_response(link_payload(db, link), request)
+
+
+@router.get("/cross-kb/graph")
+def get_cross_kb_graph(
+    request: Request,
+    kb_a_id: str,
+    kb_b_id: str,
+    types: str = "video,concept",
+    q: str = "",
+    limit: int = 60,
+    context: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db_session),
+) -> dict:
+    """两库合并图谱：已接受的跨库候选以 CROSS_KB 边呈现。"""
+    if kb_a_id == kb_b_id:
+        raise ApiError(400, "SCOPE_INVALID", "请选择两个不同的知识库。")
+    kbs = [
+        get_owned_kb(db, context.user.id, kb_a_id),
+        get_owned_kb(db, context.user.id, kb_b_id),
+    ]
+    requested = {item.strip() for item in types.split(",") if item.strip()}
+    allowed = {"video", "concept", "card"}
+    if not requested or not requested.issubset(allowed):
+        raise ApiError(400, "GRAPH_TYPES_INVALID", "图谱节点类型不合法。")
+    data = cross_kb_graph_data(db, kbs, types=requested, q=q, limit=limit)
+    return envelope(data, request)

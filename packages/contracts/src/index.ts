@@ -289,7 +289,10 @@ export interface QaCitation {
   index: number;
   segment_id: string;
   video_id: string;
+  /** 首个所属知识库，兼容旧字段。 */
   kb_id: string | null;
+  /** 该视频在本次范围内所属的全部知识库（共享视频会有多个）。 */
+  kb_ids: string[];
   video_title: string;
   part_key: string;
   start_seconds: number;
@@ -311,7 +314,8 @@ export interface QaResponse {
   suggested_topics: string[];
 }
 
-export type GraphNodeType = "video" | "concept" | "card";export type GraphOrigin = "deterministic" | "proposed";
+export type GraphNodeType = "video" | "concept" | "card";
+export type GraphOrigin = "deterministic" | "proposed";
 
 export interface GraphNode {
   id: string;
@@ -330,7 +334,8 @@ export interface GraphEdge {
   id: string;
   source: string;
   target: string;
-  type: "MENTIONS" | "EVIDENCED_BY" | "RELATED_TO" | "SHARED_CONCEPT";
+  /** CROSS_KB 只出现在两库合并图谱里，由已接受的跨库候选产生。 */
+  type: "MENTIONS" | "EVIDENCED_BY" | "RELATED_TO" | "SHARED_CONCEPT" | "CROSS_KB";
   origin: GraphOrigin;
   status: string;
   evidence_card_ids: string[];

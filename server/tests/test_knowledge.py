@@ -458,3 +458,56 @@ def test_export_markdown_names_subtitle_source(client, workspace) -> None:
     body = client.get(f"/api/v1/knowledge-bases/{kb_id}/export/markdown").text
     assert "字幕来源：uploaded_srt" in body
     assert "lesson-1.srt" in body
+
+
+def test_export_includes_guide_chapters_and_cross_kb_status(client, workspace) -> None:
+    csrf = workspace["csrf"]
+    kb_id = create_kb(client, csrf, "计算机网络")
+    add_video(client, csrf, kb_id, workspace["dataset"]["tcp"]["video_id"])
+
+    payload = client.get(f"/api/v1/knowledge-bases/{kb_id}/export/json").json()
+    video = payload["videos"][0]
+    assert video["quick_summary"]["headline"], "导出应包含快速总结"
+    assert video["quick_summary"]["key_terms"]
+    assert "overview" in video["detailed_summary"]
+    assert isinstance(video["detailed_summary"]["chapters"], list)
+    assert video["analysis"]["id"]
+    assert video["subtitle_source"]["type"] == "uploaded_srt"
+    assert payload["cross_kb_links"] == [], "没有跨库候选时为空列表，而不是缺字段"
+
+    markdown = client.get(f"/api/v1/knowledge-bases/{kb_id}/export/markdown").text
+    assert "## 导学与章节" in markdown
+    assert "**快速总结：**" in markdown
+
+
+def test_export_lists_cross_kb_review_status(client, workspace, make_user) -> None:
+    csrf = workspace["csrf"]
+    kb_a = create_kb(client, csrf, "计算机网络")
+    kb_b = create_kb(client, csrf, "操作系统")
+    add_video(client, csrf, kb_a, workspace["dataset"]["tcp"]["video_id"])
+    add_video(client, csrf, kb_b, workspace["dataset"]["os"]["video_id"])
+
+    generated = client.post(
+        "/api/v1/cross-kb/candidates",
+        json={"kb_a_id": kb_a, "kb_b_id": kb_b},
+        headers=web_headers(csrf),
+    )
+    assert generated.status_code == 201, generated.text
+    link_id = generated.json()["data"]["items"][0]["id"]
+    client.post(
+        f"/api/v1/cross-kb/links/{link_id}/review",
+        json={"status": "rejected", "review_note": "同词不同义"},
+        headers=web_headers(csrf),
+    )
+
+    payload = client.get(f"/api/v1/knowledge-bases/{kb_a}/export/json").json()
+    assert len(payload["cross_kb_links"]) == 1
+    link = payload["cross_kb_links"][0]
+    assert link["status"] == "rejected"
+    assert link["review_note"] == "同词不同义"
+    assert link["other_kb_name"] == "操作系统"
+    assert link["reviewed_at"]
+
+    markdown = client.get(f"/api/v1/knowledge-bases/{kb_a}/export/markdown").text
+    assert "## 跨库候选审核记录" in markdown
+    assert "状态：rejected" in markdown

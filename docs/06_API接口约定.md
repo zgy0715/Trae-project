@@ -520,10 +520,12 @@ X-KnowFlow-Client: extension/<version>
 | GET | `/cross-kb/links` | 参数 `kb_a_id`、`kb_b_id`（可无序）、`status`，返回 `{"items": [...]}` |
 | GET | `/cross-kb/links/{link_id}` | 单条候选与双侧证据 |
 | POST | `/cross-kb/links/{link_id}/review` | 请求体 `{"status","review_note"}`；状态仅 `accepted/rejected/later` |
+| GET | `/cross-kb/graph` | 两库合并图谱，参数 `kb_a_id`、`kb_b_id`、`types`、`q`、`limit`；已接受候选以 `CROSS_KB` 边出现 |
 
 - 只有规范化概念名完全相同且两侧都有真实字幕证据时才会产生候选（`match_method=normalized_name`），不做 LLM 猜测。
 - `status` 非法返回 `400 REVIEW_STATUS_INVALID`；同一 ID 传给两个库返回 `400 SCOPE_INVALID`；缺一侧证据时接受返回 `400 CROSS_KB_EVIDENCE_INCOMPLETE`。
-- 重新生成不会创建重复候选，也不会覆盖已有审核状态（尤其是 `rejected`）。
+- 重新生成不会创建重复候选，也不会覆盖已有审核状态（尤其是 `rejected`）。`GET /cross-kb/links` 仍返回已拒绝候选（便于改判），前端默认折叠它们。
+- `GET /cross-kb/graph` 只画出 `status=accepted` 的连接：待审核或已拒绝的候选不上图；概念仍是两侧各自的节点，不做合并。边 id 为 `cross_kb:{link_id}`，`type=CROSS_KB`，`origin=deterministic`，携带双侧卡片证据。
 
 候选响应：
 
@@ -554,7 +556,7 @@ X-KnowFlow-Client: extension/<version>
 
 两个接口都要求已登录且 `owner_id` 匹配（否则 404），响应带 `Content-Disposition: attachment; filename="<库名>.md|.json"`。
 
-导出内容固定包含：知识库元信息、视频列表（标题、`video_key`、原始 URL、分 P）、概念聚合、可见卡片（类型、标题、解释、关键词、星标、逐条证据的时间与所属视频）、概念关系（类型、来源 `deterministic|proposed`、审核状态）。
+导出内容固定包含：知识库元信息；视频列表（标题、`video_key`、原始 URL、分 P、字幕来源）；**导学（快速总结 + 详细总览 + 章节含时间区间）**；概念聚合；可见卡片（类型、标题、解释、关键词、星标、逐条证据的时间与所属视频）；概念关系（类型、来源 `deterministic|proposed`、审核状态）；**跨库候选审核记录（对方库名、概念、状态、备注、审核时间）**。Markdown 中对应 `## 导学与章节` 与 `## 跨库候选审核记录` 两节。
 
 - 不导出隐藏卡片（`status=hidden`）、密钥、Cookie、扩展令牌或内部路径。
 - 证据时间直接取 `transcript_segments.start/end_seconds`，不重新估算。
@@ -597,9 +599,9 @@ X-KnowFlow-Client: extension/<version>
 
 `scope.type` 支持 `video`（一个视频）、`kb`（一个知识库）与 `kb_pair`（两个不同知识库）；范围为空、ID 数量不对、两个 ID 相同或不属于当前用户返回 `400 SCOPE_INVALID`。问题超过 500 字返回 `400 QUESTION_TOO_LONG`。
 
-`kb_pair` 会分别检索两个库的成员视频，合并成一个证据包；每条引用都带所属库的 `kb_id`，前端据此标注来源库。会话重建时 `thread_id` 的 `scope_type` 与 `scope_ids` 必须与请求完全一致（含顺序），否则 `400 SCOPE_INVALID`。
+`kb_pair` 会分别检索两个库的成员视频，合并成一个证据包；每条引用带 `kb_id`（首个所属库，兼容旧字段）与 `kb_ids`（该视频在本次范围内所属的全部库）。同一视频同时在两库时 `kb_ids` 有两项，前端会显示两个库徽标。会话重建时 `thread_id` 的 `scope_type` 与 `scope_ids` 必须与请求完全一致（含顺序），否则 `400 SCOPE_INVALID`。
 
-真实模型通道会在响应后写一条 `llm_calls` 审计行（`qa_thread_id` 指向本次会话，`purpose=qa`，含 `prompt_hash`、`prompt_version=qa-v1`、`raw_response`、`parse_attempts`、token 用量与耗时）；`LLM_PROVIDER=fake` 不写审计。审计行不通过 API 暴露。
+真实模型通道会在响应后（无论成功或失败）写一条 `llm_calls` 审计行（`qa_thread_id` 指向本次会话，`purpose=qa`，含 `prompt_hash`、`prompt_version=qa-v1`、`raw_response`（多轮以 `---` 分隔拼接）、`parse_attempts`、两轮累加的 token 用量、耗时，失败时 `params_json.error_code` 记录错误码）；`LLM_PROVIDER=fake` 不写审计。审计行不通过 API 暴露。
 
 成功响应：
 
@@ -614,6 +616,7 @@ X-KnowFlow-Client: extension/<version>
         "segment_id": "uuid",
         "video_id": "uuid",
         "kb_id": "uuid",
+        "kb_ids": ["uuid"],
         "video_title": "TCP 拥塞控制",
         "part_key": "1",
         "start_seconds": 20.0,

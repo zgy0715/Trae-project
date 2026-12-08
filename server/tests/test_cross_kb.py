@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.models import CrossKbEvidence, CrossKbLink, KnowledgeBase, utcnow
 
@@ -210,3 +210,113 @@ def test_accept_requires_both_sides(workspace) -> None:
     )
     assert result.status_code == 400
     assert result.json()["error"]["code"] == "CROSS_KB_EVIDENCE_INCOMPLETE"
+
+
+def test_accepted_link_appears_as_cross_kb_edge_in_graph(workspace) -> None:
+    client = workspace["client"]
+    data = generate(client, workspace["csrf"], workspace["kb_a"], workspace["kb_b"])
+    link = data["items"][0]
+
+    before = client.get(
+        "/api/v1/cross-kb/graph",
+        params={"kb_a_id": workspace["kb_a"], "kb_b_id": workspace["kb_b"]},
+    )
+    assert before.status_code == 200, before.text
+    assert not [
+        edge for edge in before.json()["data"]["edges"] if edge["type"] == "CROSS_KB"
+    ], "待审核候选不得进入图谱"
+
+    accepted = client.post(
+        f"/api/v1/cross-kb/links/{link['id']}/review",
+        json={"status": "accepted"},
+        headers=web_headers(workspace["csrf"]),
+    )
+    assert accepted.status_code == 200
+
+    after = client.get(
+        "/api/v1/cross-kb/graph",
+        params={"kb_a_id": workspace["kb_a"], "kb_b_id": workspace["kb_b"]},
+    ).json()["data"]
+    cross_edges = [edge for edge in after["edges"] if edge["type"] == "CROSS_KB"]
+    assert len(cross_edges) == 1, "接受后的候选应成为一条 CROSS_KB 边"
+    edge = cross_edges[0]
+    node_ids = {node["id"] for node in after["nodes"]}
+    assert edge["source"] in node_ids and edge["target"] in node_ids
+    assert edge["source"] != edge["target"], "两个概念仍是各自节点，不合并"
+    assert edge["origin"] == "deterministic"
+    assert edge["status"] == "accepted"
+    assert edge["evidence_card_ids"], "跨库边应带双侧卡片证据"
+
+    # 两库视频都能在同一张图里出现
+    video_labels = {
+        node["label"] for node in after["nodes"] if node["type"] == "video"
+    }
+    assert {"TCP 拥塞控制", "操作系统进程与线程"} <= video_labels
+
+
+def test_rejected_link_does_not_appear_in_graph(workspace) -> None:
+    client = workspace["client"]
+    data = generate(client, workspace["csrf"], workspace["kb_a"], workspace["kb_b"])
+    link = data["items"][0]
+    client.post(
+        f"/api/v1/cross-kb/links/{link['id']}/review",
+        json={"status": "rejected"},
+        headers=web_headers(workspace["csrf"]),
+    )
+    graph = client.get(
+        "/api/v1/cross-kb/graph",
+        params={"kb_a_id": workspace["kb_a"], "kb_b_id": workspace["kb_b"]},
+    ).json()["data"]
+    assert not [edge for edge in graph["edges"] if edge["type"] == "CROSS_KB"]
+
+
+def test_cross_graph_validates_scope_and_owner(client, make_user, workspace) -> None:
+    same = client.get(
+        "/api/v1/cross-kb/graph",
+        params={"kb_a_id": workspace["kb_a"], "kb_b_id": workspace["kb_a"]},
+    )
+    assert same.status_code == 400
+    assert same.json()["error"]["code"] == "SCOPE_INVALID"
+
+    bad_type = client.get(
+        "/api/v1/cross-kb/graph",
+        params={
+            "kb_a_id": workspace["kb_a"],
+            "kb_b_id": workspace["kb_b"],
+            "types": "universe",
+        },
+    )
+    assert bad_type.status_code == 400
+
+    make_user("bob")
+    bob = client.__class__(client.app)
+    with bob:
+        login(bob, "bob")
+        assert (
+            bob.get(
+                "/api/v1/cross-kb/graph",
+                params={"kb_a_id": workspace["kb_a"], "kb_b_id": workspace["kb_b"]},
+            ).status_code
+            == 404
+        )
+
+
+def test_concurrent_generation_does_not_raise(workspace) -> None:
+    """同一候选键被重复插入时走保存点回滚，而不是 500。"""
+    from app.services.cross_kb import generate_candidates
+
+    client = workspace["client"]
+    generate(client, workspace["csrf"], workspace["kb_a"], workspace["kb_b"])
+
+    with workspace["app"].state.session_factory() as db:
+        again = generate_candidates(
+            db, workspace["user"].id, workspace["kb_a"], workspace["kb_b"]
+        )
+        db.commit()
+        assert again, "已存在的候选应被复用"
+        count = db.scalar(
+            select(func.count()).select_from(CrossKbLink).where(
+                CrossKbLink.owner_id == workspace["user"].id
+            )
+        )
+    assert count == len(again), "不得插入重复候选"

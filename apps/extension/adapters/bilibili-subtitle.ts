@@ -1,7 +1,7 @@
 /**
  * B 站页面可见字幕：Spike 结论与降级实现（TV-05）。
  *
- * Spike 结论（2026-12-08，见 bilibili-subtitle.spike.md）：
+ * Spike 结论（2026-12-08，记录见 docs/14_技术验证记录.md 的 TV-05 小节）：
  * - B 站字幕来自 `x/player/v2?bvid=&cid=`，返回 `subtitle.list[]`，其中 `url`
  *   指向 `.json` 字幕文件（不是 SRT/VTT）。
  * - 构造该请求必须先拿到 `cid`；而 CID 获取在 TV-02 中仍是未实现项
@@ -74,6 +74,48 @@ function findAny(root: ParentNode, selectors: string[]): HTMLElement | null {
 }
 
 /**
+ * 元素是否真的可见。
+ *
+ * B 站的播放器控件和字幕面板常驻 DOM、靠 class/样式隐藏，只看 querySelector
+ * 命中会把“隐藏的面板”误报成“已打开”。这里同时检查隐藏属性、内联样式与
+ * 计算样式；在无布局环境（测试）里 getComputedStyle 不可用时回退为“按可见处理”。
+ */
+export function isElementVisible(element: Element | null): boolean {
+  if (!element) {
+    return false;
+  }
+  if (typeof element.hasAttribute === "function") {
+    if (element.hasAttribute("hidden")) {
+      return false;
+    }
+    if (element.getAttribute?.("aria-hidden") === "true") {
+      return false;
+    }
+  }
+  const inline = (element as HTMLElement).style;
+  if (inline) {
+    if (inline.display === "none" || inline.visibility === "hidden") {
+      return false;
+    }
+    if (inline.opacity !== "" && Number(inline.opacity) === 0) {
+      return false;
+    }
+  }
+  const view = element.ownerDocument?.defaultView;
+  if (!view || typeof view.getComputedStyle !== "function") {
+    return true;
+  }
+  const computed = view.getComputedStyle(element);
+  if (computed.display === "none" || computed.visibility === "hidden") {
+    return false;
+  }
+  if (computed.opacity !== "" && Number(computed.opacity) === 0) {
+    return false;
+  }
+  return true;
+}
+
+/**
  * 检测当前页面字幕入口与面板状态。
  *
  * 只读 DOM，不发网络请求，不改动播放器；找不到入口时如实说明，供 UI
@@ -84,6 +126,7 @@ export function detectSubtitleAvailability(
 ): SubtitleAvailability {
   const entry = findAny(root, SUBTITLE_ENTRY_SELECTORS);
   const panel = findAny(root, SUBTITLE_PANEL_SELECTORS);
+  const panelVisible = isElementVisible(panel);
 
   if (!entry) {
     return {
@@ -93,7 +136,7 @@ export function detectSubtitleAvailability(
       message: "页面没有检测到字幕入口。若该视频有字幕，也可以上传 SRT/VTT 继续。",
     };
   }
-  if (panel) {
+  if (panelVisible) {
     return {
       entryVisible: true,
       panelVisible: true,
@@ -105,7 +148,9 @@ export function detectSubtitleAvailability(
     entryVisible: true,
     panelVisible: false,
     reason: "button_found_panel_closed",
-    message: "检测到字幕入口，但字幕面板未打开；可以先在播放器里开启字幕确认内容。",
+    message: panel
+      ? "检测到字幕入口，但字幕面板当前是隐藏状态；可以在播放器里开启字幕确认内容。"
+      : "检测到字幕入口，但字幕面板未打开；可以先在播放器里开启字幕确认内容。",
   };
 }
 

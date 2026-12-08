@@ -57,7 +57,12 @@ class EvidenceItem:
     text: str
     card_title: str
     concepts: list[str]
+    # 该视频所属的全部范围内知识库；双库问答中同一视频可能同时属于两库。
+    kb_ids: list[str] | None = None
     _score: int = 0
+
+    def kb_ids_or_empty(self) -> list[str]:
+        return list(self.kb_ids or [])
 
 
 @dataclass
@@ -73,6 +78,7 @@ class QaAnswer:
     prompt_version: str | None = None
     parse_attempts: int = 1
     latency_ms: int | None = None
+    error_code: str | None = None
 
 
 class QaClient(Protocol):
@@ -141,6 +147,20 @@ def build_qa_user_prompt(question: str, pack: list[EvidenceItem]) -> str:
     )
 
 
+class QaLlmError(LlmError):
+    """带审计信息的问答失败：即使最终失败，调用记录仍要能落库。"""
+
+    def __init__(
+        self,
+        code: str,
+        detail: str,
+        *,
+        audit: dict[str, Any],
+    ) -> None:
+        super().__init__(code, detail)
+        self.audit = audit
+
+
 class DeepSeekQaClient:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -158,6 +178,11 @@ class DeepSeekQaClient:
         prompt_hash = sha256(f"{QA_SYSTEM}\n{user}".encode("utf-8")).hexdigest()
         parse_attempts = 1
         started = time.monotonic()
+        # 两轮调用的原始响应与 token 都要保留并累加，不能只记最后一轮。
+        raw_responses: list[str] = []
+        prompt_tokens = 0
+        completion_tokens = 0
+
         result = self.client.chat_json(
             system=QA_SYSTEM,
             user=user,
@@ -165,6 +190,11 @@ class DeepSeekQaClient:
             max_tokens=QA_MAX_TOKENS,
             temperature=QA_TEMPERATURE,
         )
+        raw_responses.append(result.raw)
+        prompt_tokens += result.prompt_tokens or 0
+        completion_tokens += result.completion_tokens or 0
+
+        payload: Any = None
         try:
             payload = json.loads(result.content)
         except ValueError as first_error:
@@ -181,41 +211,83 @@ class DeepSeekQaClient:
                 max_tokens=QA_MAX_TOKENS,
                 temperature=QA_TEMPERATURE,
             )
+            raw_responses.append(repaired.raw)
+            prompt_tokens += repaired.prompt_tokens or 0
+            completion_tokens += repaired.completion_tokens or 0
+            # 修复轮的 prompt 与首次不同，哈希以实际送入的修复 prompt 为准。
+            prompt_hash = sha256(
+                f"{QA_SYSTEM}\n{repair_user}".encode("utf-8")
+            ).hexdigest()
             try:
                 payload = json.loads(repaired.content)
-                result = repaired
-                # 修复轮的 prompt 与首次不同，哈希以实际送入的修复 prompt 为准。
-                prompt_hash = sha256(
-                    f"{QA_SYSTEM}\n{repair_user}".encode("utf-8")
-                ).hexdigest()
             except ValueError as second_error:
-                raise LlmError(
-                    "JSON_INVALID", f"问答模型输出不是合法 JSON：{second_error}"
+                raise QaLlmError(
+                    "JSON_INVALID",
+                    f"问答模型输出不是合法 JSON：{second_error}",
+                    audit=self._audit(
+                        raw_responses,
+                        prompt_hash,
+                        parse_attempts,
+                        prompt_tokens,
+                        completion_tokens,
+                        started,
+                        "JSON_INVALID",
+                    ),
                 ) from second_error
-        latency_ms = int((time.monotonic() - started) * 1000)
-        audit = {
-            "raw_response": result.raw,
-            "prompt_hash": prompt_hash,
-            "prompt_version": QA_PROMPT_VERSION,
-            "parse_attempts": parse_attempts,
-            "latency_ms": latency_ms,
-        }
+
+        base_audit = self._audit(
+            raw_responses,
+            prompt_hash,
+            parse_attempts,
+            prompt_tokens,
+            completion_tokens,
+            started,
+            None,
+        )
         if not isinstance(payload, dict):
-            raise LlmError("JSON_INVALID", "问答模型输出不是 JSON 对象。")
+            raise QaLlmError(
+                "JSON_INVALID",
+                "问答模型输出不是 JSON 对象。",
+                audit={**base_audit, "error_code": "JSON_INVALID"},
+            )
         answer = payload.get("answer")
         citations = payload.get("citations")
         if not isinstance(answer, str) or not answer.strip():
-            raise LlmError("JSON_INVALID", "问答模型缺少 answer。")
+            raise QaLlmError(
+                "JSON_INVALID",
+                "问答模型缺少 answer。",
+                audit={**base_audit, "error_code": "JSON_INVALID"},
+            )
         if not isinstance(citations, list):
             citations = []
         return QaAnswer(
             answer=answer.strip(),
             citations=citations,
             model=self.model,
-            prompt_tokens=result.prompt_tokens,
-            completion_tokens=result.completion_tokens,
-            **audit,
+            **base_audit,
         )
+
+    @staticmethod
+    def _audit(
+        raw_responses: list[str],
+        prompt_hash: str,
+        parse_attempts: int,
+        prompt_tokens: int,
+        completion_tokens: int,
+        started: float,
+        error_code: str | None,
+    ) -> dict[str, Any]:
+        return {
+            # 多轮响应按顺序拼接，并用分隔符标明轮次，便于离线复现。
+            "raw_response": "\n---\n".join(raw_responses),
+            "prompt_hash": prompt_hash,
+            "prompt_version": QA_PROMPT_VERSION,
+            "parse_attempts": parse_attempts,
+            "prompt_tokens": prompt_tokens or None,
+            "completion_tokens": completion_tokens or None,
+            "latency_ms": int((time.monotonic() - started) * 1000),
+            "error_code": error_code,
+        }
 
 
 def build_qa_client(settings: Settings, override: QaClient | None = None) -> QaClient:
@@ -369,12 +441,12 @@ def build_evidence_pack(
     question: str,
     video_ids: list[str],
     kb_id: str | None = None,
-    kb_map: dict[str, str] | None = None,
+    kb_map: dict[str, list[str]] | None = None,
 ) -> list[EvidenceItem]:
     """按范围检索证据包。
 
-    `kb_id` 用于单库范围；`kb_map`（video_id → kb_id）用于双库范围，
-    让每条证据仍能标出它属于哪个库，引用校验也据此判断越界。
+    `kb_id` 用于单库范围；`kb_map`（video_id → 所属库列表）用于双库范围，
+    让每条证据仍能标出它属于哪些库，引用校验也据此判断越界。
     """
     if not video_ids:
         return []
@@ -439,16 +511,20 @@ def build_evidence_pack(
                 f"{segment.normalized_text} {card.title} {' '.join(concepts)}"
             )
             score = sum(1 for token in tokens if token in searchable)
+            if kb_map is not None:
+                # 双库范围：保留该视频所属的全部库，而不是只归给第一个库。
+                owned_kbs = kb_map.get(video.id) or []
+                primary_kb = owned_kbs[0] if owned_kbs else None
+            else:
+                primary_kb = kb_id or _first_kb_id(db, owner_id, video.id)
+                owned_kbs = [primary_kb] if primary_kb else []
             items.append(
                 EvidenceItem(
                     index=0,
                     segment_id=segment.id,
                     video_id=video.id,
-                    kb_id=(
-                        kb_map.get(video.id)
-                        if kb_map is not None
-                        else (kb_id or _first_kb_id(db, owner_id, video.id))
-                    ),
+                    kb_id=primary_kb,
+                    kb_ids=owned_kbs,
                     video_title=video.title,
                     part_key=video.part_key,
                     start_seconds=segment.start_seconds,
@@ -543,13 +619,13 @@ def _validate_citations(
             continue
         if item.video_id not in scope_video_ids:
             continue
-        if scope_kb_ids and item.kb_id not in scope_kb_ids:
+        if scope_kb_ids and not (set(item.kb_ids or []) & scope_kb_ids):
             continue
         if extra.get("segment_id") not in (None, item.segment_id):
             continue
         if extra.get("video_id") not in (None, item.video_id):
             continue
-        if extra.get("kb_id") not in (None, item.kb_id):
+        if extra.get("kb_id") not in (None, item.kb_id, *item.kb_ids_or_empty()):
             continue
         if extra.get("start_seconds") not in (None, item.start_seconds):
             continue
@@ -579,6 +655,7 @@ def _validate_citations(
                 "segment_id": item.segment_id,
                 "video_id": item.video_id,
                 "kb_id": item.kb_id,
+                "kb_ids": item.kb_ids_or_empty(),
                 "video_title": item.video_title,
                 "part_key": item.part_key,
                 "start_seconds": item.start_seconds,
@@ -587,6 +664,44 @@ def _validate_citations(
             }
         )
     return validated
+
+
+def _record_qa_llm_call(
+    db: Session,
+    *,
+    owner_id: str,
+    thread_id: str,
+    model: str,
+    payload: dict[str, Any],
+    evidence_count: int,
+) -> None:
+    """写一条问答模型调用审计；成功与失败共用，避免失败调用没有任何记录。"""
+    db.add(
+        LlmCall(
+            owner_id=owner_id,
+            job_id=None,
+            qa_thread_id=thread_id,
+            purpose="qa",
+            model=model,
+            prompt_version=payload.get("prompt_version") or QA_PROMPT_VERSION,
+            prompt_hash=payload.get("prompt_hash") or "",
+            params_json=json.dumps(
+                {
+                    "max_tokens": QA_MAX_TOKENS,
+                    "temperature": QA_TEMPERATURE,
+                    "evidence_count": evidence_count,
+                    "error_code": payload.get("error_code"),
+                },
+                ensure_ascii=False,
+            ),
+            raw_response=payload.get("raw_response") or "",
+            parse_attempts=int(payload.get("parse_attempts") or 1),
+            prompt_tokens=payload.get("prompt_tokens"),
+            completion_tokens=payload.get("completion_tokens"),
+            latency_ms=payload.get("latency_ms"),
+        )
+    )
+    db.flush()
 
 
 def run_qa(
@@ -645,10 +760,11 @@ def run_qa(
     # 双库范围：每个视频归属到请求顺序中第一个包含它的库，引用据此标注来源库。
     kb_map: dict[str, str] | None = None
     if len(kbs) > 1:
+        # 一个视频可以同时属于两个库；这里保留全部归属，避免引用只显示第一个库。
         kb_map = {}
         for kb in kbs:
             for video_id in member_video_ids(db, kb.id):
-                kb_map.setdefault(video_id, kb.id)
+                kb_map.setdefault(video_id, []).append(kb.id)
     pack = build_evidence_pack(
         db,
         owner_id=owner_id,
@@ -675,6 +791,27 @@ def run_qa(
                 question=clean_question, pack=pack, topics=topics
             )
         except LlmError as exc:
+            # 失败路径同样要留痕：模型已经返回过内容（或超时）也是审计事实。
+            audit = getattr(exc, "audit", None)
+            if audit is not None:
+                _record_qa_llm_call(
+                    db,
+                    owner_id=owner_id,
+                    thread_id=thread.id,
+                    model=qa_client.model,
+                    payload=audit,
+                    evidence_count=len(pack),
+                )
+                # 失败也要提交，否则审计行会随请求回滚而消失。
+                add_audit(
+                    db,
+                    owner_id,
+                    "qa.failed",
+                    "qa_thread",
+                    thread.id,
+                    {"code": exc.code, "evidence_count": len(pack)},
+                )
+                db.commit()
             raise ApiError(
                 503,
                 exc.code if exc.code in {"LLM_TIMEOUT", "LLM_HTTP_ERROR"} else "QA_GENERATION_FAILED",
@@ -682,30 +819,22 @@ def run_qa(
             ) from exc
         model = generated.model
         if generated.raw_response is not None:
-            # 真实模型通道：落一条可追溯的调用审计（提示哈希、原始响应、修复次数、用量）。
-            db.add(
-                LlmCall(
-                    owner_id=owner_id,
-                    job_id=None,
-                    qa_thread_id=thread.id,
-                    purpose="qa",
-                    model=generated.model,
-                    prompt_version=generated.prompt_version or QA_PROMPT_VERSION,
-                    prompt_hash=generated.prompt_hash or "",
-                    params_json=json.dumps(
-                        {
-                            "max_tokens": QA_MAX_TOKENS,
-                            "temperature": QA_TEMPERATURE,
-                            "evidence_count": len(pack),
-                        },
-                        ensure_ascii=False,
-                    ),
-                    raw_response=generated.raw_response,
-                    parse_attempts=generated.parse_attempts,
-                    prompt_tokens=generated.prompt_tokens,
-                    completion_tokens=generated.completion_tokens,
-                    latency_ms=generated.latency_ms,
-                )
+            _record_qa_llm_call(
+                db,
+                owner_id=owner_id,
+                thread_id=thread.id,
+                model=generated.model,
+                payload={
+                    "raw_response": generated.raw_response,
+                    "prompt_hash": generated.prompt_hash or "",
+                    "prompt_version": generated.prompt_version or QA_PROMPT_VERSION,
+                    "parse_attempts": generated.parse_attempts,
+                    "prompt_tokens": generated.prompt_tokens,
+                    "completion_tokens": generated.completion_tokens,
+                    "latency_ms": generated.latency_ms,
+                    "error_code": None,
+                },
+                evidence_count=len(pack),
             )
         citations = _validate_citations(
             db,

@@ -87,3 +87,43 @@ def pair_extension(client: TestClient, csrf: str) -> str:
     )
     assert paired.status_code == 201, paired.text
     return paired.json()["data"]["token"]
+
+
+@pytest.fixture
+def qa_workspace(client, make_user, app):
+    """单库问答上下文：一个用户 + 一个知识库（TCP 与 OS 两个视频）。"""
+    from kb_helpers import seed_dataset
+
+    user = make_user("alice")
+    csrf = login(client, "alice")
+    dataset = seed_dataset(app, user.id)
+    kb_id = _create_kb(client, csrf, "问答资料库")
+    _add_video(client, csrf, kb_id, dataset["tcp"]["video_id"])
+    _add_video(client, csrf, kb_id, dataset["os"]["video_id"])
+    return {
+        "client": client,
+        "app": app,
+        "csrf": csrf,
+        "user": user,
+        "dataset": dataset,
+        "kb_id": kb_id,
+    }
+
+
+def _create_kb(client: TestClient, csrf: str, name: str) -> str:
+    response = client.post(
+        "/api/v1/knowledge-bases",
+        json={"name": name},
+        headers=web_headers(csrf),
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["data"]["id"]
+
+
+def _add_video(client: TestClient, csrf: str, kb_id: str, video_id: str) -> None:
+    response = client.post(
+        f"/api/v1/knowledge-bases/{kb_id}/videos",
+        json={"video_id": video_id},
+        headers=web_headers(csrf),
+    )
+    assert response.status_code in (200, 201), response.text

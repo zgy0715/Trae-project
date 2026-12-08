@@ -4,6 +4,8 @@ import type {
   CrossKbLink,
   CrossKbSide,
   CrossKbStatus,
+  GraphEdge,
+  GraphNode,
   KnowledgeBaseSummary,
 } from "@knowflow/contracts";
 
@@ -13,6 +15,7 @@ import {
   listKnowledgeBases,
   reviewCrossKbLink,
 } from "../api";
+import { CrossKbGraph } from "./CrossKbGraph";
 import { QaPanel } from "./QaPanel";
 import { errorMessage, formatRange } from "../lib/format";
 
@@ -26,6 +29,8 @@ const STATUS_LABELS: Record<CrossKbStatus, string> = {
 interface CrossKbPanelProps {
   kbId: string;
   kbName: string;
+  onGraphNode?: (node: GraphNode) => void;
+  onGraphEdge?: (edge: GraphEdge) => void;
 }
 
 function SideEvidence({ side }: { side: CrossKbSide }) {
@@ -47,7 +52,12 @@ function SideEvidence({ side }: { side: CrossKbSide }) {
   );
 }
 
-export function CrossKbPanel({ kbId, kbName }: CrossKbPanelProps) {
+export function CrossKbPanel({
+  kbId,
+  kbName,
+  onGraphNode,
+  onGraphEdge,
+}: CrossKbPanelProps) {
   const [others, setOthers] = useState<KnowledgeBaseSummary[]>([]);
   const [targetKbId, setTargetKbId] = useState("");
   const [links, setLinks] = useState<CrossKbLink[]>([]);
@@ -55,6 +65,7 @@ export function CrossKbPanel({ kbId, kbName }: CrossKbPanelProps) {
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [showRejected, setShowRejected] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -134,6 +145,11 @@ export function CrossKbPanel({ kbId, kbName }: CrossKbPanelProps) {
 
   const targetName =
     others.find((item) => item.id === targetKbId)?.name ?? "另一个知识库";
+  // 拒绝过的候选默认折叠，避免反复打扰；需要改判时可以展开。
+  const rejected = links.filter((link) => link.status === "rejected");
+  const visibleLinks = showRejected
+    ? links
+    : links.filter((link) => link.status !== "rejected");
 
   return (
     <section className="block" id="kb-cross">
@@ -194,8 +210,20 @@ export function CrossKbPanel({ kbId, kbName }: CrossKbPanelProps) {
             <p className="muted">还没有候选。点「生成候选」比较这两个知识库。</p>
           )}
 
+          {rejected.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-quiet btn-sm"
+              onClick={() => setShowRejected((value) => !value)}
+            >
+              {showRejected
+                ? `隐藏已拒绝（${rejected.length}）`
+                : `显示已拒绝（${rejected.length}）`}
+            </button>
+          )}
+
           <div className="stack">
-            {links.map((link) => (
+            {visibleLinks.map((link) => (
               <article className="block" key={link.id} style={{ margin: 0 }}>
                 <div className="block-head">
                   <h3 className="h3">
@@ -253,26 +281,38 @@ export function CrossKbPanel({ kbId, kbName }: CrossKbPanelProps) {
             ))}
           </div>
 
-          {targetKbId && links.length > 0 && (
-            <div style={{ marginTop: "1.5rem" }}>
-              <QaPanel
-                scope={{ type: "kb_pair", ids: [kbId, targetKbId] }}
-                title={`问《${kbName}》+《${targetName}》`}
-                examples={[
-                  "这两个库里共同提到的概念，说法一致吗？",
-                  "两个库分别是怎么解释同一个概念的？",
-                  "哪一部分内容只在其中一个库里出现过？",
-                ]}
-                kbNames={{
-                  [kbId]: kbName,
-                  [targetKbId]: targetName,
-                }}
-              />
-            </div>
-          )}
-        </>
+          </>
       )}
 
+      {targetKbId && (
+        <CrossKbGraph
+          kbAId={kbId}
+          kbBId={targetKbId}
+          kbAName={kbName}
+          kbBName={targetName}
+          onNodeSelect={(node) => onGraphNode?.(node)}
+          onEdgeSelect={(edge) => onGraphEdge?.(edge)}
+        />
+      )}
+
+      {/* 双库问答与候选无关：没有同名概念时也要能问。 */}
+      {targetKbId && (
+        <div style={{ marginTop: "1.5rem" }}>
+          <QaPanel
+            scope={{ type: "kb_pair", ids: [kbId, targetKbId] }}
+            title={`问《${kbName}》+《${targetName}》`}
+            examples={[
+              "这两个库里共同提到的概念，说法一致吗？",
+              "两个库分别是怎么解释同一个概念的？",
+              "哪一部分内容只在其中一个库里出现过？",
+            ]}
+            kbNames={{
+              [kbId]: kbName,
+              [targetKbId]: targetName,
+            }}
+          />
+        </div>
+      )}
     </section>
   );
 }
