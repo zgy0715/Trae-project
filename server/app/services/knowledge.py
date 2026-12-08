@@ -559,10 +559,16 @@ def graph_data(
 
     video_evidence: dict[str, int] = {}
     video_cards: dict[str, int] = {}
+    video_card_ids: dict[str, list[str]] = {}
+    concept_card_ids: dict[str, list[str]] = {}
     for row in cards:
         video_id = row["video"].id
+        card_id = row["card"].id
         video_evidence[video_id] = video_evidence.get(video_id, 0) + row["evidence_count"]
         video_cards[video_id] = video_cards.get(video_id, 0) + 1
+        video_card_ids.setdefault(video_id, []).append(card_id)
+        for key, _display in row["concepts"]:
+            concept_card_ids.setdefault(key, []).append(card_id)
 
     nodes: list[dict[str, Any]] = []
     if "video" in types:
@@ -575,6 +581,7 @@ def graph_data(
                     "video_id": video.id,
                     "card_count": video_cards.get(video.id, 0),
                     "evidence_count": video_evidence.get(video.id, 0),
+                    "evidence_card_ids": video_card_ids.get(video.id, []),
                 }
             )
     if "concept" in types:
@@ -588,6 +595,7 @@ def graph_data(
                     "card_count": len(concept["card_ids"]),
                     "video_count": len(concept["video_ids"]),
                     "evidence_count": concept["evidence_count"],
+                    "evidence_card_ids": concept_card_ids.get(concept["key"], []),
                 }
             )
     if "card" in types:
@@ -601,6 +609,7 @@ def graph_data(
                     "card_id": card.id,
                     "video_id": row["video"].id,
                     "evidence_count": row["evidence_count"],
+                    "evidence_card_ids": [card.id],
                 }
             )
 

@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@antv/g6": "^5.1.1",
     "@knowflow/contracts": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -324,6 +324,7 @@ export interface GraphNode {
   card_count?: number;
   video_count?: number;
   evidence_count: number;
+  evidence_card_ids: string[];
 }
 
 export interface GraphEdge {

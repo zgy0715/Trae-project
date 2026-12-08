@@ -285,6 +285,9 @@ def test_graph_default_hides_cards_and_expand_adds_them(client, workspace) -> No
         node["type"] == "concept" and node["label"] == "资源分配" and node["video_count"] == 2
         for node in default["nodes"]
     )
+    shared = next(node for node in default["nodes"] if node.get("label") == "资源分配")
+    assert len(shared["evidence_card_ids"]) == 2
+    assert all(node["evidence_card_ids"] for node in default["nodes"])
     assert all(edge["origin"] == "deterministic" for edge in default["edges"])
     assert all(edge["evidence_card_ids"] for edge in default["edges"])
 

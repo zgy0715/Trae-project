@@ -483,9 +483,9 @@ X-KnowFlow-Client: extension/<version>
 {
   "data": {
     "nodes": [
-      {"id": "video:uuid", "type": "video", "label": "TCP 拥塞控制", "video_id": "uuid", "card_count": 5, "evidence_count": 10},
-      {"id": "concept:hash", "type": "concept", "label": "资源分配", "concept_key": "资源分配", "card_count": 2, "video_count": 2, "evidence_count": 3},
-      {"id": "card:uuid", "type": "card", "label": "拥塞窗口 cwnd", "card_id": "uuid", "video_id": "uuid", "evidence_count": 1}
+      {"id": "video:uuid", "type": "video", "label": "TCP 拥塞控制", "video_id": "uuid", "card_count": 5, "evidence_count": 10, "evidence_card_ids": ["uuid"]},
+      {"id": "concept:hash", "type": "concept", "label": "资源分配", "concept_key": "资源分配", "card_count": 2, "video_count": 2, "evidence_count": 3, "evidence_card_ids": ["uuid"]},
+      {"id": "card:uuid", "type": "card", "label": "拥塞窗口 cwnd", "card_id": "uuid", "video_id": "uuid", "evidence_count": 1, "evidence_card_ids": ["uuid"]}
     ],
     "edges": [
       {"id": "det:video:uuid:concept:hash", "source": "video:uuid", "target": "concept:hash", "type": "MENTIONS", "origin": "deterministic", "status": "active", "evidence_card_ids": ["uuid"]},

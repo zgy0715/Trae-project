@@ -1,20 +1,42 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 
-import type { KnowledgeBaseDetail } from "@knowflow/contracts";
+import type {
+  GraphEdge,
+  GraphNode,
+  KnowledgeBaseDetail,
+  LearningCard,
+  LearningVideo,
+} from "@knowflow/contracts";
 
 import {
   ApiRequestError,
   deleteKnowledgeBase,
+  getCardEvidence,
   getKnowledgeBase,
   removeVideoFromKnowledgeBase,
   updateKnowledgeBase,
 } from "../api";
 import { ErrorBar, NoticeBar } from "../components/Bars";
 import { Dialog } from "../components/Dialog";
+import { EvidenceDrawer } from "../components/EvidenceDrawer";
 import { QaPanel } from "../components/QaPanel";
 import { SkeletonBlock } from "../components/Skeleton";
 import { errorMessage, partLabel } from "../lib/format";
 import { Link, navigate } from "../router";
+
+const KnowledgeGraph = lazy(() =>
+  import("../components/KnowledgeGraph").then((module) => ({
+    default: module.KnowledgeGraph,
+  })),
+);
 
 const ANALYSIS_LABELS: Record<string, string> = {
   none: "未分析",
@@ -43,6 +65,11 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [graphCard, setGraphCard] = useState<LearningCard | null>(null);
+  const [graphVideo, setGraphVideo] = useState<LearningVideo | null>(null);
+  const [graphOpen, setGraphOpen] = useState(false);
+  const [graphNotice, setGraphNotice] = useState<string | null>(null);
+  const graphCloseTimer = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -122,6 +149,55 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
       setRemoving(null);
     }
   };
+
+  const openGraphEvidence = useCallback(async (cardId: string | undefined) => {
+    if (!cardId) {
+      setGraphNotice("待补充证据");
+      return;
+    }
+    try {
+      const snapshot = await getCardEvidence(cardId);
+      setGraphCard(snapshot.card);
+      setGraphVideo(snapshot.video);
+      setGraphOpen(true);
+      setGraphNotice(null);
+    } catch {
+      setGraphNotice("证据读取失败，请稍后重试。");
+    }
+  }, []);
+
+  const handleGraphNode = useCallback(
+    (node: GraphNode) => {
+      void openGraphEvidence(node.evidence_card_ids[0]);
+    },
+    [openGraphEvidence],
+  );
+
+  const handleGraphEdge = useCallback(
+    (edge: GraphEdge) => {
+      void openGraphEvidence(edge.evidence_card_ids[0]);
+    },
+    [openGraphEvidence],
+  );
+
+  const closeGraphDrawer = useCallback(() => {
+    setGraphOpen(false);
+    if (graphCloseTimer.current !== null) {
+      window.clearTimeout(graphCloseTimer.current);
+    }
+    graphCloseTimer.current = window.setTimeout(() => {
+      setGraphCard(null);
+      graphCloseTimer.current = null;
+    }, 240);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (graphCloseTimer.current !== null) {
+        window.clearTimeout(graphCloseTimer.current);
+      }
+    };
+  }, []);
 
   if (loading) {
     return (
@@ -297,13 +373,25 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
         </section>
 
         <div className="kb-side">
-          <section className="settings-card kb-side-card" aria-labelledby="kb-graph-title">
-            <h2 id="kb-graph-title">知识图谱</h2>
-            <p>2D 图谱视图正在接入；当前可以先用概念列表查看跨视频聚合。</p>
-            <div className="kb-graph-placeholder" aria-hidden="true">
-              视频 · 概念 · 卡片
-            </div>
-          </section>
+          <Suspense
+            fallback={
+              <div className="knowledge-graph" aria-busy="true">
+                <SkeletonBlock className="skeleton-line skeleton-line-title" />
+                <SkeletonBlock className="skeleton-line skeleton-line-sm" />
+              </div>
+            }
+          >
+            <KnowledgeGraph
+              kbId={kb.id}
+              onNodeSelect={handleGraphNode}
+              onEdgeSelect={handleGraphEdge}
+            />
+          </Suspense>
+          {graphNotice && (
+            <p className="graph-notice" role="status">
+              {graphNotice}
+            </p>
+          )}
 
           <QaPanel
             scope={{ type: "kb", ids: [kb.id] }}
@@ -346,6 +434,13 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
           </div>
         </form>
       </Dialog>
+
+      <EvidenceDrawer
+        card={graphCard}
+        video={graphVideo}
+        open={graphOpen}
+        onClose={closeGraphDrawer}
+      />
     </div>
   );
 }
