@@ -89,7 +89,8 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.15rem 0.5rem;
+  min-height: 2.25rem;
+  padding: 0 0.65rem;
   border-radius: var(--r-pill);
   border: 1px solid var(--line-2);
   background: transparent;
@@ -184,7 +185,7 @@
   position: relative;
   flex: 1;
   min-width: 0;
-  height: 1.9rem;
+  min-height: 2.25rem;
   padding: 0 0.35rem;
   border-radius: 0.35rem;
   background: var(--surface-2);
@@ -593,7 +594,10 @@ details.panel {
 }
 
 .segmented button {
-  padding: 0.3rem 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0 0.8rem;
   border-radius: var(--r-pill);
   font-size: 0.8125rem;
   color: var(--muted);
