@@ -61,6 +61,36 @@ def claim_job(session_factory) -> str | None:  # type: ignore[no-untyped-def]
         return candidate
 
 
+def recover_interrupted_jobs(session_factory) -> int:  # type: ignore[no-untyped-def]
+    """Worker 启动时接管上次进程遗留的 running 任务。"""
+    recovered = 0
+    with session_factory() as db:
+        jobs = list(
+            db.scalars(select(AnalysisJob).where(AnalysisJob.status == "running")).all()
+        )
+        for job in jobs:
+            job.stage = None
+            job.progress = None
+            job.started_at = None
+            job.next_attempt_at = None
+            if job.attempts < job.max_attempts:
+                job.status = "queued"
+                job.error_code = None
+                job.error_message = None
+                job.finished_at = None
+            else:
+                job.status = "failed"
+                job.error_code = "WORKER_INTERRUPTED"
+                job.error_message = "分析进程中断且已达到最大尝试次数，请重新提交分析。"
+                job.finished_at = utcnow()
+            recovered += 1
+        if jobs:
+            db.commit()
+    if recovered:
+        logger.warning("recovered interrupted jobs count=%s", recovered)
+    return recovered
+
+
 def run_pending(session_factory, settings: Settings) -> str | None:
     """抢占并执行一个任务；供 Worker 循环与测试复用。"""
     job_id = claim_job(session_factory)
@@ -75,6 +105,7 @@ def run_forever(settings: Settings) -> None:
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     engine = create_db_engine(settings.resolved_database_url)
     session_factory = create_session_factory(engine)
+    recover_interrupted_jobs(session_factory)
     logger.info("worker started, exit with Ctrl+C")
     try:
         while not _stop_requested:

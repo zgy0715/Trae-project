@@ -5,9 +5,10 @@ from __future__ import annotations
 import json
 import unicodedata
 from hashlib import sha256
+from threading import Lock
 from typing import Any, Iterable
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from ..core.errors import ApiError, not_found
@@ -25,6 +26,8 @@ from .analysis_service import iso_utc, video_list_item
 from .auth import add_audit
 
 CONCEPT_REF_LIMIT = 120
+# 部署约束为单 API Worker；避免并发 GET 在同一进程内互相覆盖确定性关系。
+_RELATION_SYNC_LOCK = Lock()
 
 
 def normalize_concept(name: str) -> str:
@@ -441,50 +444,70 @@ def remove_video(db: Session, kb: KnowledgeBase, video_id: str) -> None:
 def ensure_deterministic_relations(
     db: Session, kb: KnowledgeBase, cards: list[dict[str, Any]] | None = None
 ) -> None:
-    """按当前已发布卡片重建确定性关系；不触碰 proposed 关系。"""
-    rows = load_kb_cards(db, kb) if cards is None else cards
-    for relation in db.scalars(
-        select(ConceptRelation).where(
-            ConceptRelation.kb_id == kb.id,
-            ConceptRelation.origin == "deterministic",
-        )
-    ).all():
-        db.delete(relation)
-    db.flush()
+    """同步确定性关系；不触碰 proposed，也不重写没有变化的关系。"""
+    with _RELATION_SYNC_LOCK:
+        rows = load_kb_cards(db, kb) if cards is None else cards
+        desired: dict[tuple[str, str, str, str, str], str] = {}
+        for row in rows:
+            card = row["card"]
+            evidence = json.dumps([card.id], ensure_ascii=False)
+            desired[("card", card.id, "video", row["video"].id, "EVIDENCED_BY")] = evidence
+            for key, _display in row["concepts"]:
+                desired[("card", card.id, "concept", key, "MENTIONS")] = evidence
 
-    for row in rows:
-        card = row["card"]
-        evidence = json.dumps([card.id], ensure_ascii=False)
-        db.add(
-            ConceptRelation(
-                owner_id=kb.owner_id,
-                kb_id=kb.id,
-                source_kind="card",
-                source_ref=card.id,
-                target_kind="video",
-                target_ref=row["video"].id,
-                relation_type="EVIDENCED_BY",
-                origin="deterministic",
-                status="active",
-                evidence_card_ids=evidence,
-            )
+        existing = list(
+            db.scalars(
+                select(ConceptRelation).where(
+                    ConceptRelation.kb_id == kb.id,
+                    ConceptRelation.origin == "deterministic",
+                )
+            ).all()
         )
-        for key, _display in row["concepts"]:
+        retained: set[tuple[str, str, str, str, str]] = set()
+        obsolete_ids: list[str] = []
+        for relation in existing:
+            key = (
+                relation.source_kind,
+                relation.source_ref,
+                relation.target_kind,
+                relation.target_ref,
+                relation.relation_type,
+            )
+            if key not in desired or key in retained:
+                obsolete_ids.append(relation.id)
+                continue
+            retained.add(key)
+            if relation.evidence_card_ids != desired[key]:
+                relation.evidence_card_ids = desired[key]
+            if relation.status != "active":
+                relation.status = "active"
+
+        if obsolete_ids:
+            # 批量删除不对陈旧 ORM 行数作假设，避免并发同步产生 SAWarning。
+            db.execute(delete(ConceptRelation).where(ConceptRelation.id.in_(obsolete_ids)))
+            for relation in existing:
+                if relation.id in obsolete_ids:
+                    db.expunge(relation)
+
+        for key, evidence in desired.items():
+            if key in retained:
+                continue
+            source_kind, source_ref, target_kind, target_ref, relation_type = key
             db.add(
                 ConceptRelation(
                     owner_id=kb.owner_id,
                     kb_id=kb.id,
-                    source_kind="card",
-                    source_ref=card.id,
-                    target_kind="concept",
-                    target_ref=key,
-                    relation_type="MENTIONS",
+                    source_kind=source_kind,
+                    source_ref=source_ref,
+                    target_kind=target_kind,
+                    target_ref=target_ref,
+                    relation_type=relation_type,
                     origin="deterministic",
                     status="active",
                     evidence_card_ids=evidence,
                 )
             )
-    db.flush()
+        db.flush()
 
 
 def _proposed_edges(

@@ -68,6 +68,61 @@ def test_generates_shared_concept_with_two_sided_evidence(workspace) -> None:
     assert "不会合并概念" in link["reason"]
 
 
+def test_same_video_on_both_sides_allows_the_same_segment(workspace) -> None:
+    """同一视频可属于多个库，左右证据不能因 segment_id 相同而冲突。"""
+    client = workspace["client"]
+    add_video(
+        client,
+        workspace["csrf"],
+        workspace["kb_b"],
+        workspace["dataset"]["tcp"]["video_id"],
+    )
+
+    data = generate(client, workspace["csrf"], workspace["kb_a"], workspace["kb_b"])
+    shared_segment_links = []
+    for link in data["items"]:
+        left_ids = {item["segment_id"] for item in link["left"]["evidence"]}
+        right_ids = {item["segment_id"] for item in link["right"]["evidence"]}
+        if left_ids & right_ids:
+            shared_segment_links.append(link)
+    assert shared_segment_links, "共享同一视频时，两侧应能保留同一真实字幕片段"
+
+    accepted = client.post(
+        f"/api/v1/cross-kb/links/{shared_segment_links[0]['id']}/review",
+        json={"status": "accepted"},
+        headers=web_headers(workspace["csrf"]),
+    )
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["data"]["status"] == "accepted"
+
+
+def test_regeneration_repairs_incomplete_pending_candidate(workspace) -> None:
+    """旧版本失败留下的无证据候选必须修复，不能永久卡在待审核。"""
+    client = workspace["client"]
+    first = generate(client, workspace["csrf"], workspace["kb_a"], workspace["kb_b"])
+    link_id = first["items"][0]["id"]
+    with workspace["app"].state.session_factory() as db:
+        for row in db.scalars(
+            select(CrossKbEvidence).where(CrossKbEvidence.link_id == link_id)
+        ).all():
+            db.delete(row)
+        db.commit()
+
+    repaired = generate(client, workspace["csrf"], workspace["kb_a"], workspace["kb_b"])
+    by_id = {item["id"]: item for item in repaired["items"]}
+    assert link_id in by_id
+    assert by_id[link_id]["status"] == "pending"
+    assert by_id[link_id]["left"]["evidence"]
+    assert by_id[link_id]["right"]["evidence"]
+
+    accepted = client.post(
+        f"/api/v1/cross-kb/links/{link_id}/review",
+        json={"status": "accepted"},
+        headers=web_headers(workspace["csrf"]),
+    )
+    assert accepted.status_code == 200, accepted.text
+
+
 def test_regeneration_returns_same_links_and_keeps_status(workspace) -> None:
     client = workspace["client"]
     first = generate(client, workspace["csrf"], workspace["kb_a"], workspace["kb_b"])

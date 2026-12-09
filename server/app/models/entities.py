@@ -431,7 +431,7 @@ class CrossKbEvidence(Base):
 
     __tablename__ = "cross_kb_evidence"
     __table_args__ = (
-        UniqueConstraint("link_id", "segment_id", name="uq_cross_kb_evidence"),
+        UniqueConstraint("link_id", "side", "segment_id", name="uq_cross_kb_evidence"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)

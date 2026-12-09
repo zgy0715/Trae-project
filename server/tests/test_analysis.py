@@ -26,7 +26,7 @@ from app.models import (
 )
 from app.services.evidence import validate_analysis
 from app.services.llm import FakeLlmClient
-from app.worker import claim_job
+from app.worker import claim_job, recover_interrupted_jobs
 
 from conftest import EXTENSION_ORIGIN, WEB_ORIGIN, login, web_headers
 
@@ -436,6 +436,43 @@ def test_new_key_after_success_creates_new_job(workspace, app) -> None:
     second = submit(client, workspace["csrf"], workspace["video_id"], key="round-2")
     assert second.status_code == 202
     assert second.json()["data"]["job_id"] != first_id
+
+
+def test_worker_restart_requeues_interrupted_job_without_duplicate(workspace, app) -> None:
+    client = workspace["client"]
+    created = submit(client, workspace["csrf"], workspace["video_id"], key="restart")
+    job_id = created.json()["data"]["job_id"]
+    assert claim_job(app.state.session_factory) == job_id
+    assert job_data(client, job_id)["status"] == "processing"
+
+    assert recover_interrupted_jobs(app.state.session_factory) == 1
+    recovered = job_data(client, job_id)
+    assert recovered["status"] == "queued"
+    assert recovered["attempts"] == 1
+    assert recovered["started_at"] is None
+    assert analysis_count(app, job_id) == 0
+
+    completed_id, ok = run_next(app, segment_ids=workspace["segment_ids"])
+    assert completed_id == job_id
+    assert ok is True
+    assert job_data(client, job_id)["status"] == "succeeded"
+    assert analysis_count(app, job_id) == 1
+
+
+def test_worker_restart_does_not_retry_beyond_attempt_limit(workspace, app) -> None:
+    client = workspace["client"]
+    created = submit(client, workspace["csrf"], workspace["video_id"], key="crash-limit")
+    job_id = created.json()["data"]["job_id"]
+    for _ in range(2):
+        assert claim_job(app.state.session_factory) == job_id
+        assert recover_interrupted_jobs(app.state.session_factory) == 1
+
+    job = job_data(client, job_id)
+    assert job["status"] == "failed"
+    assert job["attempts"] == 2
+    assert job["error"]["code"] == "WORKER_INTERRUPTED"
+    assert claim_job(app.state.session_factory) is None
+    assert analysis_count(app, job_id) == 0
 
 
 def test_retry_backoff_then_exhausted(workspace, app) -> None:

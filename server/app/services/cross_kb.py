@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -93,10 +93,50 @@ def _side_evidence(
     return picked
 
 
+def _write_link_evidence(
+    db: Session,
+    link: CrossKbLink,
+    left_evidence: list[tuple[str | None, TranscriptSegment]],
+    right_evidence: list[tuple[str | None, TranscriptSegment]],
+) -> None:
+    for side, evidence in (("left", left_evidence), ("right", right_evidence)):
+        for card_id, segment in evidence:
+            db.add(
+                CrossKbEvidence(
+                    owner_id=link.owner_id,
+                    link_id=link.id,
+                    side=side,
+                    card_id=card_id,
+                    segment_id=segment.id,
+                )
+            )
+
+
+def _repair_incomplete_link(
+    db: Session,
+    link: CrossKbLink,
+    left_evidence: list[tuple[str | None, TranscriptSegment]],
+    right_evidence: list[tuple[str | None, TranscriptSegment]],
+) -> None:
+    """修复旧版本留下的半成品，不改变用户已经作出的审核决定。"""
+    sides = set(
+        db.scalars(
+            select(CrossKbEvidence.side).where(CrossKbEvidence.link_id == link.id)
+        ).all()
+    )
+    if {"left", "right"}.issubset(sides):
+        return
+    if not left_evidence or not right_evidence:
+        return
+    db.execute(delete(CrossKbEvidence).where(CrossKbEvidence.link_id == link.id))
+    _write_link_evidence(db, link, left_evidence, right_evidence)
+    db.flush()
+
+
 def generate_candidates(
     db: Session, owner_id: str, kb_a_id: str, kb_b_id: str
 ) -> list[CrossKbLink]:
-    """为两个知识库生成同名概念候选；已存在的候选保持原状态。"""
+    """为两个知识库生成同名概念候选；已存在的候选保持原审核状态。"""
     if kb_a_id == kb_b_id:
         raise ApiError(400, "SCOPE_INVALID", "请选择两个不同的知识库。")
     kb_a = get_owned_kb(db, owner_id, kb_a_id)
@@ -115,6 +155,8 @@ def generate_candidates(
     created: list[CrossKbLink] = []
     for key in sorted(set(left_concepts) & set(right_concepts)):
         candidate_key = candidate_key_for(left_kb.id, right_kb.id, key, key)
+        left_evidence = _side_evidence(db, owner_id, left_concepts[key])
+        right_evidence = _side_evidence(db, owner_id, right_concepts[key])
         existing = db.scalar(
             select(CrossKbLink).where(
                 CrossKbLink.owner_id == owner_id,
@@ -122,11 +164,9 @@ def generate_candidates(
             )
         )
         if existing is not None:
+            _repair_incomplete_link(db, existing, left_evidence, right_evidence)
             created.append(existing)
             continue
-
-        left_evidence = _side_evidence(db, owner_id, left_concepts[key])
-        right_evidence = _side_evidence(db, owner_id, right_concepts[key])
         if not left_evidence or not right_evidence:
             continue
 
@@ -148,10 +188,12 @@ def generate_candidates(
             score=float(min(len(left_concepts[key]), len(right_concepts[key]))),
             status="pending",
         )
-        # 用保存点隔离单条候选：并发下唯一约束冲突只回滚这一条，已插入的候选不受影响。
+        # 候选行和双侧证据必须处于同一个保存点，任何失败都不能留下半成品。
         savepoint = db.begin_nested()
-        db.add(link)
         try:
+            db.add(link)
+            db.flush()
+            _write_link_evidence(db, link, left_evidence, right_evidence)
             db.flush()
             savepoint.commit()
         except IntegrityError:
@@ -164,19 +206,9 @@ def generate_candidates(
             )
             if existing is None:
                 raise
+            _repair_incomplete_link(db, existing, left_evidence, right_evidence)
             created.append(existing)
             continue
-        for side, evidence in (("left", left_evidence), ("right", right_evidence)):
-            for card_id, segment in evidence:
-                db.add(
-                    CrossKbEvidence(
-                        owner_id=owner_id,
-                        link_id=link.id,
-                        side=side,
-                        card_id=card_id,
-                        segment_id=segment.id,
-                    )
-                )
         created.append(link)
     db.flush()
     return created
