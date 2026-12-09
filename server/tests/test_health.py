@@ -9,6 +9,8 @@ def build_client(tmp_path) -> TestClient:
         data_dir=tmp_path,
         database_url=f"sqlite:///{(tmp_path / 'knowflow.db').as_posix()}",
         llm_provider="fake",
+        llm_model="deepseek-chat",
+        phase="task-c-analysis",
         deepseek_api_key="",
     )
     return TestClient(create_app(settings))

@@ -1,4 +1,5 @@
 import sqlite3
+from pathlib import Path
 
 import pytest
 from alembic import command
@@ -11,7 +12,7 @@ def test_0007_upgrades_old_dirty_data_and_scopes_evidence_by_side(
     """真实跑 0006→0007，而不是只检查当前 metadata。"""
     database = tmp_path / "migration.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{database.as_posix()}")
-    config = Config("server/alembic.ini")
+    config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     command.upgrade(config, "0006_qa_llm_audit")
 
     with sqlite3.connect(database) as connection:
