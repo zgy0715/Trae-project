@@ -167,6 +167,7 @@ def build_export(
                 video_obj = db.get(Video, track.video_id) if track else None
                 segments.append(
                     {
+                        "segment_id": segment.id,
                         "start_seconds": segment.start_seconds,
                         "end_seconds": segment.end_seconds,
                         "text": segment.normalized_text,

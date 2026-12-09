@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models import LlmCall, QaMessage, QaThread, TranscriptSegment
-from app.services.qa import FakeQaClient, QaAnswer, run_qa
+from app.services.qa import FakeQaClient, QaAnswer, build_evidence_pack, run_qa
 
 from conftest import login, web_headers  # noqa: F401
 from kb_helpers import seed_dataset
@@ -169,6 +169,35 @@ def test_valid_override_citation_is_kept(workspace) -> None:
     assert result["refused"] is False
     assert len(result["citations"]) == 1
     assert result["citations"][0]["index"] == 1
+
+
+def test_evidence_dedup_keeps_same_text_from_different_videos(workspace) -> None:
+    tcp_id = workspace["dataset"]["tcp"]["video_id"]
+    os_id = workspace["dataset"]["os"]["video_id"]
+    with workspace["app"].state.session_factory() as db:
+        tcp_segment = db.get(
+            TranscriptSegment, workspace["dataset"]["tcp"]["segment_ids"][0]
+        )
+        os_segment = db.get(
+            TranscriptSegment, workspace["dataset"]["os"]["segment_ids"][0]
+        )
+        assert tcp_segment is not None and os_segment is not None
+        text = tcp_segment.normalized_text
+        os_segment.raw_text = tcp_segment.raw_text
+        os_segment.normalized_text = text
+        db.commit()
+
+    with workspace["app"].state.session_factory() as db:
+        pack = build_evidence_pack(
+            db,
+            owner_id=workspace["user"].id,
+            question="网络拥塞 发送方",
+            video_ids=[tcp_id, os_id],
+        )
+    matching = [
+        item for item in pack if item.start_seconds == 0 and item.text == text
+    ]
+    assert {item.video_id for item in matching} == {tcp_id, os_id}
 
 
 def test_empty_kb_refuses_without_calling_model(workspace) -> None:

@@ -5,7 +5,7 @@ import type { GraphEdge, GraphNode, GraphResult } from "@knowflow/contracts";
 import { getKnowledgeGraph } from "../api";
 import { errorMessage } from "../lib/format";
 import { ErrorBar } from "./Bars";
-import { GraphCanvas } from "./GraphCanvas";
+import { GraphCanvas, useCenteredGraphViewport } from "./GraphCanvas";
 import { SearchIcon } from "./icons";
 import { SkeletonBlock } from "./Skeleton";
 
@@ -23,6 +23,7 @@ export function KnowledgeGraph({ kbId, onNodeSelect, onEdgeSelect }: KnowledgeGr
   const [limit, setLimit] = useState(60);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
+  const canvasRef = useCenteredGraphViewport(data);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 300);
@@ -114,7 +115,7 @@ export function KnowledgeGraph({ kbId, onNodeSelect, onEdgeSelect }: KnowledgeGr
 
       {!loading && data && data.nodes.length > 0 && (
         <>
-          <div className="graph-canvas">
+          <div className="graph-canvas" ref={canvasRef}>
             <GraphCanvas data={data} onNodeSelect={onNodeSelect} onEdgeSelect={onEdgeSelect} />
           </div>
           <div className="graph-toolbar" style={{ borderTop: "1px solid var(--line)", borderBottom: 0 }}>

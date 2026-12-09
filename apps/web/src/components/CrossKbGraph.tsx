@@ -5,7 +5,7 @@ import type { GraphEdge, GraphNode, GraphResult } from "@knowflow/contracts";
 import { getCrossKbGraph } from "../api";
 import { errorMessage } from "../lib/format";
 import { ErrorBar } from "./Bars";
-import { GraphCanvas } from "./GraphCanvas";
+import { GraphCanvas, useCenteredGraphViewport } from "./GraphCanvas";
 import { SkeletonBlock } from "./Skeleton";
 
 interface CrossKbGraphProps {
@@ -32,6 +32,7 @@ export function CrossKbGraph({
   const [data, setData] = useState<GraphResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const canvasRef = useCenteredGraphViewport(data);
 
   useEffect(() => {
     let active = true;
@@ -90,7 +91,7 @@ export function CrossKbGraph({
       )}
 
       {!loading && data && data.nodes.length > 0 && (
-        <div className="graph-canvas">
+        <div className="graph-canvas" ref={canvasRef}>
           <GraphCanvas
             data={data}
             onNodeSelect={onNodeSelect}

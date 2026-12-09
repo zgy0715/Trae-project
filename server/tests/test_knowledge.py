@@ -387,6 +387,7 @@ def test_export_markdown_and_json(client, workspace) -> None:
     card = payload["cards"][0]
     assert card["evidence"], "每张卡片应带证据"
     evidence = card["evidence"][0]
+    assert evidence["segment_id"] == workspace["dataset"]["tcp"]["segment_ids"][0]
     assert evidence["video_title"] == "TCP 拥塞控制"
     assert evidence["start_seconds"] < evidence["end_seconds"]
     assert isinstance(payload["concepts"], list)

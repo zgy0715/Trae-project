@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import type { GraphEdge, GraphNode, GraphResult } from "@knowflow/contracts";
 
@@ -118,6 +118,29 @@ interface GraphCanvasProps {
   data: GraphResult;
   onNodeSelect: (node: GraphNode) => void;
   onEdgeSelect: (edge: GraphEdge) => void;
+}
+
+/** 手机横向图谱默认停在中心；用户手动滚动后不被重复打断。 */
+export function useCenteredGraphViewport(data: GraphResult | null) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) {
+      return;
+    }
+    const center = () => {
+      if (canvas.scrollWidth > canvas.clientWidth) {
+        canvas.scrollLeft = (canvas.scrollWidth - canvas.clientWidth) / 2;
+      }
+    };
+    center();
+    const observer = new ResizeObserver(center);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [data]);
+
+  return ref;
 }
 
 export function GraphCanvas({ data, onNodeSelect, onEdgeSelect }: GraphCanvasProps) {
@@ -259,6 +282,17 @@ export function GraphCanvas({ data, onNodeSelect, onEdgeSelect }: GraphCanvasPro
                 }
               }}
             >
+              {isVideo ? (
+                <rect
+                  x={spot.x - 104}
+                  y={spot.y - 44}
+                  width={208}
+                  height={88}
+                  fill="transparent"
+                />
+              ) : (
+                <circle cx={spot.x} cy={spot.y} r={44} fill="transparent" />
+              )}
               <title>{node.label}</title>
               {isVideo ? (
                 <>

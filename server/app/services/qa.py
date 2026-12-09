@@ -495,7 +495,7 @@ def build_evidence_pack(
 
     tokens = question_tokens(question)
     items: list[EvidenceItem] = []
-    seen: set[tuple[str, float]] = set()
+    seen: set[tuple[str, str, float]] = set()
     for card in cards:
         analysis = analysis_by_id.get(card.analysis_id)
         video = videos.get(analysis.video_id) if analysis else None
@@ -503,7 +503,8 @@ def build_evidence_pack(
             continue
         concepts = _card_concept_names(analysis, card)
         for segment in grouped.get(card.id, []):
-            key = (segment.normalized_text.strip(), segment.start_seconds)
+            # 只合并同一视频内的重复证据；不同视频即使在同一秒说了同一句话，也都必须保留。
+            key = (video.id, segment.normalized_text.strip(), segment.start_seconds)
             if key in seen:
                 continue
             seen.add(key)
@@ -758,7 +759,7 @@ def run_qa(
     db.flush()
 
     # 双库范围：每个视频归属到请求顺序中第一个包含它的库，引用据此标注来源库。
-    kb_map: dict[str, str] | None = None
+    kb_map: dict[str, list[str]] | None = None
     if len(kbs) > 1:
         # 一个视频可以同时属于两个库；这里保留全部归属，避免引用只显示第一个库。
         kb_map = {}
