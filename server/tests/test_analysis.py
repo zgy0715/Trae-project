@@ -243,17 +243,56 @@ def test_generation_success_has_evidence_and_server_times(workspace, app) -> Non
 
 def test_model_supplied_times_are_ignored(workspace, app) -> None:
     client = workspace["client"]
-    submit(client, workspace["csrf"], workspace["video_id"])
-    _, ok = run_next(app, segment_ids=workspace["segment_ids"])
+    created = submit(client, workspace["csrf"], workspace["video_id"])
+    job_id = created.json()["data"]["job_id"]
+    claimed_id, ok = run_next(app, segment_ids=workspace["segment_ids"])
+    # 抢到的必须是本次提交的任务，避免串到库里其他 job 上。
+    assert claimed_id == job_id
     assert ok is True
 
     learning = client.get(
         f"/api/v1/videos/{workspace['video_id']}/learning"
     ).json()["data"]
     # detailed fixture 的第一章故意带 start_seconds=9999，卡片带 8888。
-    assert "9999" not in json.dumps(learning["detailed_summary"])
-    assert "8888" not in json.dumps(learning["cards"])
+    summary_dump = json.dumps(learning["detailed_summary"], ensure_ascii=False)
+    cards_dump = json.dumps(learning["cards"], ensure_ascii=False)
+    assert "9999" not in summary_dump, summary_dump
+    assert "8888" not in cards_dump, cards_dump
     assert learning["detailed_summary"]["chapters"][0]["start_seconds"] == 0.0
+
+
+def test_validate_analysis_recomputes_times_from_segments(workspace) -> None:
+    """不走 Worker/API：模型给的时间必须被字幕片段时间覆盖。"""
+    segment_ids = workspace["segment_ids"]
+    with workspace["client"].app.state.session_factory() as db:
+        segments = list(
+            db.scalars(
+                select(TranscriptSegment)
+                .where(TranscriptSegment.track_id == workspace["track_id"])
+                .order_by(TranscriptSegment.segment_index.asc())
+            ).all()
+        )
+        clean, _warnings = validate_analysis(
+            quick=load_fixture("quick", segment_ids),
+            detailed=load_fixture("detailed", segment_ids),
+            cards=load_fixture("cards", segment_ids),
+            allowed=segments,
+        )
+
+    payload = json.dumps(
+        {"detailed": clean["detailed"], "cards": clean["cards"]}, ensure_ascii=False
+    )
+    assert "9999" not in payload, payload
+    assert "8888" not in payload, payload
+    chapters = clean["detailed"]["chapters"]
+    assert chapters[0]["start_seconds"] == 0.0
+    assert chapters[0]["end_seconds"] == 20.0
+    assert all(
+        chapter["start_seconds"] == min(
+            item["start_seconds"] for item in chapter["evidence"]
+        )
+        for chapter in chapters
+    )
 
 
 def test_unknown_segment_card_is_dropped_with_warning(workspace, app) -> None:
