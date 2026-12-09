@@ -150,18 +150,16 @@ X-KnowFlow-Client: extension/<version>
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/videos/resolve` | 根据当前页面上下文获得或创建视频 |
+| POST | `/videos` | 按 `video_key` 创建或更新视频（幂等） |
 | GET | `/videos` | 视频库列表、搜索与状态筛选 |
-| GET | `/videos/{video_id}` | 视频元数据、字幕与当前分析摘要 |
-| PATCH | `/videos/{video_id}` | 更新用户可编辑名称/备注 |
-| DELETE | `/videos/{video_id}` | 二次确认后删除及关联数据 |
-| POST | `/videos/{video_id}/subtitle-tracks` | 上传 SRT/VTT 或提交页面可见字幕 |
-| GET | `/videos/{video_id}/subtitle-tracks` | 字幕版本与质量列表 |
-| GET | `/subtitle-tracks/{track_id}/segments` | 分页读取证据片段 |
+| GET | `/videos/{video_id}` | 视频元数据 |
+| POST | `/videos/{video_id}/transcripts` | 提交字幕轨道片段（本地解析后的 SRT/VTT） |
+| GET | `/videos/{video_id}/transcripts` | 该视频的字幕轨道列表 |
+| GET | `/transcripts/{track_id}/segments` | 读取轨道片段 |
 
-### 4.1 解析当前视频
+### 4.1 创建或更新视频
 
-`POST /videos/resolve`
+`POST /videos`
 
 ```json
 {
@@ -172,58 +170,55 @@ X-KnowFlow-Client: extension/<version>
   "part_number": 2,
   "title": "计算机网络 第 2 讲",
   "uploader_name": "示例 UP 主",
-  "original_url": "https://www.bilibili.com/video/BV1xx411c7XX/?p=2",
-  "client_page_key": "bilibili:BV1xx411c7XX:2"
+  "original_url": "https://www.bilibili.com/video/BV1xx411c7XX/?p=2"
 }
 ```
 
-响应：
+响应（新建 `201`，已存在 `200`）：
 
 ```json
-{
-  "data": {
-    "video_id": "uuid",
-    "video_key": "bilibili:BV1xx411c7XX:2",
-    "is_new": true,
-    "current_analysis_id": null,
-    "subtitle_status": "missing"
-  },
-  "request_id": "req_..."
-}
+{"data": {"video": {"video_id": "uuid", "video_key": "bilibili:BV1xx411c7XX:2"}, "is_new": true}, "request_id": "req_..."}
 ```
 
-`platform` 非已支持值返回 `PLATFORM_NOT_SUPPORTED`；未提供稳定分 P 身份时返回 `VIDEO_IDENTITY_INCOMPLETE`，不得默认写入第一分 P。
+同一 `video_key` 只创建一个视频对象；已存在时更新标题、UP 主、原始 URL、CID 与分 P 号。
+`platform` 只接受 `bilibili`（其他值 422 `VALIDATION_ERROR`），`platform_video_id` 必须是 BV 号，
+`part_key` 必填且同一 `video_key` 不得重复建档。视频改名与删除尚未实现（计划）。
 
-### 4.2 上传字幕文件
+### 4.2 上传字幕轨道
 
-`POST /videos/{video_id}/subtitle-tracks`
+`POST /videos/{video_id}/transcripts`（`application/json`）
 
-`multipart/form-data`：
-
-- `file`：`.srt` 或 `.vtt`。
-- `language`：可选，如 `zh-CN`。
-- `client_request_id`：防重复提交。
-
-响应 `201`，包含 `track_id`、`quality_status`、`segment_count` 和 `quality_report`。
-
-### 4.3 提交页面可见字幕
-
-同一路径，`application/json`：
+扩展在本地解析 SRT/VTT 后提交片段数组（服务端不接收字幕文件本体）：
 
 ```json
 {
-  "source_type": "page_visible",
-  "format": "json",
-  "language": "zh-CN",
-  "captured_at": "2026-12-08T10:00:00Z",
-  "client_request_id": "uuid",
+  "source_type": "uploaded_srt",
+  "track_hash": "<64 位十六进制>",
+  "file_name": "tcp.srt",
+  "pipeline_version": "local-v1",
+  "quality": {"status": "usable"},
   "segments": [
-    {"index": 0, "start_seconds": 12.4, "end_seconds": 15.8, "text": "今天介绍拥塞控制。"}
+    {"segment_index": 0, "source_block_index": 0,
+     "start_seconds": 0.0, "end_seconds": 9.0,
+     "raw_text": "……", "normalized_text": "……"}
   ]
 }
 ```
 
-服务端仍按统一规则校验，不信任扩展提交的所有权与时间。来源必须明确，不得将上传字幕标成页面自动字幕。
+- `source_type` 目前只接受 `uploaded_srt` / `uploaded_vtt`；`page_visible` 按 `docs/17` 增加。
+- 幂等：同一用户、同一视频、相同 `track_hash` 返回已有轨道（`200`，`is_new=false`），不重复写入。
+- 校验：`segment_index` 从 0 连续、时间有限且结束晚于开始、正文非空；片段数超过
+  `MAX_TRANSCRIPT_SEGMENTS` 返回 `413 TRANSCRIPT_TOO_LARGE`，其余不合法返回 `422 SUBTITLE_INVALID`。
+
+响应：`{"track": {...}, "segments": [...], "is_new": true|false}`。
+
+### 4.3 读取已保存的字幕
+
+- `GET /videos/{video_id}/transcripts`：该视频的字幕轨道列表。
+- `GET /transcripts/{track_id}/segments`：轨道的片段，按 `segment_index` 升序。
+
+页面可见字幕（`docs/17`）：扩展读取后用同一接口提交，`source_type=page_visible`；
+服务端仍按统一规则校验，不信任扩展提交的时间与所有权，不得把上传字幕标成页面自动字幕。
 
 ## 5. 分析与任务接口
 
@@ -231,9 +226,9 @@ X-KnowFlow-Client: extension/<version>
 |---|---|---|
 | POST | `/videos/{video_id}/analyses` | 创建导学、章节、卡片和图关系任务 |
 | GET | `/videos/{video_id}/learning` | 当前已发布学习结果 |
-| GET | `/videos/{video_id}/analyses` | 历史版本 |
-| GET | `/analyses/{analysis_id}` | 指定版本完整结果 |
-| POST | `/analyses/{analysis_id}/publish` | 将合格历史版本切为当前，需确认 |
+| GET | `/videos/{video_id}/analyses` | 历史版本（计划） |
+| GET | `/analyses/{analysis_id}` | 指定版本完整结果（计划） |
+| POST | `/analyses/{analysis_id}/publish` | 将合格历史版本切为当前（计划） |
 | GET | `/jobs/{job_id}` | 任务状态、阶段、进度与错误 |
 | POST | `/jobs/{job_id}/retry` | 对可重试失败任务重试 |
 
@@ -408,7 +403,7 @@ X-KnowFlow-Client: extension/<version>
 | PATCH | `/knowledge-bases/{kb_id}` | 重命名/描述 |
 | DELETE | `/knowledge-bases/{kb_id}` | 删除知识库，不默认删除视频 |
 | GET | `/knowledge-bases/{kb_id}/videos` | 库内视频 |
-| PUT | `/knowledge-bases/{kb_id}/videos/{video_id}` | 加入成员，幂等 |
+| POST | `/knowledge-bases/{kb_id}/videos` | 请求体 `{"video_id"}`；加入成员，幂等（`already_member`） |
 | DELETE | `/knowledge-bases/{kb_id}/videos/{video_id}` | 移出成员 |
 | GET | `/knowledge-bases/{kb_id}/concepts` | 概念列表与证据计数 |
 
@@ -462,8 +457,8 @@ X-KnowFlow-Client: extension/<version>
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/knowledge-bases/{kb_id}/graph` | 2D 图谱，支持查询、类型和游标 |
-| GET | `/concepts/{concept_id}` | 概念、卡片、视频与证据 |
-| POST | `/relations/{relation_id}/review` | 接受/拒绝库内 AI 关系 |
+| GET | `/concepts/{concept_id}` | 概念、卡片、视频与证据（计划） |
+| POST | `/relations/{relation_id}/review` | 接受/拒绝库内 AI 关系（计划） |
 | POST | `/cross-kb/candidates` | 创建/刷新两库候选任务 |
 | GET | `/cross-kb/links` | 按两库和状态查询候选 |
 | GET | `/cross-kb/links/{link_id}` | 双侧证据与理由 |
@@ -577,10 +572,10 @@ X-KnowFlow-Client: extension/<version>
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/qa/threads` | 创建视频/单库/双库问答会话 |
-| GET | `/qa/threads` | 历史会话 |
-| GET | `/qa/threads/{thread_id}` | 会话、范围与消息 |
-| POST | `/qa/threads/{thread_id}/messages` | 创建问答任务 |
+| POST | `/qa/threads` | 创建视频/单库/双库问答会话（计划） |
+| GET | `/qa/threads` | 历史会话（计划） |
+| GET | `/qa/threads/{thread_id}` | 会话、范围与消息（计划） |
+| POST | `/qa/threads/{thread_id}/messages` | 创建问答任务（计划） |
 | GET | `/qa/messages/{message_id}` | 单条回答、引用与状态 |
 
 > 第七轮 KB-1 只实现 `POST /qa`（同步回答，不建异步 job）；`/qa/threads` 历史列表、会话详情与消息查询留后续轮次。`thread_id` 可选，传入时复用当前用户的既有会话并追加两条消息。
@@ -691,22 +686,29 @@ X-KnowFlow-Client: extension/<version>
 
 ## 9. 导出、健康与设置
 
-| 方法 | 路径 | 说明 |
-|---|---|---|
-| POST | `/exports` | 创建视频或知识库导出任务 |
-| GET | `/exports/{export_id}` | 导出状态 |
-| GET | `/exports/{export_id}/download` | 授权后下载 |
-| GET | `/health` | 服务存活，不泄露配置 |
-| GET | `/settings/capabilities` | Worker、模型、Embedding、字幕适配状态 |
-| GET | `/audit-logs` | 当前用户处理与审核记录 |
+**导出**：知识库 Markdown / JSON 使用 `GET /knowledge-bases/{kb_id}/export/markdown` 与
+`GET /knowledge-bases/{kb_id}/export/json`，契约见 7.3。异步导出任务（`POST /exports`）未实现。
 
-创建导出：
+**健康**：`GET /health`，不泄露配置：
 
 ```json
-{"scope_type": "knowledge_base", "scope_id": "uuid", "formats": ["markdown", "json"]}
+{
+  "data": {
+    "status": "ok",
+    "service": "knowflow-api",
+    "version": "0.1.0",
+    "phase": "task-c-analysis",
+    "database": "ok",
+    "llm": {"provider": "deepseek", "model": "deepseek-chat", "configured": true}
+  },
+  "request_id": "req_..."
+}
 ```
 
-下载使用短效授权或当前认证；不包含服务器绝对路径。
+`status` 在数据库不可用时为 `degraded`，`database` 为 `unavailable`。
+
+**设置与审计**：`GET /settings/capabilities`、`GET /audit-logs` 尚未实现（计划）；
+审计事实已写入 `audit_logs` 表，暂不通过 API 暴露。
 
 ## 10. 扩展与 Web 的能力差异
 
@@ -718,27 +720,78 @@ X-KnowFlow-Client: extension/<version>
 
 ## 11. 标准错误码
 
+错误码稳定、可枚举；前端按码分支，不解析中文文案。
+
+**认证、会话与配对**
+
 | 错误码 | 含义 |
 |---|---|
 | `AUTH_REQUIRED` | 未认证 |
-| `TOKEN_REVOKED` | 扩展令牌已撤销 |
-| `PAIRING_CODE_INVALID` | 配对码无效、过期或已使用 |
-| `PLATFORM_NOT_SUPPORTED` | 平台未支持 |
-| `VIDEO_IDENTITY_INCOMPLETE` | 视频/分 P 身份不足 |
+| `AUTH_INVALID_CREDENTIALS` | 用户名或密码错误 |
+| `WEB_SESSION_REQUIRED` | 该操作需要 Web 登录会话 |
+| `CSRF_INVALID` | CSRF 校验失败 |
+| `ORIGIN_NOT_ALLOWED` | Origin 不在白名单 |
+| `FORBIDDEN` | 无权限 |
+| `USERNAME_TAKEN` / `INVALID_USER_INPUT` | 账号创建冲突 / 输入为空 |
+| `TOKEN_REVOKED` | 扩展令牌已撤销或失效 |
+| `PAIRING_CODE_INVALID` | 配对码无效、已使用或已过期 |
+| `PAIRING_CODE_LOCKED` | 配对码错误次数过多 |
+| `PAIRING_RATE_LIMITED` | 生成配对码过于频繁 |
+
+**视频与字幕**
+
+| 错误码 | 含义 |
+|---|---|
 | `VIDEO_CONTEXT_MISMATCH` | 当前页面与目标视频不一致 |
-| `SUBTITLE_NOT_FOUND` | 无可用字幕 |
-| `SUBTITLE_INVALID` | 字幕格式或时间轴不可用 |
-| `SUBTITLE_QUALITY_BLOCKED` | 质量不足，不允许分析 |
-| `JOB_DUPLICATE_CONFLICT` | 同幂等键不同请求 |
+| `SUBTITLE_NOT_FOUND` | 该视频没有可用字幕 |
+| `SUBTITLE_INVALID` | 片段序号/时间/正文不合法 |
+| `TRANSCRIPT_TOO_LARGE` | 片段数超过上限 |
+| `TRANSCRIPT_TOO_LONG` | 字幕总字数超过分析上限（当前 2 万字，`docs/17` 起 5 万字） |
+| `RESOURCE_NOT_FOUND` / `NOT_FOUND` | 资源不存在 |
+| `VALIDATION_ERROR` | 请求体字段校验失败 |
+| `METHOD_NOT_ALLOWED` | 方法不允许 |
+
+**任务与模型**
+
+| 错误码 | 含义 |
+|---|---|
+| `IDEMPOTENCY_CONFLICT` | 同幂等键对应不同请求 |
 | `JOB_NOT_RETRYABLE` | 当前任务不可重试 |
-| `MODEL_UNAVAILABLE` | 模型配置或服务不可用 |
-| `MODEL_OUTPUT_INVALID` | 结构化输出失败 |
-| `EVIDENCE_VALIDATION_FAILED` | 引用未知、越界或时间非法 |
-| `INSUFFICIENT_EVIDENCE` | 无法根据当前资料回答 |
-| `KB_MEMBERSHIP_REQUIRED` | 视频不在目标知识库 |
-| `CROSS_KB_SAME_KB` | 跨库候选两侧是同一库 |
-| `RESOURCE_GONE` | 原视频/知识库已删除 |
+| `LLM_NOT_CONFIGURED` | 未配置模型密钥 |
+| `LLM_TIMEOUT` | 模型请求超时 |
+| `LLM_UNREACHABLE` | 无法连接模型服务 |
+| `LLM_RATE_LIMITED` | 模型服务限流 |
+| `LLM_UNAVAILABLE` | 模型服务 5xx |
+| `LLM_AUTH_FAILED` | 模型密钥无效或无权限 |
+| `LLM_INSUFFICIENT_BALANCE` | 模型账户余额不足 |
+| `LLM_REQUEST_REJECTED` | 模型服务拒绝请求（其他 4xx） |
+| `LLM_RESPONSE_INVALID` | 模型响应结构不合法 |
+| `JSON_INVALID` | 模型输出不是合法 JSON（已修复一次仍失败） |
+| `EVIDENCE_INVALID` | 章节/卡片证据不足或越界 |
+| `DB_SCHEMA_OUTDATED` | 数据库结构落后，需先迁移 |
+| `WORKER_INTERRUPTED` | Worker 中断且达到最大尝试次数 |
+| `INTERNAL_ERROR` | 未预期错误 |
+
+**卡片、知识库、图谱与问答**
+
+| 错误码 | 含义 |
+|---|---|
+| `INVALID_CARD_PATCH` | 卡片补丁为空或含只读字段 |
+| `INVALID_KB_INPUT` / `KB_NAME_TAKEN` | 知识库名称为空 / 同名 |
+| `SCOPE_INVALID` | 问答或跨库范围不合法 |
+| `CROSS_KB_EVIDENCE_INCOMPLETE` | 跨库候选缺少双侧证据 |
+| `REVIEW_STATUS_INVALID` | 审核状态不合法 |
+| `GRAPH_TYPES_INVALID` | 图谱节点类型参数不合法 |
+| `THREAD_NOT_FOUND` | 问答会话不存在 |
+| `QUESTION_REQUIRED` / `QUESTION_TOO_LONG` | 问题为空 / 超过 500 字 |
+| `QA_GENERATION_FAILED` | 问答生成失败（未透传具体模型错误时） |
+
+**通用**
+
+| 错误码 | 含义 |
+|---|---|
 | `RATE_LIMITED` | 请求过频 |
+| `HTTP_ERROR` | 未被具体错误码覆盖的 HTTP 失败 |
 
 ## 12. 分页、限流与版本
 
