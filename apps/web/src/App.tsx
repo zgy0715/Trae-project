@@ -25,6 +25,15 @@ const KnowledgeDetailPage = lazy(() =>
     default: m.KnowledgeDetailPage,
   })),
 );
+const CardsPage = lazy(() =>
+  import("./pages/CardsPage").then((m) => ({ default: m.CardsPage })),
+);
+const SearchPage = lazy(() =>
+  import("./pages/SearchPage").then((m) => ({ default: m.SearchPage })),
+);
+const JobsPage = lazy(() =>
+  import("./pages/JobsPage").then((m) => ({ default: m.JobsPage })),
+);
 const SettingsPage = lazy(() =>
   import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
 );
@@ -145,6 +154,9 @@ export function App() {
         {route.name === "knowledge_detail" && (
           <KnowledgeDetailPage key={route.id} kbId={route.id} />
         )}
+        {route.name === "cards" && <CardsPage />}
+        {route.name === "search" && <SearchPage />}
+        {route.name === "jobs" && <JobsPage />}
         {route.name === "settings" && (
           <SettingsPage user={auth.user} onLogout={() => void handleLogout()} />
         )}

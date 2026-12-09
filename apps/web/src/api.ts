@@ -70,6 +70,17 @@ export interface SubtitleTrackInfo {
   created_at: string;
 }
 
+export interface SubtitleSegmentInfo {
+  segment_id: string;
+  track_id: string;
+  segment_index: number;
+  source_block_index: number;
+  start_seconds: number;
+  end_seconds: number;
+  raw_text: string;
+  normalized_text: string;
+}
+
 export interface CardEvidenceSnapshot {
   card: LearningCard;
   video: LearningVideo;
@@ -202,6 +213,12 @@ export function listVideos(
 export function listTranscripts(videoId: string) {
   return requestData<SubtitleTrackInfo[]>(
     `/api/v1/videos/${encodeURIComponent(videoId)}/transcripts`,
+  );
+}
+
+export function listSegments(trackId: string) {
+  return requestData<SubtitleSegmentInfo[]>(
+    `/api/v1/transcripts/${encodeURIComponent(trackId)}/segments`,
   );
 }
 

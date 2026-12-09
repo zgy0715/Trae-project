@@ -604,3 +604,37 @@
   color: var(--faint);
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- 字幕检索命中 ---------- */
+
+.hits {
+  display: grid;
+  gap: 0;
+  border-top: 1px solid var(--line);
+}
+
+.hits li {
+  display: grid;
+  gap: 0.375rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.hit-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.hit-video {
+  font-weight: 620;
+}
+
+.hit-video:hover {
+  color: var(--accent-ink);
+}
+
+.hit-text {
+  color: var(--ink-2);
+  line-height: 1.7;
+}

@@ -2,11 +2,22 @@ import { useEffect, useRef, type ReactNode } from "react";
 
 import type { WebUser } from "../api";
 import { Link, navigate, type Route } from "../router";
-import { LibraryIcon, LogoutIcon, SettingsIcon, VideoIcon } from "./icons";
+import {
+  CardIcon,
+  LibraryIcon,
+  LogoutIcon,
+  SearchIcon,
+  SettingsIcon,
+  TimelineIcon,
+  VideoIcon,
+} from "./icons";
 
 const NAV = [
   { to: "/videos", name: "library", label: "视频库", icon: VideoIcon },
   { to: "/knowledge", name: "knowledge", label: "知识库", icon: LibraryIcon },
+  { to: "/cards", name: "cards", label: "卡片库", icon: CardIcon },
+  { to: "/search", name: "search", label: "字幕检索", icon: SearchIcon },
+  { to: "/jobs", name: "jobs", label: "解析队列", icon: TimelineIcon },
   { to: "/settings", name: "settings", label: "设置", icon: SettingsIcon },
 ] as const;
 
@@ -40,6 +51,12 @@ function routeLabel(route: Route): string {
       return "知识库";
     case "knowledge_detail":
       return "知识库详情";
+    case "cards":
+      return "卡片库";
+    case "search":
+      return "字幕检索";
+    case "jobs":
+      return "解析队列";
     case "settings":
       return "设置";
     default:

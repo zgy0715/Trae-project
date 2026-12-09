@@ -13,6 +13,9 @@ export type Route =
   | { name: "video"; id: string }
   | { name: "knowledge" }
   | { name: "knowledge_detail"; id: string }
+  | { name: "cards" }
+  | { name: "search" }
+  | { name: "jobs" }
   | { name: "settings" };
 
 export const CONSOLE_HOME = "/videos";
@@ -27,6 +30,15 @@ function parsePath(pathname: string): Route {
   }
   if (path === "/settings") {
     return { name: "settings" };
+  }
+  if (path === "/cards") {
+    return { name: "cards" };
+  }
+  if (path === "/search") {
+    return { name: "search" };
+  }
+  if (path === "/jobs") {
+    return { name: "jobs" };
   }
   if (path === "/knowledge") {
     return { name: "knowledge" };
