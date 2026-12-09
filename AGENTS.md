@@ -77,7 +77,7 @@ KnowFlow 是 **B 站视频的插件 + 响应式 Web 知识库**：任意有字�
 ## 8. 工作流与完成定义
 
 1. 每轮开工先 `git status --short --branch`、`git log -5 --oneline`；有未提交改动先读 diff 确认归属，不覆盖来源不明的改动。
-2. 多 Agent 分工：Workbuddy 接需求、拆任务卡并写验收条件；Trae 负责新模块与快速原型；Claude Code 负责存量改造与跨模块重构；Qoder 负责前端页面与设计还原，并同步更新项目文档。编码 Agent 交付固定 commit 或固定产物；豆包按冻结产物独立跑回归、边界探测和 bug 复现；Workbuddy 汇总产物与测试报告，做交叉审查和交付清单。冲突退回对应 Agent，禁止多个 Agent 同时改同一模块；交接写 HEAD、文件、真实测试、未解决问题、下一步。
+2. 多 Agent 按第 9 节分工协作；同一模块同一时间只允许一个 Agent 修改，冲突退回负责 Agent；交接写 HEAD、文件、真实测试、未解决问题、下一步。
 3. 小任务完成并跑相关测试后提交；提交前缀 `feat/fix/test/docs/chore`，正文写真实范围。
 4. 自动化：`uv run --project server pytest`、`pnpm test`、`pnpm typecheck`、`pnpm build`。B 站页面行为另记人工结果。
 5. 页面/API 用真实数据；正常、空、加载、失败、无权限、重复操作都有处理；证据/时间/owner/幂等测试不得跳过。
