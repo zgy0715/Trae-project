@@ -825,8 +825,7 @@ details.panel {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     padding: 0.4rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom));
     border-top: 1px solid var(--line);
-    background: rgba(245, 246, 248, 0.94);
-    backdrop-filter: blur(14px);
+    background: var(--bg);
   }
 
   .tabbar-link {

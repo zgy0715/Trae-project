@@ -57,12 +57,27 @@
 }
 
 .rail-nav {
+  position: relative;
   display: grid;
   gap: 2px;
 }
 
+/* 选中态由单个 pill 滑动表达，避免每项独立切换背景造成跳变。 */
+.rail-pill {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 0;
+  height: var(--pill-h, 2.35rem);
+  border-radius: 0.55rem;
+  background: var(--surface-2);
+  transform: translate3d(0, var(--pill-y, 0), 0);
+  transition: transform var(--dur-3) var(--ease-spring);
+  pointer-events: none;
+}
+
 .rail-link {
   position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -74,7 +89,11 @@
   transition:
     background-color var(--dur-2) var(--ease),
     color var(--dur-2) var(--ease),
-    padding-left var(--dur-2) var(--ease);
+    transform var(--dur-1) var(--ease);
+}
+
+.rail-link:active {
+  transform: scale(0.985);
 }
 
 .rail-link .icon {
@@ -89,30 +108,22 @@
   color: var(--ink);
 }
 
+.rail-link.is-active:hover {
+  background: transparent;
+}
+
 .rail-link:hover .icon {
   color: var(--ink-2);
 }
 
 .rail-link.is-active {
-  background: var(--surface-2);
+  background: transparent;
   color: var(--ink);
   font-weight: 600;
 }
 
 .rail-link.is-active .icon {
   color: var(--accent);
-}
-
-.rail-link.is-active::before {
-  content: "";
-  position: absolute;
-  left: -0.9rem;
-  top: 50%;
-  width: 2px;
-  height: 1.1rem;
-  border-radius: var(--r-pill);
-  background: var(--accent);
-  transform: translateY(-50%);
 }
 
 .rail-foot {
@@ -316,12 +327,55 @@
   padding: clamp(1.5rem, 2.6vw, 2.25rem) 0 5rem;
 }
 
-.console-main.is-entering .console-inner {
+.page-transition > * {
   animation: page-rise var(--dur-4) var(--ease) both;
+}
+
+.page-transition > *:nth-child(2) {
+  animation-delay: 35ms;
+}
+
+.page-transition > *:nth-child(3) {
+  animation-delay: 70ms;
+}
+
+.page-transition > *:nth-child(4) {
+  animation-delay: 105ms;
+}
+
+.page-transition > *:nth-child(5) {
+  animation-delay: 140ms;
+}
+
+.page-transition > *:nth-child(n + 6) {
+  animation-delay: 175ms;
+}
+
+@keyframes page-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 .page-fallback {
   min-height: 40vh;
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  padding-top: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-transition > *,
+  .rail-pill {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* ---------- 页头 ---------- */

@@ -1,7 +1,15 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 
 import type { WebUser } from "../api";
-import { Link, navigate, type Route } from "../router";
+import { preloadRoute, type PageModuleName } from "../route-modules";
+import { Link, navigate, routeKey, type Route } from "../router";
 import {
   CardIcon,
   LibraryIcon,
@@ -29,16 +37,6 @@ function isActive(route: Route, name: string): boolean {
     return route.name === "knowledge" || route.name === "knowledge_detail";
   }
   return route.name === name;
-}
-
-function routeKey(route: Route): string {
-  if (route.name === "video") {
-    return `video:${route.id}`;
-  }
-  if (route.name === "knowledge_detail") {
-    return `knowledge:${route.id}`;
-  }
-  return route.name;
 }
 
 function routeLabel(route: Route): string {
@@ -72,18 +70,33 @@ interface ConsoleShellProps {
 }
 
 export function ConsoleShell({ user, route, onLogout, children }: ConsoleShellProps) {
-  const mainRef = useRef<HTMLElement | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
+  const [pill, setPill] = useState<{ top: number; height: number } | null>(null);
   const key = routeKey(route);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
-    const element = mainRef.current;
-    if (!element) {
+  }, [key]);
+
+  // 侧栏选中态用一个滑动的 pill 表达连续移动，而不是每项瞬间变色。
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) {
       return;
     }
-    element.classList.remove("is-entering");
-    void element.offsetWidth;
-    element.classList.add("is-entering");
+    const update = () => {
+      const active = nav.querySelector<HTMLElement>(".rail-link.is-active");
+      if (!active) {
+        setPill(null);
+        return;
+      }
+      const navRect = nav.getBoundingClientRect();
+      const rect = active.getBoundingClientRect();
+      setPill({ top: rect.top - navRect.top, height: rect.height });
+    };
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
   }, [key]);
 
   return (
@@ -96,14 +109,29 @@ export function ConsoleShell({ user, route, onLogout, children }: ConsoleShellPr
           <span className="brand-name">KnowFlow</span>
         </Link>
 
-        <nav className="rail-nav" aria-label="主导航">
+        <nav className="rail-nav" aria-label="主导航" ref={navRef}>
+          {pill && (
+            <span
+              className="rail-pill"
+              aria-hidden="true"
+              style={
+                {
+                  "--pill-y": `${pill.top}px`,
+                  "--pill-h": `${pill.height}px`,
+                } as CSSProperties
+              }
+            />
+          )}
           {NAV.map((item) => {
             const Icon = item.icon;
+            const preload = () => preloadRoute(item.name as PageModuleName);
             return (
               <Link
                 key={item.to}
                 to={item.to}
                 className={`rail-link${isActive(route, item.name) ? " is-active" : ""}`}
+                onMouseEnter={preload}
+                onFocus={preload}
               >
                 <Icon />
                 {item.label}
@@ -164,7 +192,7 @@ export function ConsoleShell({ user, route, onLogout, children }: ConsoleShellPr
           </div>
         </header>
 
-        <main className="console-main" ref={mainRef}>
+        <main className="console-main">
           <div className="console-inner">{children}</div>
         </main>
       </div>
@@ -177,6 +205,8 @@ export function ConsoleShell({ user, route, onLogout, children }: ConsoleShellPr
               key={item.to}
               to={item.to}
               className={`tabbar-link${isActive(route, item.name) ? " is-active" : ""}`}
+              onMouseEnter={() => preloadRoute(item.name as PageModuleName)}
+              onFocus={() => preloadRoute(item.name as PageModuleName)}
             >
               <Icon />
               <span>{item.label}</span>

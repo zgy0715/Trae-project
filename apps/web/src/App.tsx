@@ -3,39 +3,40 @@ import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { fetchMe, logout, type WebUser } from "./api";
 import { Backdrop } from "./components/Backdrop";
 import { ConsoleShell } from "./components/ConsoleShell";
-import { CONSOLE_HOME, navigate, useRoute } from "./router";
+import { routeModules } from "./route-modules";
+import { CONSOLE_HOME, navigate, routeKey, useRoute } from "./router";
 
 const LandingPage = lazy(() =>
-  import("./pages/LandingPage").then((m) => ({ default: m.LandingPage })),
+  routeModules.landing().then((m) => ({ default: m.LandingPage })),
 );
 const LoginPage = lazy(() =>
-  import("./pages/LoginPage").then((m) => ({ default: m.LoginPage })),
+  routeModules.login().then((m) => ({ default: m.LoginPage })),
 );
 const LibraryPage = lazy(() =>
-  import("./pages/LibraryPage").then((m) => ({ default: m.LibraryPage })),
+  routeModules.library().then((m) => ({ default: m.LibraryPage })),
 );
 const VideoPage = lazy(() =>
-  import("./pages/VideoPage").then((m) => ({ default: m.VideoPage })),
+  routeModules.video().then((m) => ({ default: m.VideoPage })),
 );
 const KnowledgePage = lazy(() =>
-  import("./pages/KnowledgePage").then((m) => ({ default: m.KnowledgePage })),
+  routeModules.knowledge().then((m) => ({ default: m.KnowledgePage })),
 );
 const KnowledgeDetailPage = lazy(() =>
-  import("./pages/KnowledgeDetailPage").then((m) => ({
+  routeModules.knowledge_detail().then((m) => ({
     default: m.KnowledgeDetailPage,
   })),
 );
 const CardsPage = lazy(() =>
-  import("./pages/CardsPage").then((m) => ({ default: m.CardsPage })),
+  routeModules.cards().then((m) => ({ default: m.CardsPage })),
 );
 const SearchPage = lazy(() =>
-  import("./pages/SearchPage").then((m) => ({ default: m.SearchPage })),
+  routeModules.search().then((m) => ({ default: m.SearchPage })),
 );
 const JobsPage = lazy(() =>
-  import("./pages/JobsPage").then((m) => ({ default: m.JobsPage })),
+  routeModules.jobs().then((m) => ({ default: m.JobsPage })),
 );
 const SettingsPage = lazy(() =>
-  import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+  routeModules.settings().then((m) => ({ default: m.SettingsPage })),
 );
 
 type AuthState =
@@ -147,19 +148,29 @@ export function App() {
 
   return (
     <ConsoleShell user={auth.user} route={route} onLogout={() => void handleLogout()}>
-      <Suspense fallback={<div className="page-fallback" aria-busy="true" />}>
-        {route.name === "library" && <LibraryPage />}
-        {route.name === "video" && <VideoPage key={route.id} videoId={route.id} />}
-        {route.name === "knowledge" && <KnowledgePage />}
-        {route.name === "knowledge_detail" && (
-          <KnowledgeDetailPage key={route.id} kbId={route.id} />
-        )}
-        {route.name === "cards" && <CardsPage />}
-        {route.name === "search" && <SearchPage />}
-        {route.name === "jobs" && <JobsPage />}
-        {route.name === "settings" && (
-          <SettingsPage user={auth.user} onLogout={() => void handleLogout()} />
-        )}
+      <Suspense
+        fallback={
+          <div className="page-fallback" aria-busy="true">
+            <span className="sk-line is-lg" />
+            <span className="sk-line" />
+            <span className="sk-line is-short" />
+          </div>
+        }
+      >
+        <div className="page-transition" key={routeKey(route)}>
+          {route.name === "library" && <LibraryPage />}
+          {route.name === "video" && <VideoPage key={route.id} videoId={route.id} />}
+          {route.name === "knowledge" && <KnowledgePage />}
+          {route.name === "knowledge_detail" && (
+            <KnowledgeDetailPage key={route.id} kbId={route.id} />
+          )}
+          {route.name === "cards" && <CardsPage />}
+          {route.name === "search" && <SearchPage />}
+          {route.name === "jobs" && <JobsPage />}
+          {route.name === "settings" && (
+            <SettingsPage user={auth.user} onLogout={() => void handleLogout()} />
+          )}
+        </div>
       </Suspense>
     </ConsoleShell>
   );

@@ -1,4 +1,5 @@
 import {
+  startTransition,
   useEffect,
   useState,
   type AnchorHTMLAttributes,
@@ -19,6 +20,17 @@ export type Route =
   | { name: "settings" };
 
 export const CONSOLE_HOME = "/videos";
+
+/** 路由实例键：详情页换 id 时也要重新播放页面进场动画。 */
+export function routeKey(route: Route): string {
+  if (route.name === "video") {
+    return `video:${route.id}`;
+  }
+  if (route.name === "knowledge_detail") {
+    return `knowledge:${route.id}`;
+  }
+  return route.name;
+}
 
 function parsePath(pathname: string): Route {
   const path = pathname.replace(/\/+$/, "") || "/";
@@ -61,7 +73,12 @@ export function useRoute(): Route {
   const [route, setRoute] = useState<Route>(() => parsePath(window.location.pathname));
 
   useEffect(() => {
-    const handlePop = () => setRoute(parsePath(window.location.pathname));
+    const handlePop = () => {
+      const next = parsePath(window.location.pathname);
+      // 路由切换属于非紧急更新：新页面 chunk 未到时保留旧页面，
+      // 不让 Suspense 的 fallback 把整页内容瞬间清空。
+      startTransition(() => setRoute(next));
+    };
     window.addEventListener("popstate", handlePop);
     return () => window.removeEventListener("popstate", handlePop);
   }, []);
