@@ -161,6 +161,11 @@
 }
 
 .topbar-crumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding-inline: 0.25rem;
+  margin-inline: -0.25rem;
   color: var(--muted);
   transition: color var(--dur-2) var(--ease);
 }
@@ -357,6 +362,11 @@
 }
 
 .crumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding-inline: 0.25rem;
+  margin-inline: -0.25rem;
   color: var(--muted);
   transition: color var(--dur-2) var(--ease);
 }
@@ -454,7 +464,20 @@
 }
 
 .vrow-title a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding-inline: 0.25rem;
+  margin-inline: -0.25rem;
   transition: color var(--dur-2) var(--ease);
+}
+
+.kbrow-name a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding-inline: 0.25rem;
+  margin-inline: -0.25rem;
 }
 
 .vrow-title a:hover,
