@@ -78,6 +78,16 @@ export function ConsoleShell({ user, route, onLogout, children }: ConsoleShellPr
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [key]);
 
+  // 进入控制台后短暂延迟预热各页 chunk，避免第一次点击还要等模块下载。
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      for (const item of NAV) {
+        preloadRoute(item.name as PageModuleName);
+      }
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   // 侧栏选中态用一个滑动的 pill 表达连续移动，而不是每项瞬间变色。
   useLayoutEffect(() => {
     const nav = navRef.current;

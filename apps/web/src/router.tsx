@@ -6,7 +6,6 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
-import { flushSync } from "react-dom";
 
 import { routeModules, type PageModuleName } from "./route-modules";
 
@@ -122,19 +121,7 @@ async function applyRoute(next: Route): Promise<void> {
   if (token !== pendingNavigation) {
     return;
   }
-  const commit = () => commitRoute(next);
-  if (typeof document.startViewTransition === "function") {
-    try {
-      const transition = document.startViewTransition(() => {
-        flushSync(commit);
-      });
-      void transition.finished.catch(() => undefined);
-      return;
-    } catch {
-      // 浏览器拒绝时回退到普通 transition。
-    }
-  }
-  startTransition(commit);
+  startTransition(() => commitRoute(next));
 }
 
 export function useRoute(): Route {
@@ -213,6 +200,4 @@ export function AnchorLink({ to, children, ...rest }: LinkProps) {
   );
 }
 
-if (typeof document !== "undefined" && "startViewTransition" in document) {
-  document.documentElement.classList.add("view-transition-ready");
-}
+
