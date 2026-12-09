@@ -1,11 +1,14 @@
 import {
   startTransition,
   useEffect,
-  useState,
+  useSyncExternalStore,
   type AnchorHTMLAttributes,
   type MouseEvent,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
+
+import { routeModules, type PageModuleName } from "./route-modules";
 
 export type Route =
   | { name: "landing" }
@@ -69,24 +72,82 @@ function parsePath(pathname: string): Route {
   return { name: "landing" };
 }
 
-export function useRoute(): Route {
-  const [route, setRoute] = useState<Route>(() => parsePath(window.location.pathname));
+function pageNameFor(route: Route): PageModuleName {
+  switch (route.name) {
+    case "landing":
+      return "landing";
+    case "login":
+      return "login";
+    case "library":
+      return "library";
+    case "video":
+      return "video";
+    case "knowledge":
+      return "knowledge";
+    case "knowledge_detail":
+      return "knowledge_detail";
+    case "cards":
+      return "cards";
+    case "search":
+      return "search";
+    case "jobs":
+      return "jobs";
+    case "settings":
+      return "settings";
+  }
+}
 
+let currentRoute: Route = parsePath(window.location.pathname);
+const listeners = new Set<() => void>();
+let pendingNavigation = 0;
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function commitRoute(next: Route): void {
+  currentRoute = next;
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+async function applyRoute(next: Route): Promise<void> {
+  const token = ++pendingNavigation;
+  // 先等懒加载 chunk 就绪，再启动 View Transition，避免快照拍到骨架。
+  await routeModules[pageNameFor(next)]().catch(() => undefined);
+  if (token !== pendingNavigation) {
+    return;
+  }
+  const commit = () => commitRoute(next);
+  if (typeof document.startViewTransition === "function") {
+    try {
+      const transition = document.startViewTransition(() => {
+        flushSync(commit);
+      });
+      void transition.finished.catch(() => undefined);
+      return;
+    } catch {
+      // 浏览器拒绝时回退到普通 transition。
+    }
+  }
+  startTransition(commit);
+}
+
+export function useRoute(): Route {
   useEffect(() => {
     const handlePop = () => {
-      const next = parsePath(window.location.pathname);
-      // 路由切换属于非紧急更新：新页面 chunk 未到时保留旧页面，
-      // 不让 Suspense 的 fallback 把整页内容瞬间清空。
-      startTransition(() => setRoute(next));
+      void applyRoute(parsePath(window.location.pathname));
     };
     window.addEventListener("popstate", handlePop);
     return () => window.removeEventListener("popstate", handlePop);
   }, []);
 
-  return route;
+  return useSyncExternalStore(subscribe, () => currentRoute, () => currentRoute);
 }
 
-/** 单页导航：滚动复位与进场动画由 Shell 统一处理。 */
+/** 单页导航：先预取 chunk，再走 View Transition；替换历史记录时不重复。 */
 export function navigate(to: string, options: { replace?: boolean } = {}): void {
   const current = `${window.location.pathname}${window.location.search}`;
   if (current === to) {
@@ -97,7 +158,7 @@ export function navigate(to: string, options: { replace?: boolean } = {}): void 
   } else {
     window.history.pushState({}, "", to);
   }
-  window.dispatchEvent(new PopStateEvent("popstate"));
+  void applyRoute(parsePath(to));
 }
 
 interface LinkProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
@@ -148,4 +209,8 @@ export function AnchorLink({ to, children, ...rest }: LinkProps) {
       {children}
     </a>
   );
+}
+
+if (typeof document !== "undefined" && "startViewTransition" in document) {
+  document.documentElement.classList.add("view-transition-ready");
 }
