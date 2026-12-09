@@ -283,9 +283,6 @@ export function LandingPage({ authed }: LandingPageProps) {
               </AnchorLink>
             ))}
           </nav>
-          <Link to={primaryTo} className="lnav-console">
-            控制台
-          </Link>
           <button type="button" className="btn btn-sm" onClick={() => navigate(primaryTo)}>
             {authed ? "进入控制台" : "登录"}
           </button>

@@ -124,24 +124,13 @@
   color: var(--ink);
 }
 
-.lnav-console {
+.lnav-inner .btn {
   margin-left: auto;
-  font-size: var(--text-sm);
-  color: var(--ink-2);
-  transition: color var(--dur-1) var(--ease);
-}
-
-.lnav-console:hover {
-  color: var(--accent-ink);
 }
 
 @media (max-width: 900px) {
-  .lnav-links,
-  .lnav-console {
+  .lnav-links {
     display: none;
-  }
-  .lnav-inner .btn {
-    margin-left: auto;
   }
 }
 
