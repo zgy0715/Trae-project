@@ -1,8 +1,9 @@
 """演示数据种子：三个知识库、三个视频、可选的真实分析。
 
-用法（在 server/ 下）：::
+用法（**在 server/ 目录下运行**，之后按脚本输出回仓库根目录启动服务）：::
 
     uv run python -m scripts.seed_demo --data-dir ../data/demo --analyze
+    uv run python -m scripts.seed_demo --data-dir ../data/demo --reset --analyze  # 重建
     uv run python -m scripts.seed_demo --data-dir ../data/demo   # 只建数据，任务留给 Worker
 
 脚本做的事：
@@ -117,9 +118,9 @@ def parse_args() -> argparse.Namespace:
         help="用真实模型跑分析并生成图谱与跨库候选（需要 DEEPSEEK_API_KEY）",
     )
     parser.add_argument(
-        "--force",
+        "--reset",
         action="store_true",
-        help="账号已存在时继续（默认直接退出，避免重复建库）",
+        help="先删掉 --data-dir 下的数据库与演示字幕，再重建（只用于演示库）",
     )
     return parser.parse_args()
 
@@ -178,15 +179,14 @@ def migrate(database_url: str, data_dir: Path) -> None:
         raise SystemExit(f"alembic upgrade head 失败：\n{result.stdout}\n{result.stderr}")
 
 
-def ensure_user(app, username: str, password: str, force: bool) -> str:
+def ensure_user(app, username: str, password: str) -> str:
     with app.state.session_factory() as db:
         existing = db.scalar(select(User).where(User.username == username))
         if existing is not None:
-            if not force:
-                raise SystemExit(
-                    f"账号 {username} 已存在；如需继续用 --force，或换一个 --data-dir。"
-                )
-            return existing.id
+            raise SystemExit(
+                f"账号 {username} 已存在。要重建演示库请加 --reset，"
+                "或换一个 --data-dir；不要在已有库上重复灌种子。"
+            )
         user = User(username=username, password_hash=hash_password(password))
         db.add(user)
         db.commit()
@@ -220,6 +220,14 @@ def main() -> int:
     database = data_dir / "knowflow.db"
     database_url = f"sqlite:///{database.as_posix()}"
 
+    if args.reset:
+        # 只清 --data-dir 下的演示库；不能误删默认 data/knowflow.db 等真实数据。
+        for name in ("knowflow.db", "knowflow.db-wal", "knowflow.db-shm"):
+            (data_dir / name).unlink(missing_ok=True)
+        for srt in subtitles_dir.glob("*.srt"):
+            srt.unlink()
+        print(f"已清空并重建演示库：{database}")
+
     migrate(database_url, data_dir)
 
     settings = Settings(
@@ -229,7 +237,7 @@ def main() -> int:
     )
     app = create_app(settings)
     try:
-        ensure_user(app, args.user, args.password, args.force)
+        ensure_user(app, args.user, args.password)
 
         with TestClient(app) as client:
             csrf = login(client, args.user, args.password)
@@ -353,10 +361,15 @@ def main() -> int:
         app.state.engine.dispose()
 
     print()
-    print("下一步：")
-    print(f"  DATA_DIR={data_dir} DATABASE_URL={database_url} \\")
-    print("    uv run uvicorn app.main:app --app-dir server --host 127.0.0.1 --port 8000")
+    print("下一步（回到仓库根目录执行，PowerShell）：")
+    print(f'  $env:DATA_DIR="{data_dir}"')
+    print(f'  $env:DATABASE_URL="{database_url}"')
+    print(
+        "  uv run --project server uvicorn app.main:app --app-dir server "
+        "--host 127.0.0.1 --port 8000"
+    )
     print("  uv run --project server python -m app.worker")
+    print("Web（另开终端，同样在仓库根目录）：pnpm --filter @knowflow/web dev")
     print(f"  登录：{args.user} / {args.password}")
     print(f"  字幕与数据库：{data_dir}")
     return 0
