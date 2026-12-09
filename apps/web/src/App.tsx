@@ -3,15 +3,11 @@ import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { fetchMe, logout, type WebUser } from "./api";
 import { Backdrop } from "./components/Backdrop";
 import { ConsoleShell } from "./components/ConsoleShell";
+import { LandingPage } from "./pages/LandingPage";
+import { LoginPage } from "./pages/LoginPage";
 import { routeModules } from "./route-modules";
 import { CONSOLE_HOME, navigate, routeKey, useRoute } from "./router";
 
-const LandingPage = lazy(() =>
-  routeModules.landing().then((m) => ({ default: m.LandingPage })),
-);
-const LoginPage = lazy(() =>
-  routeModules.login().then((m) => ({ default: m.LoginPage })),
-);
 const LibraryPage = lazy(() =>
   routeModules.library().then((m) => ({ default: m.LibraryPage })),
 );
@@ -113,9 +109,7 @@ export function App() {
       <>
         <Backdrop />
         <div className="page-stack">
-          <Suspense fallback={<Boot />}>
-            <LandingPage authed={authed} />
-          </Suspense>
+          <LandingPage authed={authed} />
         </div>
       </>
     );
@@ -134,9 +128,7 @@ export function App() {
       <>
         <Backdrop />
         <div className="page-stack">
-          <Suspense fallback={<Boot />}>
-            <LoginPage next={next} onAuthenticated={handleAuthenticated} />
-          </Suspense>
+          <LoginPage next={next} onAuthenticated={handleAuthenticated} />
         </div>
       </>
     );

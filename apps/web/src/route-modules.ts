@@ -5,8 +5,6 @@
  * 点击时命中浏览器模块缓存，避免每次切页都等 chunk 下载。
  */
 export const routeModules = {
-  landing: () => import("./pages/LandingPage"),
-  login: () => import("./pages/LoginPage"),
   library: () => import("./pages/LibraryPage"),
   video: () => import("./pages/VideoPage"),
   knowledge: () => import("./pages/KnowledgePage"),

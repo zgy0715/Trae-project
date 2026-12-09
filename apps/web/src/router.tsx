@@ -72,12 +72,11 @@ function parsePath(pathname: string): Route {
   return { name: "landing" };
 }
 
-function pageNameFor(route: Route): PageModuleName {
+function pageNameFor(route: Route): PageModuleName | null {
   switch (route.name) {
     case "landing":
-      return "landing";
     case "login":
-      return "login";
+      return null;
     case "library":
       return "library";
     case "video":
@@ -115,8 +114,11 @@ function commitRoute(next: Route): void {
 
 async function applyRoute(next: Route): Promise<void> {
   const token = ++pendingNavigation;
+  const pageName = pageNameFor(next);
   // 先等懒加载 chunk 就绪，再启动 View Transition，避免快照拍到骨架。
-  await routeModules[pageNameFor(next)]().catch(() => undefined);
+  if (pageName) {
+    await routeModules[pageName]().catch(() => undefined);
+  }
   if (token !== pendingNavigation) {
     return;
   }
