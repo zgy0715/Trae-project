@@ -63,6 +63,10 @@ export function newIdempotencyKey(prefix: string): string {
 
 export function errorMessage(error: unknown): string {
   if (error instanceof Error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === "string" && code.length > 0) {
+      return `${error.message}（错误码 ${code}）`;
+    }
     return error.message;
   }
   return "操作失败，请稍后重试。";

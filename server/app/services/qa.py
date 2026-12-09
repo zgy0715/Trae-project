@@ -43,6 +43,18 @@ QA_PROMPT_VERSION = "qa-v1"
 QA_MAX_TOKENS = 900
 QA_TEMPERATURE = 0.2
 
+# 模型通道的失败原样透传给前端，避免全部被折叠成 QA_GENERATION_FAILED。
+LLM_PASSTHROUGH_MESSAGES: dict[str, str] = {
+    "LLM_TIMEOUT": "模型响应超时，请稍后重试。",
+    "LLM_UNREACHABLE": "无法连接模型服务，请稍后重试。",
+    "LLM_RATE_LIMITED": "模型服务限流，请稍后再试。",
+    "LLM_UNAVAILABLE": "模型服务暂时不可用，请稍后重试。",
+    "LLM_AUTH_FAILED": "服务端模型密钥无效，请联系管理员。",
+    "LLM_INSUFFICIENT_BALANCE": "模型账户余额不足，请联系管理员充值。",
+    "LLM_REQUEST_REJECTED": "模型服务拒绝了本次请求，请联系管理员检查模型配置。",
+}
+QA_GENERATION_FAILED_MESSAGE = "模型暂时无法生成回答，请稍后重试。"
+
 
 @dataclass
 class EvidenceItem:
@@ -815,8 +827,8 @@ def run_qa(
                 db.commit()
             raise ApiError(
                 503,
-                exc.code if exc.code in {"LLM_TIMEOUT", "LLM_HTTP_ERROR"} else "QA_GENERATION_FAILED",
-                "模型暂时无法生成回答，请稍后重试。",
+                exc.code if exc.code in LLM_PASSTHROUGH_MESSAGES else "QA_GENERATION_FAILED",
+                LLM_PASSTHROUGH_MESSAGES.get(exc.code, QA_GENERATION_FAILED_MESSAGE),
             ) from exc
         model = generated.model
         if generated.raw_response is not None:

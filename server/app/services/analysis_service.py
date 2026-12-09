@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from typing import Any
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.orm import Session
 
 from ..core.config import Settings
@@ -44,8 +46,29 @@ logger = logging.getLogger("knowflow.analysis")
 
 TRANSCRIPT_CHAR_LIMIT = 20_000
 RETRY_DELAY_SECONDS = 3
-RETRYABLE_ERROR_CODES = {"LLM_TIMEOUT", "LLM_HTTP_ERROR", "JSON_INVALID"}
+# 只有暂时性失败才重新排队；密钥、余额、请求被拒重试也不会成功。
+RETRYABLE_ERROR_CODES = {
+    "LLM_TIMEOUT",
+    "LLM_UNREACHABLE",
+    "LLM_RATE_LIMITED",
+    "LLM_UNAVAILABLE",
+    "LLM_RESPONSE_INVALID",
+    "JSON_INVALID",
+}
 PIPELINE_VERSION = "v1-deepseek-chat"
+
+# 数据库结构落后时报错文本 → 缺失对象说明。SQLite 与 PostgreSQL 各一套。
+_SCHEMA_ERROR_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"no such column:\s*([\w.]+)", re.I), "列"),
+    (re.compile(r"has no column named\s+([\w.]+)", re.I), "列"),
+    (re.compile(r'column\s+"?([\w.]+)"?\s+does not exist', re.I), "列"),
+    (re.compile(r"no such table:\s*([\w.]+)", re.I), "表"),
+    (re.compile(r'relation\s+"?([\w.]+)"?\s+does not exist', re.I), "表"),
+)
+DB_SCHEMA_OUTDATED_MESSAGE = (
+    "数据库结构落后于当前代码（{detail}）。请先在服务端执行 "
+    "`uv run --project server alembic upgrade head`，再重新解析。"
+)
 
 SYSTEM_PROMPT = (
     "你是中文视频内容助手。只能依据用户提供的字幕片段作答，不得补充字幕以外的知识。\n"
@@ -101,6 +124,19 @@ class JobFailure(Exception):
         super().__init__(message)
         self.code = code
         self.message = message
+
+
+def schema_outdated_detail(exc: BaseException) -> str | None:
+    """把 “no such column/table” 一类数据库错误识别为库结构落后。
+
+    返回缺失对象的可读说明；不是结构问题则返回 None，交回通用错误处理。
+    """
+    text = str(getattr(exc, "orig", None) or exc)
+    for pattern, kind in _SCHEMA_ERROR_PATTERNS:
+        match = pattern.search(text)
+        if match:
+            return f"缺少{kind} {match.group(1)}"
+    return None
 
 
 def iso_utc(value: datetime | None) -> str | None:
@@ -435,6 +471,20 @@ def run_job(
             code = getattr(exc, "code", "INTERNAL_ERROR")
             message = getattr(exc, "message", None) or getattr(exc, "detail", str(exc))
             _fail(db, job_id, code, message)
+            return False
+        except (OperationalError, ProgrammingError) as exc:
+            detail = schema_outdated_detail(exc)
+            if detail is None:
+                logger.exception("job database error job_id=%s", job_id)
+                _fail(db, job_id, "INTERNAL_ERROR", "分析任务发生未预期错误，请稍后重试。")
+                return False
+            logger.error("job schema outdated job_id=%s detail=%s", job_id, detail)
+            _fail(
+                db,
+                job_id,
+                "DB_SCHEMA_OUTDATED",
+                DB_SCHEMA_OUTDATED_MESSAGE.format(detail=detail),
+            )
             return False
         except Exception:
             logger.exception("job crashed job_id=%s", job_id)

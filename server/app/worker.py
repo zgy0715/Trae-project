@@ -8,8 +8,14 @@ from __future__ import annotations
 import logging
 import signal
 import time
+from dataclasses import dataclass
+from pathlib import Path
 
-from sqlalchemy import or_, select, update
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from sqlalchemy import or_, select, text, update
+from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
 
 from .core.config import Settings
 from .db import create_db_engine, create_session_factory
@@ -18,7 +24,85 @@ from .services.analysis_service import run_job
 
 logger = logging.getLogger("knowflow.worker")
 
+ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
+UPGRADE_COMMAND = "uv run --project server alembic upgrade head"
+
 _stop_requested = False
+
+
+@dataclass(frozen=True)
+class SchemaCheck:
+    """Worker 启动自检结果。"""
+
+    state: str  # ok | outdated | unversioned | empty
+    current: str | None
+    head: str | None
+
+    def message(self) -> str:
+        if self.state == "unversioned":
+            return (
+                "数据库没有 alembic_version 记录，无法做版本自检；"
+                "若是手工建库，请改用 alembic upgrade head。"
+            )
+        if self.state == "empty":
+            return (
+                "数据库还没有初始化（缺少 alembic_version 与业务表），"
+                "Worker 拒绝领取任务。\n"
+                f"  修复方式：{UPGRADE_COMMAND}"
+            )
+        return (
+            "数据库结构与代码版本不一致，Worker 拒绝领取任务。\n"
+            f"  数据库版本：{self.current or '未记录'}\n"
+            f"  代码版本：{self.head or '未知'}\n"
+            f"  修复方式：{UPGRADE_COMMAND}"
+        )
+
+
+def head_revision() -> str | None:
+    """读取迁移脚本目录里的 head 版本。"""
+    config = Config(str(ALEMBIC_INI))
+    return ScriptDirectory.from_config(config).get_current_head()
+
+
+def _is_missing_object(exc: SQLAlchemyError) -> bool:
+    reason = str(getattr(exc, "orig", exc)).lower()
+    return "no such table" in reason or "does not exist" in reason
+
+
+def _has_table(engine: Engine, name: str) -> bool:
+    try:
+        with engine.connect() as connection:
+            connection.execute(text(f"SELECT 1 FROM {name} LIMIT 1"))
+    except SQLAlchemyError:
+        return False
+    return True
+
+
+def read_db_revision(engine: Engine) -> tuple[str | None, str]:
+    """返回 (当前版本, 状态)；状态为 versioned | unversioned | empty。"""
+    try:
+        with engine.connect() as connection:
+            row = connection.execute(
+                text("SELECT version_num FROM alembic_version")
+            ).first()
+    except SQLAlchemyError as exc:
+        if not _is_missing_object(exc):
+            raise
+        # 没有版本表：区分“手工/测试建库”和“完全没初始化”。
+        state = "unversioned" if _has_table(engine, "analysis_jobs") else "empty"
+        return None, state
+    return (str(row[0]) if row else None), "versioned"
+
+
+def check_schema(engine: Engine) -> SchemaCheck:
+    """比对数据库 alembic_version 与代码 head。"""
+    head = head_revision()
+    current, state = read_db_revision(engine)
+    if state != "versioned":
+        return SchemaCheck(state, None, head)
+    if current is None or current != head:
+        return SchemaCheck("outdated", current, head)
+    return SchemaCheck("ok", current, head)
 
 
 def _handle_sigint(signum, frame):  # type: ignore[no-untyped-def]
@@ -104,6 +188,16 @@ def run_pending(session_factory, settings: Settings) -> str | None:
 def run_forever(settings: Settings) -> None:
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     engine = create_db_engine(settings.resolved_database_url)
+    status = check_schema(engine)
+    if status.state in {"outdated", "empty"}:
+        # 结构落后时领取任务只会以 “no such column” 失败，先停在启动自检。
+        for line in status.message().splitlines():
+            logger.error("%s", line)
+        engine.dispose()
+        raise SystemExit(2)
+    if status.state == "unversioned":
+        logger.warning("%s", status.message())
+
     session_factory = create_session_factory(engine)
     recover_interrupted_jobs(session_factory)
     logger.info("worker started, exit with Ctrl+C")

@@ -19,6 +19,49 @@ class LlmError(Exception):
         self.detail = detail
 
 
+def _provider_detail(response: httpx.Response) -> str:
+    """从模型服务的错误响应里取出可读原因，截断后返回。
+
+    只取 ``error.message``；不回显请求头或密钥。
+    """
+    try:
+        body = response.json()
+    except ValueError:
+        return ""
+    if not isinstance(body, dict):
+        return ""
+    error = body.get("error")
+    if isinstance(error, dict):
+        text = str(error.get("message") or "")
+    elif isinstance(error, str):
+        text = error
+    else:
+        text = ""
+    return " ".join(text.split())[:160]
+
+
+def _http_error(response: httpx.Response) -> LlmError:
+    """把模型服务的 HTTP 状态拆成可诊断的错误码，而不是一律 HTTP_ERROR。"""
+    status = response.status_code
+    detail = _provider_detail(response)
+    suffix = f"：{detail}" if detail else ""
+    if status in (401, 403):
+        return LlmError(
+            "LLM_AUTH_FAILED", f"模型密钥无效或没有权限（HTTP {status}）{suffix}"
+        )
+    if status == 402:
+        return LlmError(
+            "LLM_INSUFFICIENT_BALANCE", f"模型账户余额不足（HTTP {status}）{suffix}"
+        )
+    if status == 429:
+        return LlmError("LLM_RATE_LIMITED", f"模型服务限流（HTTP {status}）{suffix}")
+    if status >= 500:
+        return LlmError("LLM_UNAVAILABLE", f"模型服务暂时不可用（HTTP {status}）{suffix}")
+    return LlmError(
+        "LLM_REQUEST_REJECTED", f"模型服务拒绝了本次请求（HTTP {status}）{suffix}"
+    )
+
+
 @dataclass
 class ChatResult:
     content: str
@@ -40,9 +83,16 @@ class LlmClient(Protocol):
 
 
 class DeepSeekClient:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
         self.settings = settings
         self.model = settings.llm_model
+        # 测试注入 httpx.MockTransport；生产为 None，走默认网络。
+        self.transport = transport
 
     def chat_json(
         self,
@@ -80,23 +130,19 @@ class DeepSeekClient:
         for attempt in range(self.settings.llm_max_retries + 1):
             try:
                 with httpx.Client(
-                    timeout=httpx.Timeout(self.settings.llm_timeout_seconds)
+                    timeout=httpx.Timeout(self.settings.llm_timeout_seconds),
+                    transport=self.transport,
                 ) as client:
                     response = client.post(url, json=payload, headers=headers)
-                if response.status_code >= 500:
-                    last_error = LlmError(
-                        "LLM_HTTP_ERROR",
-                        f"模型服务返回 HTTP {response.status_code}",
-                    )
+                # 429 与 5xx 是暂时性的，按配置重试；其余 4xx 直接暴露具体原因。
+                if response.status_code == 429 or response.status_code >= 500:
+                    last_error = _http_error(response)
                     if attempt < self.settings.llm_max_retries:
                         time.sleep(0.2)
                         continue
                     raise last_error
                 if response.status_code >= 400:
-                    raise LlmError(
-                        "LLM_HTTP_ERROR",
-                        f"模型服务返回 HTTP {response.status_code}",
-                    )
+                    raise _http_error(response)
                 body = response.json()
                 content = body["choices"][0]["message"]["content"]
                 usage = body.get("usage") or {}
@@ -113,15 +159,15 @@ class DeepSeekClient:
                     continue
                 raise last_error from exc
             except httpx.TransportError as exc:
-                last_error = LlmError("LLM_HTTP_ERROR", "无法连接模型服务")
+                last_error = LlmError("LLM_UNREACHABLE", "无法连接模型服务，请检查网络或代理")
                 if attempt < self.settings.llm_max_retries:
                     time.sleep(0.2)
                     continue
                 raise last_error from exc
             except (KeyError, IndexError, TypeError, ValueError) as exc:
-                raise LlmError("LLM_HTTP_ERROR", "模型响应结构不合法") from exc
+                raise LlmError("LLM_RESPONSE_INVALID", "模型响应结构不合法") from exc
 
-        raise last_error or LlmError("LLM_HTTP_ERROR", "模型请求失败")
+        raise last_error or LlmError("LLM_UNAVAILABLE", "模型请求失败")
 
 
 class FakeLlmClient:

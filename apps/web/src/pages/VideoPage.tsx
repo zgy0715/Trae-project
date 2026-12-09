@@ -77,11 +77,19 @@ const CARD_TYPE_LABELS: Record<LearningCard["type"], string> = {
 const ERROR_LABELS: Record<string, string> = {
   LLM_NOT_CONFIGURED: "服务端还没有配置模型密钥。",
   LLM_TIMEOUT: "模型响应超时，可以再试一次。",
-  LLM_HTTP_ERROR: "模型服务暂时不可用。",
+  LLM_UNREACHABLE: "连不上模型服务，请检查网络或代理。",
+  LLM_RATE_LIMITED: "模型服务限流，请稍后再试。",
+  LLM_UNAVAILABLE: "模型服务暂时不可用，可以再试一次。",
+  LLM_AUTH_FAILED: "模型密钥无效或没有权限，请检查服务端配置。",
+  LLM_INSUFFICIENT_BALANCE: "模型账户余额不足，请充值后再解析。",
+  LLM_REQUEST_REJECTED: "模型服务拒绝了本次请求，请检查模型配置。",
+  LLM_RESPONSE_INVALID: "模型返回的结构不合法，可以再试一次。",
   JSON_INVALID: "模型输出格式异常。",
   EVIDENCE_INVALID: "生成的章节或卡片证据不足，本次结果没有发布。",
   TRANSCRIPT_TOO_LONG: "字幕超过 2 万字，请换较短的视频。",
   SUBTITLE_NOT_FOUND: "这个视频还没有可用字幕。",
+  DB_SCHEMA_OUTDATED: "服务端数据库版本落后，需要先执行数据库迁移。",
+  WORKER_INTERRUPTED: "解析进程中断且已达到最大尝试次数，请重新解析。",
   INTERNAL_ERROR: "解析任务遇到未预期错误，请重试。",
 };
 
@@ -98,7 +106,8 @@ function friendlyError(job: JobInfo | null): string {
   if (!job?.error) {
     return "解析任务没有完成，请重试。";
   }
-  return ERROR_LABELS[job.error.code] ?? job.error.message;
+  const label = ERROR_LABELS[job.error.code] ?? job.error.message;
+  return `${label}（错误码 ${job.error.code}）`;
 }
 
 function download(filename: string, content: string, type: string): void {
