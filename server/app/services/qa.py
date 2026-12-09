@@ -39,9 +39,10 @@ from .llm import DeepSeekClient, LlmError
 REFUSED_ANSWER = "已检索到的资料不足以回答这个问题"
 QA_MAX_QUESTION = 500
 EVIDENCE_LIMIT = 40
-QA_PROMPT_VERSION = "qa-v1"
+QA_PROMPT_VERSION = "qa-v2"
 QA_MAX_TOKENS = 900
-QA_TEMPERATURE = 0.2
+# 抽取式问答要可复现：同一问题与证据应给出同一答案，评估结论才可比较。
+QA_TEMPERATURE = 0.0
 
 # 模型通道的失败原样透传给前端，避免全部被折叠成 QA_GENERATION_FAILED。
 LLM_PASSTHROUGH_MESSAGES: dict[str, str] = {
@@ -136,7 +137,10 @@ class FakeQaClient:
 QA_SYSTEM = (
     "你是中文视频内容助手。只能依据用户提供的证据片段回答，"
     "不得补充证据以外的知识。回答中用 [序号] 标注引用。"
-    "如果证据不足以回答，answer 必须写“已检索到的资料不足以回答这个问题”，citations 为空。"
+    "只要证据中存在与问题相关的陈述，就必须基于这些陈述作答；"
+    "证据只覆盖问题的一部分时，就回答证据覆盖到的部分，不要因此拒答。"
+    "只有证据完全没有涉及问题时，answer 才写“已检索到的资料不足以回答这个问题”，"
+    "citations 为空。"
     "只输出一个合法 JSON 对象，不要 markdown 代码块，不要解释。"
 )
 
