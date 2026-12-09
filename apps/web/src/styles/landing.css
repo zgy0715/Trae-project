@@ -24,6 +24,7 @@
 
 .section-title {
   font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  text-wrap: balance;
   font-weight: 640;
   letter-spacing: -0.03em;
   line-height: 1.18;
@@ -35,6 +36,26 @@
   margin-top: 0.875rem;
   max-width: 62ch;
   color: var(--muted);
+}
+
+/* ---------- 滚动进度条 ---------- */
+
+.scroll-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 50;
+  height: 2px;
+  background: transparent;
+  pointer-events: none;
+}
+
+.scroll-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 140ms linear;
 }
 
 /* ---------- 顶栏：单行，品牌字标强于菜单链接 ---------- */
@@ -138,6 +159,9 @@
   justify-items: center;
   gap: 1.25rem;
   text-align: center;
+  transform: translate3d(0, calc(var(--hero-shift, 0px) * -1), 0);
+  opacity: var(--hero-fade, 1);
+  will-change: transform, opacity;
 }
 
 .hero-title {
@@ -274,6 +298,17 @@
   height: 2.5rem;
   border-radius: var(--r-md);
   background: var(--surface-2);
+}
+
+.stage-playhead {
+  position: absolute;
+  top: -0.25rem;
+  bottom: -0.25rem;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  transition: left var(--dur-3) var(--ease);
 }
 
 .stage-seg {
@@ -479,9 +514,35 @@
 /* ---------- 步骤（真实顺序，用普通数字） ---------- */
 
 .steps {
+  position: relative;
   display: grid;
   gap: 2rem;
   margin-top: 2.5rem;
+  padding-left: 2rem;
+}
+
+.steps::before {
+  content: "";
+  position: absolute;
+  left: 0.25rem;
+  top: 0.5rem;
+  bottom: 0.5rem;
+  width: 2px;
+  border-radius: var(--r-pill);
+  background: var(--line-2);
+}
+
+.steps-rail-fill {
+  position: absolute;
+  left: 0.25rem;
+  top: 0.5rem;
+  bottom: 0.5rem;
+  width: 2px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  transform-origin: top center;
+  transform: scaleY(var(--steps-progress, 0));
+  transition: transform 140ms linear;
 }
 
 .steps .reveal {

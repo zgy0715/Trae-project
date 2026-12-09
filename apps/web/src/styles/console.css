@@ -237,6 +237,41 @@
 }
 
 /* 右上角下拉：向右对齐，不越出视口 */
+/* ---------- 悬停菜单：默认隐藏，悬停或聚焦时展开 ---------- */
+
+.popnav {
+  position: relative;
+}
+
+.popnav-panel {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 50%;
+  z-index: 40;
+  min-width: 20rem;
+  padding: 0.5rem;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-2);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate3d(-50%, -6px, 0) scale(0.98);
+  transform-origin: top center;
+  transition:
+    opacity var(--dur-2) var(--ease),
+    transform var(--dur-2) var(--ease),
+    visibility var(--dur-2) linear;
+}
+
+.popnav:hover .popnav-panel,
+.popnav:focus-within .popnav-panel,
+.popnav.is-open .popnav-panel {
+  opacity: 1;
+  visibility: visible;
+  transform: translate3d(-50%, 0, 0) scale(1);
+}
+
 .popnav.is-end .popnav-panel {
   left: auto;
   right: 0;

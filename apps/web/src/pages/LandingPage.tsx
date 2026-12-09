@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ArrowIcon, CheckIcon, SearchIcon } from "../components/icons";
 import { Reveal } from "../components/Reveal";
@@ -11,19 +11,41 @@ const DEMO_CHAPTERS = [
   { at: 64, width: 24, time: "32:00", title: "慢就是快" },
 ];
 
-/** 示意：只表达结构，不代表真实数据。 */
+/** 示意：只表达结构，不代表真实数据。自动播放的是章节回放，悬停或聚焦时暂停。 */
 function StagePreview() {
   const [active, setActive] = useState(0);
+  const [paused, setPaused] = useState(false);
   const current = DEMO_CHAPTERS[active] ?? DEMO_CHAPTERS[0]!;
 
+  useEffect(() => {
+    if (paused) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setActive((value) => (value + 1) % DEMO_CHAPTERS.length);
+    }, 3200);
+    return () => window.clearInterval(timer);
+  }, [paused]);
+
   return (
-    <div className="stage-preview">
+    <div
+      className="stage-preview"
+      onPointerEnter={() => setPaused(true)}
+      onPointerLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={() => setPaused(false)}
+    >
       <div className="stage-head">
         <span className="stage-title">示例视频 · 45 分钟访谈</span>
         <span className="stage-note">示意</span>
       </div>
 
       <div className="stage-track" role="tablist" aria-label="章节">
+        <span
+          className="stage-playhead"
+          style={{ left: `${current.at + current.width / 2}%` }}
+          aria-hidden="true"
+        />
         {DEMO_CHAPTERS.map((chapter, index) => (
           <button
             key={chapter.time}
@@ -48,6 +70,114 @@ function StagePreview() {
       </div>
     </div>
   );
+}
+
+function useHeroShift(): React.RefObject<HTMLDivElement | null> {
+  const ref = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) {
+      return;
+    }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const y = window.scrollY;
+      const progress = Math.min(1, y / (window.innerHeight * 0.9));
+      element.style.setProperty("--hero-shift", `${Math.round(progress * 48)}px`);
+      element.style.setProperty("--hero-fade", String(1 - progress * 0.55));
+    };
+    const onScroll = () => {
+      if (!frame) {
+        frame = window.requestAnimationFrame(update);
+      }
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) {
+        window.cancelAnimationFrame(frame);
+      }
+    };
+  }, []);
+
+  return ref;
+}
+
+function useStepsProgress(): [React.RefObject<HTMLOListElement | null>, number] {
+  const ref = useRef<HTMLOListElement | null>(null);
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const element = ref.current;
+      if (!element) {
+        return;
+      }
+      const rect = element.getBoundingClientRect();
+      const viewport = window.innerHeight;
+      const total = rect.height + viewport * 0.5;
+      const done = viewport * 0.85 - rect.top;
+      setProgress(Math.min(1, Math.max(0, done / total)));
+    };
+    const onScroll = () => {
+      if (!frame) {
+        frame = window.requestAnimationFrame(update);
+      }
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) {
+        window.cancelAnimationFrame(frame);
+      }
+    };
+  }, []);
+
+  return [ref, progress];
+}
+
+function useScrollProgress(): React.RefObject<HTMLDivElement | null> {
+  const ref = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) {
+      return;
+    }
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const total = document.documentElement.scrollHeight - window.innerHeight;
+      const ratio = total > 0 ? Math.min(1, Math.max(0, window.scrollY / total)) : 0;
+      element.style.transform = `scaleX(${ratio})`;
+    };
+    const onScroll = () => {
+      if (!frame) {
+        frame = window.requestAnimationFrame(update);
+      }
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (frame) {
+        window.cancelAnimationFrame(frame);
+      }
+    };
+  }, []);
+
+  return ref;
 }
 
 function useScrolled(threshold = 12): boolean {
@@ -81,6 +211,9 @@ interface LandingPageProps {
 
 export function LandingPage({ authed }: LandingPageProps) {
   const scrolled = useScrolled();
+  const heroRef = useHeroShift();
+  const [stepsRef, stepsProgress] = useStepsProgress();
+  const progressRef = useScrollProgress();
   const [form, setForm] = useState(0);
   const [query, setQuery] = useState("");
   const primaryTo = authed ? "/videos" : "/login";
@@ -93,6 +226,9 @@ export function LandingPage({ authed }: LandingPageProps) {
 
   return (
     <div className="landing">
+      <div className="scroll-progress" aria-hidden="true">
+        <span ref={progressRef} />
+      </div>
       <header className={`lnav${scrolled ? " is-scrolled" : ""}`}>
         <div className="lnav-inner">
           <Link to="/" className="brand" aria-label="KnowFlow 首页">
@@ -118,7 +254,7 @@ export function LandingPage({ authed }: LandingPageProps) {
       </header>
 
       <section className="hero">
-        <div className="hero-inner">
+        <div className="hero-inner" ref={heroRef}>
           <h1 className="hero-title hero-in">
             把任何视频，
             <br />
@@ -228,7 +364,12 @@ export function LandingPage({ authed }: LandingPageProps) {
           <Reveal>
             <h2 className="section-title">四步，从视频页到知识库</h2>
           </Reveal>
-          <ol className="steps">
+          <ol className="steps" ref={stepsRef}>
+            <span
+              className="steps-rail-fill"
+              style={{ ["--steps-progress" as string]: stepsProgress }}
+              aria-hidden="true"
+            />
             {STEPS.map((step, index) => (
               <li key={step.n}>
                 <Reveal index={index}>
