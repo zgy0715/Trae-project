@@ -36,8 +36,6 @@ Desktop.ini
 # 本地浏览器验收临时文件（正式证据放 docs/）
 .screenshots/
 
-# 本地 Agent 工作记忆（不属于项目源码）
-.workbuddy/
 
 # 真实模型评估的原始 JSON：可重跑生成，仓库只提交 Markdown 报告
 docs/qa-real/*.json
