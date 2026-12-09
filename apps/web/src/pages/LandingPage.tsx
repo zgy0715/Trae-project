@@ -5,6 +5,14 @@ import { Reveal } from "../components/Reveal";
 import { AnchorLink, Link, navigate } from "../router";
 import { CAPABILITIES, DEPLOY, FORMS, NAV_LINKS, RULES, SCENES, STEPS } from "./landing-content";
 
+const LOG_LINES = [
+  "读取字幕 214 段",
+  "生成速览：一句话结论",
+  "切分章节 6 节",
+  "生成要点卡片 9 张",
+  "校验证据引用",
+];
+
 const DEMO_CHAPTERS = [
   { at: 8, width: 26, time: "05:00", title: "先做能跑的最小版本" },
   { at: 38, width: 22, time: "18:00", title: "把访谈当成需求文档" },
@@ -15,7 +23,19 @@ const DEMO_CHAPTERS = [
 function StagePreview() {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [step, setStep] = useState(0);
   const current = DEMO_CHAPTERS[active] ?? DEMO_CHAPTERS[0]!;
+  const pct = Math.round(((step + 1) / LOG_LINES.length) * 100);
+
+  useEffect(() => {
+    if (paused) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setStep((value) => (value + 1) % LOG_LINES.length);
+    }, 1400);
+    return () => window.clearInterval(timer);
+  }, [paused]);
 
   useEffect(() => {
     if (paused) {
@@ -67,6 +87,25 @@ function StagePreview() {
           “我们前三个月只做一件事：让用户能三步之内看到结果。”
         </p>
         <p className="stage-card-meta num">{current.time} · 点时间跳回原视频</p>
+      </div>
+
+      <div className="stage-log">
+        <div className="stage-log-head">
+          <span className="live-dot" aria-hidden="true" />
+          <span>解析回放</span>
+          <span className="stage-log-pct num">{pct}%</span>
+        </div>
+        <div className="stage-log-bar" aria-hidden="true">
+          <span style={{ transform: `scaleX(${pct / 100})` }} />
+        </div>
+        <ol className="stage-log-list">
+          {LOG_LINES.slice(0, step + 1).map((line, index) => (
+            <li key={line} className={index === step ? "is-slide-in" : undefined}>
+              <span className="num">{String(index + 1).padStart(2, "0")}</span>
+              {line}
+            </li>
+          ))}
+        </ol>
       </div>
     </div>
   );

@@ -165,10 +165,11 @@
 }
 
 .hero-title {
+  font-family: var(--font-display);
   font-size: var(--text-display);
-  font-weight: 680;
-  letter-spacing: var(--track-display);
-  line-height: 1.06;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.12;
   text-wrap: balance;
 }
 
@@ -348,7 +349,7 @@
   padding: 1rem;
   border-radius: var(--r-md);
   background: var(--surface-2);
-  animation: hero-in var(--dur-2) var(--ease) both;
+  animation: slide-in-right var(--dur-3) var(--ease) both;
 }
 
 .stage-card-title {
@@ -413,10 +414,10 @@
 }
 
 .form-copy h3 {
+  font-family: var(--font-display);
   font-size: var(--text-heading);
-  font-weight: 620;
-  letter-spacing: var(--track-heading);
-  line-height: 1.3;
+  font-weight: 400;
+  line-height: 1.35;
 }
 
 .form-copy p {
@@ -561,8 +562,10 @@
 }
 
 .steps h3 {
-  font-size: var(--text-body);
-  font-weight: 620;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 400;
+  line-height: 1.35;
 }
 
 .steps p {
@@ -588,8 +591,10 @@
 
 .caps dt,
 .rules dt {
-  font-size: var(--text-body);
-  font-weight: 620;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 400;
+  line-height: 1.4;
 }
 
 .caps dd,
@@ -635,7 +640,9 @@
 }
 
 .scene-name {
-  font-weight: 620;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 400;
 }
 
 .scene-note {
@@ -671,12 +678,13 @@
 }
 
 .cta-title {
-  font-size: clamp(1.75rem, 3.4vw, 2.75rem);
-  font-weight: 660;
-  letter-spacing: -0.03em;
+  font-family: var(--font-display);
+  font-size: clamp(1.875rem, 3.4vw, 2.875rem);
+  font-weight: 400;
+  letter-spacing: -0.01em;
   line-height: 1.2;
   text-wrap: balance;
-  max-width: 26ch;
+  max-width: 32ch;
 }
 
 .lfoot {
@@ -695,4 +703,60 @@
 
 .lfoot-note {
   font-size: var(--text-sm);
+}
+
+/* ---------- 解析回放日志 ---------- */
+
+.stage-log {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.stage-log-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.stage-log-pct {
+  margin-left: auto;
+  color: var(--accent-ink);
+}
+
+.stage-log-bar {
+  height: 0.25rem;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.stage-log-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left center;
+  transition: transform var(--dur-3) var(--ease);
+}
+
+.stage-log-list {
+  display: grid;
+  gap: 0.25rem;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.stage-log-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.stage-log-list .num {
+  color: var(--faint);
 }
