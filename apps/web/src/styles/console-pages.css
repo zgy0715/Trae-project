@@ -243,10 +243,85 @@
 
 .detail {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 19rem;
-  gap: clamp(1.5rem, 4vw, 3rem);
+  grid-template-columns: 13rem minmax(0, 1fr) 19rem;
+  gap: clamp(1.25rem, 2.4vw, 2.25rem);
   align-items: start;
   margin-top: 0.5rem;
+}
+
+.detail-outline {
+  position: sticky;
+  top: 4.5rem;
+  display: grid;
+  gap: 1.5rem;
+  font-size: var(--text-sm);
+}
+
+.outline-group {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.outline-title {
+  margin-bottom: 0.25rem;
+  font-weight: 620;
+  color: var(--muted);
+}
+
+.outline-link {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.3rem 0.5rem;
+  margin-inline: -0.5rem;
+  border-radius: var(--r-sm);
+  color: var(--ink-2);
+  text-align: left;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.outline-link:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.outline-link .num {
+  flex: none;
+  color: var(--faint);
+}
+
+.related-list {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.related-item {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.4rem 0.5rem;
+  margin-inline: -0.5rem;
+  border-radius: var(--r-sm);
+  transition: background-color var(--dur-1) var(--ease);
+}
+
+.related-item:hover {
+  background: var(--surface-2);
+}
+
+.related-item span {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+@media (max-width: 1240px) {
+  .detail {
+    grid-template-columns: minmax(0, 1fr) 19rem;
+  }
+  .detail-outline {
+    display: none;
+  }
 }
 
 .detail-main {
@@ -509,8 +584,9 @@ details.panel {
 }
 
 .setting-label {
+  font-family: var(--font-sans);
   font-size: var(--text-body);
-  font-weight: 560;
+  font-weight: 620;
   color: var(--ink);
 }
 

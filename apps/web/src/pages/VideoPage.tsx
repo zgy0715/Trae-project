@@ -13,6 +13,7 @@ import type {
 import {
   ApiRequestError,
   addVideoToKnowledgeBase,
+  getKnowledgeBase,
   createAnalysis,
   getJob,
   getLearning,
@@ -83,6 +84,15 @@ const ERROR_LABELS: Record<string, string> = {
   SUBTITLE_NOT_FOUND: "这个视频还没有可用字幕。",
   INTERNAL_ERROR: "解析任务遇到未预期错误，请重试。",
 };
+
+function scrollToId(id: string): void {
+  const element = document.getElementById(id);
+  if (!element) {
+    return;
+  }
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  element.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+}
 
 function friendlyError(job: JobInfo | null): string {
   if (!job?.error) {
@@ -276,6 +286,9 @@ export function VideoPage({ videoId }: VideoPageProps) {
   const [kbNotice, setKbNotice] = useState<string | null>(null);
   const [kbError, setKbError] = useState<string | null>(null);
   const [kbMenuOpen, setKbMenuOpen] = useState(false);
+  const [related, setRelated] = useState<
+    { id: string; title: string; kbName: string; partNumber: number | null }[]
+  >([]);
   const [chapter, setChapter] = useState(0);
   const [searchTick, setSearchTick] = useState(0);
   const closeTimer = useRef<number | null>(null);
@@ -337,6 +350,43 @@ export function VideoPage({ videoId }: VideoPageProps) {
   useEffect(() => {
     void loadKbs();
   }, [loadKbs]);
+
+  useEffect(() => {
+    let active = true;
+    if (memberships.length === 0) {
+      setRelated([]);
+      return;
+    }
+    Promise.all(
+      memberships.map((kb) =>
+        getKnowledgeBase(kb.id)
+          .then((detail) =>
+            detail.videos
+              .filter((item) => item.id !== videoId)
+              .map((item) => ({
+                id: item.id,
+                title: item.title,
+                kbName: kb.name,
+                partNumber: item.part_number,
+              })),
+          )
+          .catch(() => []),
+      ),
+    )
+      .then((lists) => {
+        if (active) {
+          setRelated(lists.flat().slice(0, 8));
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setRelated([]);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [memberships, videoId]);
 
   useEffect(() => {
     const handlePop = () => setSearchTick((value) => value + 1);
@@ -802,6 +852,44 @@ export function VideoPage({ videoId }: VideoPageProps) {
 
       {!analyzing && !failed && learning.analysis && (
         <div className="detail">
+          <nav className="detail-outline" aria-label="本页目录">
+            <div className="outline-group">
+              <p className="outline-title">本页</p>
+              <button type="button" className="outline-link" onClick={() => scrollToId("quick")}>
+                速览
+              </button>
+              <button type="button" className="outline-link" onClick={() => scrollToId("chapters")}>
+                章节
+              </button>
+              <button type="button" className="outline-link" onClick={() => scrollToId("cards")}>
+                要点卡片
+              </button>
+              <button type="button" className="outline-link" onClick={() => scrollToId("qa")}>
+                提问
+              </button>
+            </div>
+
+            {chapters.length > 0 && (
+              <div className="outline-group">
+                <p className="outline-title">章节</p>
+                {chapters.map((item) => (
+                  <button
+                    key={item.index}
+                    type="button"
+                    className="outline-link"
+                    onClick={() => {
+                      setChapter(item.index - 1);
+                      scrollToId("chapters");
+                    }}
+                  >
+                    <span className="num">{formatClock(item.start_seconds)}</span>
+                    <span>{item.title}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </nav>
+
           <div className="detail-main">
             {quick && (
               <section className="lead" id="quick">
@@ -983,6 +1071,23 @@ export function VideoPage({ videoId }: VideoPageProps) {
                 </div>
               )}
             </div>
+
+            {related.length > 0 && (
+              <div className="panel">
+                <p className="panel-title">同库的其他视频</p>
+                <div className="related-list">
+                  {related.map((item) => (
+                    <Link className="related-item" key={item.id} to={`/videos/${item.id}`}>
+                      <strong>{item.title}</strong>
+                      <span>
+                        {item.kbName}
+                        {item.partNumber ? ` · 第 ${item.partNumber} P` : ""}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <details className="panel">
               <summary className="panel-title" style={{ cursor: "pointer", marginBottom: 0 }}>
