@@ -165,6 +165,32 @@ def test_missing_column_marks_job_db_schema_outdated(workspace, app) -> None:
     assert analysis_count(app, job_id) == 0
 
 
+class _FailingQaClient:
+    """问答模型通道失败：run_qa 应透传错误码与可执行文案。"""
+
+    def answer(self, *, question, pack, topics):  # type: ignore[no-untyped-def]
+        raise LlmError("LLM_AUTH_FAILED", "模型密钥无效")
+
+
+def test_qa_passes_model_error_code_through(qa_workspace) -> None:
+    from app.core.errors import ApiError
+    from app.services.qa import run_qa
+
+    with qa_workspace["app"].state.session_factory() as db:
+        with pytest.raises(ApiError) as caught:
+            run_qa(
+                db,
+                qa_workspace["app"].state.settings,
+                owner_id=qa_workspace["user"].id,
+                scope_type="kb",
+                scope_ids=[qa_workspace["kb_id"]],
+                question="什么是拥塞窗口 cwnd？",
+                client=_FailingQaClient(),
+            )
+    assert caught.value.code == "LLM_AUTH_FAILED"
+    assert caught.value.message == "服务端模型密钥无效，请联系管理员。"
+
+
 def test_schema_outdated_detail_ignores_unrelated_db_errors() -> None:
     assert schema_outdated_detail(RuntimeError("database is locked")) is None
     assert schema_outdated_detail(RuntimeError("no such column: t.c")) == "缺少列 t.c"
