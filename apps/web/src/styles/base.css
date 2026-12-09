@@ -1,5 +1,6 @@
 /* ==========================================================================
-   基础层：重置、排版、通用原件（按钮 / 输入 / 徽标 / 提示条 / 对话框 / 骨架）
+   基础层：重置、排版、通用原件（按钮 / 输入 / 提示条 / 对话框 / 骨架）
+   正文只锁三档字号；层级靠字重、颜色与留白。
    ========================================================================== */
 
 *,
@@ -19,13 +20,11 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 0.9375rem;
-  line-height: 1.6;
-  letter-spacing: -0.004em;
-  font-feature-settings: "cv11", "ss01";
+  font-size: var(--text-body);
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  overflow-x: clip;
+  overflow-x: hidden;
 }
 
 h1,
@@ -101,8 +100,8 @@ video {
   border: 0;
 }
 
-.mono {
-  font-family: var(--font-mono);
+.num,
+time {
   font-variant-numeric: tabular-nums;
 }
 
@@ -112,44 +111,41 @@ video {
   flex: none;
 }
 
-/* ---------- 标题 ---------- */
+/* ---------- 标题：页面主标题不计入三档字号 ---------- */
 
 .h1 {
-  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  font-size: clamp(1.75rem, 2.4vw, 2.25rem);
   font-weight: 660;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.03em;
   line-height: 1.2;
 }
 
 .h2 {
-  font-size: 1.0625rem;
+  font-size: var(--text-heading);
   font-weight: 620;
-  letter-spacing: -0.015em;
-  line-height: 1.35;
+  letter-spacing: var(--track-heading);
+  line-height: 1.3;
 }
 
 .h3 {
-  font-size: 0.9375rem;
-  font-weight: 580;
-  letter-spacing: -0.01em;
-  line-height: 1.4;
-}
-
-.eyebrow {
-  font-size: 0.75rem;
-  font-weight: 560;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
+  font-size: var(--text-body);
+  font-weight: 620;
+  line-height: 1.45;
 }
 
 .lede {
   color: var(--ink-2);
-  font-size: 0.9375rem;
+  font-size: var(--text-body);
   max-width: 46rem;
 }
 
 .muted {
+  color: var(--muted);
+}
+
+.label {
+  font-size: var(--text-sm);
+  font-weight: 560;
   color: var(--muted);
 }
 
@@ -160,13 +156,13 @@ video {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 2.375rem;
-  padding: 0 1rem;
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
   border-radius: var(--r-pill);
   border: 1px solid transparent;
   background: var(--ink);
   color: #fff;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   font-weight: 560;
   white-space: nowrap;
   transition:
@@ -179,8 +175,7 @@ video {
 }
 
 .btn:hover:not(:disabled) {
-  background: #2b2b2b;
-  box-shadow: var(--shadow-2);
+  background: #22262e;
 }
 
 .btn:active:not(:disabled) {
@@ -189,6 +184,14 @@ video {
 
 .btn:disabled {
   opacity: 0.45;
+}
+
+.btn-accent {
+  background: var(--accent);
+}
+
+.btn-accent:hover:not(:disabled) {
+  background: var(--accent-ink);
 }
 
 .btn-ghost {
@@ -223,22 +226,20 @@ video {
 }
 
 .btn-sm {
-  min-height: 2rem;
-  padding: 0 0.75rem;
-  font-size: 0.8125rem;
+  min-height: 2.25rem;
+  padding: 0 0.875rem;
 }
 
 .btn-lg {
-  min-height: 2.875rem;
+  min-height: 3rem;
   padding: 0 1.5rem;
-  font-size: 0.9375rem;
 }
 
 .icon-btn {
   display: inline-grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
+  width: 2.25rem;
+  height: 2.25rem;
   border-radius: var(--r-sm);
   color: var(--muted);
   transition:
@@ -265,12 +266,12 @@ video {
 .input,
 .textarea {
   width: 100%;
-  min-height: 2.375rem;
-  padding: 0 0.75rem;
-  border-radius: var(--r-sm);
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border-radius: var(--r-md);
   border: 1px solid var(--line-2);
   background: var(--surface);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   transition:
     border-color var(--dur-1) var(--ease),
     box-shadow var(--dur-1) var(--ease);
@@ -278,7 +279,7 @@ video {
 
 .textarea {
   min-height: 5.5rem;
-  padding: 0.625rem 0.75rem;
+  padding: 0.625rem 0.875rem;
   resize: vertical;
   line-height: 1.6;
 }
@@ -301,7 +302,7 @@ video {
 }
 
 .field > span {
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 560;
   color: var(--ink-2);
 }
@@ -311,16 +312,15 @@ video {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  min-height: 2.375rem;
-  padding: 0 0.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
   border-radius: var(--r-pill);
   border: 1px solid var(--line-2);
   background: var(--surface);
   color: var(--muted);
   transition:
     border-color var(--dur-1) var(--ease),
-    box-shadow var(--dur-1) var(--ease),
-    background-color var(--dur-1) var(--ease);
+    box-shadow var(--dur-1) var(--ease);
 }
 
 .search:focus-within {
@@ -335,7 +335,7 @@ video {
   min-height: 2.25rem;
   border: none;
   background: none;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   color: var(--ink);
 }
 
@@ -347,16 +347,16 @@ video {
   color: var(--faint);
 }
 
-/* ---------- 徽标 / 药丸 ---------- */
+/* ---------- 语义状态 ---------- */
 
 .badge {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  height: 1.5rem;
-  padding: 0 0.5rem;
+  height: 1.75rem;
+  padding: 0 0.625rem;
   border-radius: var(--r-pill);
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
   font-weight: 560;
   white-space: nowrap;
   background: var(--surface-2);
@@ -378,8 +378,8 @@ video {
 }
 
 .badge.is-processing {
-  background: var(--info-wash);
-  color: var(--info);
+  background: var(--accent-wash);
+  color: var(--accent-ink);
 }
 
 .badge.is-error {
@@ -397,53 +397,17 @@ video {
   color: var(--warn);
 }
 
-.tag {
-  display: inline-flex;
-  align-items: center;
-  height: 1.625rem;
-  padding: 0 0.625rem;
-  border-radius: var(--r-pill);
-  border: 1px solid var(--line);
-  background: var(--surface);
-  font-size: 0.8125rem;
-  color: var(--ink-2);
-  white-space: nowrap;
-  transition:
-    background-color var(--dur-1) var(--ease),
-    border-color var(--dur-1) var(--ease),
-    color var(--dur-1) var(--ease);
-}
-
-button.tag,
-a.tag {
-  min-height: 2.25rem;
-  padding: 0 0.75rem;
-}
-
-button.tag:hover:not(:disabled),
-a.tag:hover {
-  border-color: var(--accent-line);
-  background: var(--accent-wash);
-  color: var(--accent-ink);
-}
-
-.tag.is-active {
-  border-color: var(--accent-line);
-  background: var(--accent-wash);
-  color: var(--accent-ink);
-}
-
 /* ---------- 提示条 ---------- */
 
 .banner {
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
-  padding: 0.75rem 0.875rem;
+  padding: 0.875rem 1rem;
   border-radius: var(--r-md);
   border: 1px solid var(--line);
   background: var(--surface);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   color: var(--ink-2);
 }
 
@@ -459,15 +423,15 @@ a.tag:hover {
 }
 
 .banner.is-notice {
-  border-color: rgba(161, 102, 10, 0.22);
+  border-color: rgba(154, 98, 6, 0.22);
   background: var(--warn-wash);
   color: #7a4e08;
 }
 
 .banner.is-ok {
-  border-color: rgba(21, 121, 93, 0.22);
+  border-color: rgba(15, 122, 85, 0.22);
   background: var(--ok-wash);
-  color: #0f5c47;
+  color: #0b5a40;
 }
 
 .banner-close {
@@ -493,14 +457,14 @@ a.tag:hover {
 }
 
 .empty h2 {
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: var(--text-body);
+  font-weight: 620;
   color: var(--ink);
 }
 
 .empty p {
   max-width: 26rem;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
 
 /* ---------- 骨架 ---------- */
@@ -514,7 +478,7 @@ a.tag:hover {
     var(--surface-2) 63%
   );
   background-size: 400% 100%;
-  animation: shimmer 1.4s var(--ease-in-out) infinite;
+  animation: shimmer 1.4s var(--ease) infinite;
 }
 
 .sk-line {
@@ -584,7 +548,7 @@ a.tag:hover {
 }
 
 .dialog-head h2 {
-  font-size: 1rem;
+  font-size: var(--text-body);
   font-weight: 620;
 }
 
@@ -683,4 +647,127 @@ a.tag:hover {
   flex: 1;
 }
 
+/* ---------- 数据标签：纯排版，不加胶囊 ---------- */
 
+.tag {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+/* 交互式标签才保留胶囊与边框 */
+button.tag,
+a.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+button.tag:hover:not(:disabled),
+a.tag:hover {
+  border-color: var(--accent-line);
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+
+.tag.is-active {
+  color: var(--accent-ink);
+}
+
+/* 数字与时间戳用等宽数字，不引入第三种字体 */
+.mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 背景光：随滚动位移，不做空闲漂移 ---------- */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--bg);
+  transition: opacity var(--dur-3) var(--ease);
+}
+
+.backdrop.is-local {
+  position: absolute;
+}
+
+.backdrop-glow {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+}
+
+.backdrop-glow.is-a {
+  top: -22vmax;
+  left: -10vmax;
+  width: 56vmax;
+  height: 56vmax;
+  background: radial-gradient(circle at 45% 45%, rgba(31, 75, 255, 0.12), transparent 60%);
+  transform: translate3d(0, calc(var(--shift, 0px) * -1), 0);
+}
+
+.backdrop-glow.is-b {
+  top: 8vmax;
+  right: -16vmax;
+  width: 46vmax;
+  height: 46vmax;
+  background: radial-gradient(circle at 55% 45%, rgba(14, 17, 22, 0.06), transparent 60%);
+  transform: translate3d(0, calc(var(--shift, 0px) * 0.6), 0);
+}
+
+.backdrop-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(14, 17, 22, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(14, 17, 22, 0.04) 1px, transparent 1px);
+  background-size: 3.5rem 3.5rem;
+  mask-image: radial-gradient(70% 60% at 50% 24%, #000 30%, transparent 100%);
+  -webkit-mask-image: radial-gradient(70% 60% at 50% 24%, #000 30%, transparent 100%);
+}
+
+.page-stack {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- 滚动渐显：只动 opacity / transform ---------- */
+
+.reveal {
+  opacity: 0;
+  transform: translateY(0.75rem);
+  transition:
+    opacity var(--dur-3) var(--ease),
+    transform var(--dur-3) var(--ease);
+  transition-delay: calc(var(--i, 0) * 50ms);
+}
+
+.reveal[data-in="true"] {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .hero-in {
+    animation: none;
+  }
+}

@@ -805,7 +805,6 @@ export function VideoPage({ videoId }: VideoPageProps) {
           <div className="detail-main">
             {quick && (
               <section className="lead" id="quick">
-                <p className="eyebrow">速览</p>
                 <p className="lead-headline">{quick.headline}</p>
                 {quick.bullets.length > 0 && (
                   <ul className="lead-bullets">

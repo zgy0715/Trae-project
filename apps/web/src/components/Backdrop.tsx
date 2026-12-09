@@ -1,18 +1,16 @@
 import { useEffect, useRef } from "react";
 
 interface BackdropProps {
-  /** warm 用于需要更强暖光的段落；全站都不使用黑色底。 */
-  tone?: "light" | "warm";
-  /** 段落内局部背景（absolute）还是整页背景（fixed）。 */
+  /** 局部背景（absolute）还是整页背景（fixed）。 */
   local?: boolean;
 }
 
 /**
- * 会呼吸的背景：三束暖光缓慢漂移 + 颗粒。
- * 纯 CSS 动画，只动 transform；滚过首屏后自动暂停，避免整页都在合成。
+ * 背景光：随滚动位移，不做空闲漂移。
+ * 只写 transform，由 rAF 节流；滚出首屏后停止更新。
  * 减少动态效果时整层静止。
  */
-export function Backdrop({ tone = "light", local = false }: BackdropProps) {
+export function Backdrop({ local = false }: BackdropProps) {
   const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -20,10 +18,21 @@ export function Backdrop({ tone = "light", local = false }: BackdropProps) {
     if (!element || local) {
       return;
     }
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) {
+      return;
+    }
+
     let frame = 0;
     const update = () => {
       frame = 0;
-      element.classList.toggle("is-paused", window.scrollY > window.innerHeight * 1.2);
+      const y = window.scrollY;
+      if (y > window.innerHeight * 1.6) {
+        element.style.opacity = "0";
+        return;
+      }
+      element.style.opacity = String(Math.max(0, 1 - y / (window.innerHeight * 1.6)));
+      element.style.setProperty("--shift", `${Math.round(y * 0.12)}px`);
     };
     const onScroll = () => {
       if (!frame) {
@@ -40,20 +49,11 @@ export function Backdrop({ tone = "light", local = false }: BackdropProps) {
     };
   }, [local]);
 
-  const className = [
-    "backdrop",
-    tone === "warm" ? "is-warm" : "",
-    local ? "is-local" : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
-
   return (
-    <div className={className} aria-hidden="true" ref={ref}>
+    <div className={local ? "backdrop is-local" : "backdrop"} aria-hidden="true" ref={ref}>
       <span className="backdrop-glow is-a" />
       <span className="backdrop-glow is-b" />
-      <span className="backdrop-glow is-c" />
-      <span className="backdrop-grain" />
+      <span className="backdrop-grid" />
     </div>
   );
 }

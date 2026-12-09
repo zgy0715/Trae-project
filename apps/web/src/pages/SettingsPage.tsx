@@ -216,7 +216,7 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
                 </div>
               )}
 
-              <p className="eyebrow" style={{ marginTop: "0.5rem" }}>
+              <p className="label" style={{ marginTop: "0.5rem" }}>
                 已配对的客户端
               </p>
               {tokens === null && (

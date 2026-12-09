@@ -50,7 +50,7 @@
 }
 
 .brand-name {
-  font-size: 0.9375rem;
+  font-size: var(--text-body);
   font-weight: 600;
   letter-spacing: -0.015em;
   color: var(--ink);
@@ -68,7 +68,7 @@
   gap: 0.6rem;
   padding: 0.5rem 0.6rem;
   border-radius: 0.55rem;
-  font-size: 0.875rem;
+  font-size: var(--text-body);
   font-weight: 500;
   color: var(--ink-2);
   transition:
@@ -122,7 +122,7 @@
 }
 
 .rail-note {
-  font-size: 0.6875rem;
+  font-size: var(--text-sm);
   line-height: 1.6;
   color: var(--faint);
 }
@@ -157,7 +157,7 @@
   align-items: center;
   gap: 0.4rem;
   min-width: 0;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 
 .topbar-crumbs a {
@@ -196,7 +196,7 @@
 .topbar-user {
   max-width: 12rem;
   overflow: hidden;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -211,7 +211,7 @@
   border: 1px solid var(--line-2);
   background: var(--surface);
   color: var(--ink-2);
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
   font-weight: 620;
   transition:
     border-color var(--dur-2) var(--ease),
@@ -231,7 +231,7 @@
   border-radius: 50%;
   background: var(--surface-3);
   color: var(--ink-2);
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
   font-weight: 620;
   flex: none;
 }
@@ -318,7 +318,7 @@
 }
 
 .h2 {
-  font-size: 1.0625rem;
+  font-size: var(--text-body);
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: var(--track-head);
@@ -326,7 +326,7 @@
 }
 
 .h3 {
-  font-size: 0.9375rem;
+  font-size: var(--text-body);
   font-weight: 560;
   line-height: 1.45;
   color: var(--ink);
@@ -334,13 +334,13 @@
 
 .lede {
   max-width: 44rem;
-  font-size: 0.9375rem;
+  font-size: var(--text-body);
   line-height: 1.7;
   color: var(--muted);
 }
 
 .inline-note {
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   line-height: 1.65;
   color: var(--muted);
 }
@@ -357,7 +357,7 @@
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--muted);
 }
 
@@ -408,7 +408,7 @@
 }
 
 .metric-label {
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
   color: var(--muted);
 }
 
@@ -456,7 +456,7 @@
 }
 
 .vrow-title {
-  font-size: 1.0625rem;
+  font-size: var(--text-body);
   font-weight: 560;
   line-height: 1.35;
   letter-spacing: var(--track-head);
@@ -488,7 +488,7 @@
 .vrow-head {
   margin-top: 0.35rem;
   overflow: hidden;
-  font-size: 0.875rem;
+  font-size: var(--text-body);
   line-height: 1.6;
   color: var(--muted);
   display: -webkit-box;
@@ -501,7 +501,7 @@
   flex-wrap: wrap;
   gap: 0.35rem 1rem;
   margin-top: 0.5rem;
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
   color: var(--faint);
   font-variant-numeric: tabular-nums;
 }
@@ -517,7 +517,7 @@
 }
 
 .kbrow-name {
-  font-size: 1.0625rem;
+  font-size: var(--text-body);
   font-weight: 560;
   letter-spacing: var(--track-head);
   color: var(--ink);
@@ -525,7 +525,7 @@
 
 .kbrow-desc {
   margin-top: 0.3rem;
-  font-size: 0.875rem;
+  font-size: var(--text-body);
   line-height: 1.6;
   color: var(--muted);
 }
@@ -535,13 +535,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.85rem;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--muted);
   white-space: nowrap;
 }
 
 .kbrow-stats b {
-  font-size: 1rem;
+  font-size: var(--text-body);
   font-weight: 600;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -565,7 +565,7 @@
 }
 
 .block-count {
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
   color: var(--faint);
   font-variant-numeric: tabular-nums;
 }

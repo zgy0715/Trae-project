@@ -1,27 +1,27 @@
 import type { CSSProperties } from "react";
 
 /** 面板与 Web 控制台共用同一套颜色与圆角，避免两边看起来像两个产品。 */
-export const INK = "#191919";
-export const INK_2 = "#3d3d3a";
-export const MUTED = "#6b6a63";
-export const FAINT = "#96948c";
-export const LINE = "rgba(25,25,25,0.085)";
-export const LINE_2 = "rgba(25,25,25,0.16)";
-export const BG = "#fffdfa";
-export const BG_2 = "#f7f3ea";
-export const BG_3 = "#eae4d7";
-export const ACCENT = "#c96442";
-export const ACCENT_INK = "#a8492a";
-export const OK = "#15795d";
-export const OK_WASH = "rgba(21,121,93,0.10)";
-export const WARN = "#a1660a";
-export const WARN_WASH = "rgba(161,102,10,0.10)";
+export const INK = "#0e1116";
+export const INK_2 = "#39414f";
+export const MUTED = "#687182";
+export const FAINT = "#98a0ad";
+export const LINE = "rgba(14,17,22,0.08)";
+export const LINE_2 = "rgba(14,17,22,0.14)";
+export const BG = "#ffffff";
+export const BG_2 = "#f1f3f6";
+export const BG_3 = "#e5e8ee";
+export const ACCENT = "#1f4bff";
+export const ACCENT_INK = "#1538cc";
+export const ACCENT_WASH = "rgba(31,75,255,0.09)";
+export const OK = "#0f7a55";
+export const OK_WASH = "rgba(15,122,85,0.1)";
+export const WARN = "#9a6206";
+export const WARN_WASH = "rgba(154,98,6,0.1)";
 export const DANGER = "#c0392b";
 export const DANGER_WASH = "rgba(192,57,43,0.09)";
 
 export const SANS =
-  '"Inter", "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Source Han Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif';
-export const MONO = '"Cascadia Mono", "JetBrains Mono", Consolas, ui-monospace, monospace';
+  '"Inter", "PingFang SC", "PingFang HK", "Microsoft YaHei UI", "Microsoft YaHei", "Helvetica Neue", Arial, system-ui, sans-serif';
 
 const base: CSSProperties = {
   fontFamily: SANS,
@@ -65,7 +65,7 @@ export const styles: Record<string, CSSProperties> = {
     fontWeight: 700,
     lineHeight: 1,
   },
-  brand: { fontSize: "14px", fontWeight: 640, letterSpacing: "-0.01em" },
+  brand: { fontSize: "15px", fontWeight: 640, letterSpacing: "-0.01em" },
   spacer: { flex: 1 },
   iconButton: {
     display: "grid",
@@ -77,11 +77,9 @@ export const styles: Record<string, CSSProperties> = {
   },
   video: { padding: "12px 14px 10px" },
   videoEyebrow: {
-    fontSize: "11px",
-    fontWeight: 600,
-    letterSpacing: "0.06em",
-    textTransform: "uppercase",
-    color: ACCENT_INK,
+    fontSize: "13px",
+    fontWeight: 560,
+    color: MUTED,
   },
   videoTitle: {
     marginTop: "4px",
@@ -131,8 +129,8 @@ export const styles: Record<string, CSSProperties> = {
   body: { padding: "12px 14px 14px", display: "grid", gap: "12px" },
   block: { display: "grid", gap: "8px" },
   blockHead: { display: "flex", alignItems: "center", gap: "8px" },
-  blockTitle: { fontSize: "12px", fontWeight: 620, color: INK_2 },
-  note: { fontSize: "12px", color: MUTED, lineHeight: 1.6 },
+  blockTitle: { fontSize: "13px", fontWeight: 620, color: INK_2 },
+  note: { fontSize: "13px", color: MUTED, lineHeight: 1.6 },
   primary: {
     display: "inline-flex",
     alignItems: "center",
@@ -169,7 +167,7 @@ export const styles: Record<string, CSSProperties> = {
     padding: "0 8px",
     borderRadius: "8px",
     color: INK_2,
-    fontSize: "12px",
+    fontSize: "13px",
     fontWeight: 540,
   },
   danger: {
@@ -181,7 +179,7 @@ export const styles: Record<string, CSSProperties> = {
     borderRadius: "8px",
     border: "1px solid rgba(192,57,43,.28)",
     color: DANGER,
-    fontSize: "12px",
+    fontSize: "13px",
     fontWeight: 540,
   },
   input: {
@@ -200,7 +198,7 @@ export const styles: Record<string, CSSProperties> = {
     height: "20px",
     padding: "0 8px",
     borderRadius: "999px",
-    fontSize: "11px",
+    fontSize: "13px",
     fontWeight: 560,
     background: BG_3,
     color: MUTED,
@@ -211,7 +209,7 @@ export const styles: Record<string, CSSProperties> = {
     height: "20px",
     padding: "0 8px",
     borderRadius: "999px",
-    fontSize: "11px",
+    fontSize: "13px",
     fontWeight: 560,
     background: OK_WASH,
     color: OK,
@@ -222,7 +220,7 @@ export const styles: Record<string, CSSProperties> = {
     height: "20px",
     padding: "0 8px",
     borderRadius: "999px",
-    fontSize: "11px",
+    fontSize: "13px",
     fontWeight: 560,
     background: WARN_WASH,
     color: WARN,
@@ -233,14 +231,14 @@ export const styles: Record<string, CSSProperties> = {
     height: "20px",
     padding: "0 8px",
     borderRadius: "999px",
-    fontSize: "11px",
+    fontSize: "13px",
     fontWeight: 560,
     background: DANGER_WASH,
     color: DANGER,
   },
-  errorText: { fontSize: "12px", color: DANGER, lineHeight: 1.6 },
-  warnText: { fontSize: "12px", color: WARN, lineHeight: 1.6 },
-  okText: { fontSize: "12px", color: OK, lineHeight: 1.6 },
+  errorText: { fontSize: "13px", color: DANGER, lineHeight: 1.6 },
+  warnText: { fontSize: "13px", color: WARN, lineHeight: 1.6 },
+  okText: { fontSize: "13px", color: OK, lineHeight: 1.6 },
   box: {
     display: "grid",
     gap: "6px",
@@ -273,9 +271,9 @@ export const styles: Record<string, CSSProperties> = {
   },
   row: { display: "grid", gap: "2px", padding: "8px 0", borderTop: `1px solid ${LINE}` },
   rowHead: { display: "flex", alignItems: "baseline", gap: "8px" },
-  time: { fontFamily: MONO, fontSize: "11px", color: ACCENT_INK, flex: "none" },
+  time: { fontVariantNumeric: "tabular-nums", fontSize: "13px", color: ACCENT_INK, flex: "none" },
   rowTitle: { fontSize: "12.5px", fontWeight: 600, lineHeight: 1.45 },
-  rowText: { fontSize: "12px", color: INK_2, lineHeight: 1.55 },
+  rowText: { fontSize: "13px", color: INK_2, lineHeight: 1.55 },
   quote: {
     display: "grid",
     gap: "2px",
@@ -286,7 +284,7 @@ export const styles: Record<string, CSSProperties> = {
     fontSize: "11.5px",
     color: INK_2,
   },
-  quoteMeta: { fontSize: "11px", color: ACCENT_INK, textAlign: "left" },
+  quoteMeta: { fontSize: "13px", color: ACCENT_INK, textAlign: "left" },
   progress: {
     height: "5px",
     borderRadius: "999px",
@@ -300,15 +298,15 @@ export const styles: Record<string, CSSProperties> = {
     transformOrigin: "left center",
     transition: "transform 320ms cubic-bezier(.16,1,.3,1)",
   },
-  stages: { display: "flex", flexWrap: "wrap", gap: "6px", fontSize: "11px", color: MUTED },
+  stages: { display: "flex", flexWrap: "wrap", gap: "6px", fontSize: "13px", color: MUTED },
   stageDone: { color: OK },
   stageCurrent: { color: ACCENT_INK, fontWeight: 600 },
   kv: { display: "grid", gap: "4px", fontSize: "11.5px" },
   kvRow: { display: "flex", justifyContent: "space-between", gap: "10px" },
   kvKey: { color: MUTED },
   kvValue: { color: INK_2, textAlign: "right", overflowWrap: "anywhere" },
-  mono: { fontFamily: MONO },
-  table: { width: "100%", borderCollapse: "collapse", fontSize: "11px" },
+  mono: { fontVariantNumeric: "tabular-nums" },
+  table: { width: "100%", borderCollapse: "collapse", fontSize: "13px" },
   th: { textAlign: "left", color: MUTED, fontWeight: 560, padding: "3px 4px" },
   td: { padding: "3px 4px", color: INK_2, borderTop: `1px solid ${LINE}` },
   collapsedButton: {
@@ -330,7 +328,7 @@ export const styles: Record<string, CSSProperties> = {
     height: "20px",
     borderRadius: "6px",
     background: "rgba(255,255,255,.16)",
-    fontSize: "11px",
+    fontSize: "13px",
     fontWeight: 700,
   },
   fileLabel: {
@@ -349,7 +347,7 @@ export const styles: Record<string, CSSProperties> = {
   },
   hiddenInput: { display: "none" },
   linkButton: {
-    fontSize: "12px",
+    fontSize: "13px",
     fontWeight: 540,
     color: ACCENT_INK,
     textAlign: "left",

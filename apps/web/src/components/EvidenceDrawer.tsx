@@ -69,7 +69,7 @@ export function EvidenceDrawer({ card, video, open, onClose }: EvidenceDrawerPro
       >
         <div className="dialog-head">
           <div>
-            <p className="eyebrow">
+            <p className="label">
               字幕证据 · {card.evidence.length} 段 · {CARD_TYPE_LABELS[card.type]}
             </p>
             <h2 className="h2" id="drawer-title" style={{ marginTop: "0.25rem" }}>
