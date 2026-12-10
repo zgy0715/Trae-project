@@ -66,6 +66,10 @@
 
   --track-display: -0.04em;
   --track-heading: -0.02em;
+  /* 控制台页面实际使用的别名：此前未定义，标题衬线与字距一直没有生效。 */
+  --font-serif: var(--font-display);
+  --track-head: -0.01em;
+  --track-tight: -0.03em;
 
   /* ---------- 间距刻度：4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 ---------- */
   --space-1: 0.25rem;
