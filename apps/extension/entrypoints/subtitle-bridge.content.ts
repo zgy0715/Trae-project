@@ -49,6 +49,8 @@ interface PageState {
   };
 }
 
+import { resolvePageIdentity } from "../lib/subtitles/page-identity";
+
 const PANEL_SOURCE = "knowflow-panel";
 const BRIDGE_SOURCE = "knowflow-bridge";
 
@@ -83,10 +85,10 @@ function pickTrack(
   items: BilibiliSubtitleItem[],
   cid: number,
 ): BilibiliSubtitleItem | null {
-  const matching = items.filter(
+  // 只接受属于当前分 P 的轨道；明确带了别的 cid 的一律排除，避免串字幕。
+  const pool = items.filter(
     (item) => item.cid === undefined || String(item.cid) === String(cid),
   );
-  const pool = matching.length > 0 ? matching : items;
   if (pool.length === 0) {
     return null;
   }
@@ -114,24 +116,24 @@ function normalizeUrl(raw: string): string {
 async function readSubtitles(requestId: string): Promise<void> {
   const state = (window as unknown as { __INITIAL_STATE__?: PageState })
     .__INITIAL_STATE__;
-  const bvid =
-    state?.videoData?.bvid ??
-    state?.bvid ??
-    window.location.pathname.match(/BV[0-9A-Za-z]+/)?.[0];
-  const pages = state?.videoData?.pages ?? [];
-  const currentPage =
-    pages.find((page) => page.page === state?.p) ?? pages[0];
-  const cid = state?.videoData?.cid ?? currentPage?.cid;
-
-  if (!bvid || !cid) {
+  const identity = resolvePageIdentity({
+    urlBvid: window.location.pathname.match(/BV[0-9A-Za-z]+/)?.[0] ?? null,
+    stateBvid: state?.videoData?.bvid ?? state?.bvid ?? null,
+    urlPart: new URLSearchParams(window.location.search).get("p"),
+    statePart: state?.p,
+    pages: state?.videoData?.pages ?? [],
+    videoDataCid: state?.videoData?.cid,
+  });
+  if (!identity.ok) {
     post({
       requestId,
       ok: false,
-      code: "NO_STATE",
-      message: "页面还没有视频身份，等页面加载完再试。",
+      code: identity.code,
+      message: identity.message,
     });
     return;
   }
+  const { bvid, cid, part } = identity;
 
   let payload: BilibiliPlayerV2;
   try {
@@ -233,6 +235,9 @@ async function readSubtitles(requestId: string): Promise<void> {
   post({
     requestId,
     ok: true,
+    bvid,
+    cid: String(cid),
+    part: part === null ? null : String(part),
     lang: track.lan ?? "unknown",
     lanDoc: track.lan_doc ?? "",
     segments,

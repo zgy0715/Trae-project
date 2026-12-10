@@ -6,6 +6,7 @@ import {
   ExtensionApiError,
   fetchJob,
   fetchLearning,
+  findVideoState,
   loadAuth,
   pairExtension,
   publicAuth,
@@ -115,6 +116,13 @@ async function handleRequest(message: ExtensionRequest): Promise<ExtensionRespon
         return notPaired();
       }
       return ok(await fetchLearning(auth, message.videoId));
+    }
+    case "GET_VIDEO_STATE": {
+      const auth = await loadAuth();
+      if (!auth) {
+        return notPaired();
+      }
+      return ok(await findVideoState(auth, message.videoKey));
     }
     default:
       return {

@@ -83,6 +83,13 @@ export function AnalysisPanel({
     if (!context || draftState.status !== "ready") {
       return;
     }
+    if (
+      draftState.identity.generation !== session.generation ||
+      draftState.identity.pageVideoKey !== context.pageVideoKey
+    ) {
+      setError("页面已经切换，这份字幕属于旧页面，请重新读取。");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -180,6 +187,54 @@ export function AnalysisPanel({
     }
     setError("解析超时，请稍后在 Web 控制台查看结果。");
   };
+
+  // 面板重开/切页签时恢复已有结果：先按 video_key 查有没有建档，再读已发布结果或续跑任务。
+  useEffect(() => {
+    if (!connected) {
+      return;
+    }
+    const videoKey = session.currentContext?.pageVideoKey;
+    if (!videoKey) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const response = (await browser.runtime.sendMessage({
+        type: "GET_VIDEO_STATE",
+        requestId: crypto.randomUUID(),
+        videoKey,
+      })) as ExtensionResponse;
+      if (cancelled || !mountedRef.current || !response.ok) {
+        return;
+      }
+      const state = response.data as {
+        videoId: string | null;
+        analysisStatus: string;
+        activeJobId: string | null;
+      };
+      if (!state.videoId) {
+        return;
+      }
+      setVideoId(state.videoId);
+      if (state.activeJobId) {
+        void pollJob(state.activeJobId, state.videoId);
+        return;
+      }
+      if (state.analysisStatus === "succeeded") {
+        const result = (await browser.runtime.sendMessage({
+          type: "GET_LEARNING",
+          requestId: crypto.randomUUID(),
+          videoId: state.videoId,
+        })) as ExtensionResponse;
+        if (!cancelled && mountedRef.current && result.ok) {
+          setLearning(result.data as LearningResult);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [connected, session, session.currentContext?.pageVideoKey]);
 
   if (!connected) {
     return (

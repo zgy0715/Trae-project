@@ -358,6 +358,16 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
         setPageReadError(result.message);
         return;
       }
+      const context = session.currentContext;
+      if (
+        !context ||
+        !result.bvid ||
+        result.bvid !== context.platformVideoId ||
+        (result.part && result.part !== context.partKey)
+      ) {
+        setPageReadError("页面已经切换，读取到的字幕不属于当前视频，请重试。");
+        return;
+      }
       const track = await buildPageTrack(result);
       if (!mountedRef.current) {
         return;

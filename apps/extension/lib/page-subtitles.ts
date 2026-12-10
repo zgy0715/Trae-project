@@ -21,7 +21,15 @@ export interface PageSubtitleSegment {
 }
 
 export type PageSubtitleResult =
-  | { ok: true; lang: string; lanDoc: string; segments: PageSubtitleSegment[] }
+  | {
+      ok: true;
+      bvid: string;
+      cid: string;
+      part: string | null;
+      lang: string;
+      lanDoc: string;
+      segments: PageSubtitleSegment[];
+    }
   | { ok: false; code: PageSubtitleErrorCode; message: string };
 
 const PANEL_SOURCE = "knowflow-panel";
@@ -64,6 +72,9 @@ export function readPageSubtitles(timeoutMs = 15000): Promise<PageSubtitleResult
         return;
       }
       const success = data as unknown as {
+        bvid?: string;
+        cid?: string;
+        part?: string | null;
         lang?: string;
         lanDoc?: string;
         segments?: PageSubtitleSegment[];
@@ -75,6 +86,9 @@ export function readPageSubtitles(timeoutMs = 15000): Promise<PageSubtitleResult
       }
       finish({
         ok: true,
+        bvid: success.bvid ?? "",
+        cid: success.cid ?? "",
+        part: success.part ?? null,
         lang: success.lang ?? "unknown",
         lanDoc: success.lanDoc ?? "",
         segments,

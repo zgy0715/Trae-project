@@ -1,4 +1,9 @@
-import type { JobInfo, LearningResult, VideoContext } from "@knowflow/contracts";
+import type {
+  JobInfo,
+  LearningResult,
+  VideoContext,
+  VideoListItem,
+} from "@knowflow/contracts";
 
 import type { SubtitleTrack } from "./subtitles";
 
@@ -75,7 +80,8 @@ export type ExtensionRequest =
       idempotencyKey: string;
     }
   | { type: "GET_JOB"; requestId: string; jobId: string }
-  | { type: "GET_LEARNING"; requestId: string; videoId: string };
+  | { type: "GET_LEARNING"; requestId: string; videoId: string }
+  | { type: "GET_VIDEO_STATE"; requestId: string; videoKey: string };
 
 export interface ExtensionResponse {
   ok: boolean;
@@ -332,4 +338,32 @@ export async function fetchLearning(
     { method: "GET" },
     auth.token,
   );
+}
+
+export interface ExistingVideoState {
+  videoId: string | null;
+  analysisStatus: VideoListItem["analysis_status"] | "none";
+  activeJobId: string | null;
+}
+
+/** 按 video_key 查这个视频是否已经建档/解析过，面板重开时用它恢复结果。 */
+export async function findVideoState(
+  auth: StoredAuth,
+  videoKey: string,
+): Promise<ExistingVideoState> {
+  const data = await apiRequest<{ items: VideoListItem[] }>(
+    auth.apiBaseUrl,
+    `/videos?limit=100&q=${encodeURIComponent(videoKey)}`,
+    { method: "GET" },
+    auth.token,
+  );
+  const match = data.items.find((item) => item.video_key === videoKey);
+  if (!match) {
+    return { videoId: null, analysisStatus: "none", activeJobId: null };
+  }
+  return {
+    videoId: match.id,
+    analysisStatus: match.analysis_status,
+    activeJobId: match.active_job?.id ?? null,
+  };
 }
