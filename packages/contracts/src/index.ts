@@ -469,6 +469,33 @@ export interface CrossKbLink {
   right: CrossKbSide;
 }
 
+/** 收藏夹批量导入：只提交视频元数据，不抓字幕。 */
+export interface VideoImportItem {
+  platform: "bilibili";
+  platformVideoId: string;
+  partKey: string;
+  partNumber: number | null;
+  title: string;
+  uploaderName: string | null;
+  originalUrl: string;
+}
+
+export interface VideoImportResultRow {
+  video_id: string;
+  video_key: string;
+  title: string;
+  is_new: boolean;
+  added_to_kb: boolean;
+}
+
+/** POST /videos/imports */
+export interface VideoImportResult {
+  items: VideoImportResultRow[];
+  requested: number;
+  created_count: number;
+  added_count: number;
+}
+
 /** 扩展与 Background 之间的最小消息集合。 */
 export interface GetPageContextMessage {
   type: "GET_PAGE_CONTEXT";

@@ -1,7 +1,10 @@
 import type {
   JobInfo,
+  KnowledgeBaseSummary,
   LearningResult,
   VideoContext,
+  VideoImportItem,
+  VideoImportResult,
   VideoListItem,
 } from "@knowflow/contracts";
 
@@ -88,6 +91,13 @@ export type ExtensionRequest =
       videoKey: string;
       positionSeconds: number;
       durationSeconds: number | null;
+    }
+  | { type: "GET_KNOWLEDGE_BASES"; requestId: string }
+  | {
+      type: "IMPORT_FAVORITES";
+      requestId: string;
+      kbId: string;
+      videos: VideoImportItem[];
     };
 
 export interface ExtensionResponse {
@@ -369,6 +379,45 @@ export async function reportProgress(
         position_seconds: positionSeconds,
         duration_seconds: durationSeconds,
         source: "extension",
+      }),
+    },
+    auth.token,
+  );
+}
+
+export async function fetchKnowledgeBases(
+  auth: StoredAuth,
+): Promise<KnowledgeBaseSummary[]> {
+  const data = await apiRequest<{ items: KnowledgeBaseSummary[] }>(
+    auth.apiBaseUrl,
+    "/knowledge-bases",
+    { method: "GET" },
+    auth.token,
+  );
+  return data.items;
+}
+
+export async function importVideos(
+  auth: StoredAuth,
+  kbId: string,
+  videos: VideoImportItem[],
+): Promise<VideoImportResult> {
+  return apiRequest<VideoImportResult>(
+    auth.apiBaseUrl,
+    "/videos/imports",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        kb_id: kbId,
+        videos: videos.map((video) => ({
+          platform: video.platform,
+          platform_video_id: video.platformVideoId,
+          part_key: video.partKey,
+          part_number: video.partNumber,
+          title: video.title,
+          uploader_name: video.uploaderName,
+          original_url: video.originalUrl,
+        })),
       }),
     },
     auth.token,

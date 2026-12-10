@@ -49,10 +49,26 @@ interface PageState {
   };
 }
 
+import {
+  favoriteApiError,
+  parseFavoriteFolders,
+  parseFavoriteVideos,
+} from "../lib/bilibili-favorites";
 import { resolvePageIdentity } from "../lib/subtitles/page-identity";
 
 const PANEL_SOURCE = "knowflow-panel";
 const BRIDGE_SOURCE = "knowflow-bridge";
+
+interface BilibiliNav {
+  code?: number;
+  data?: { isLogin?: boolean; mid?: number };
+}
+
+interface BilibiliFavorites {
+  code?: number;
+  message?: string;
+  data?: unknown;
+}
 
 export default defineContentScript({
   matches: ["https://www.bilibili.com/video/*"],
@@ -64,12 +80,28 @@ export default defineContentScript({
         return;
       }
       const data = event.data as
-        | { source?: string; type?: string; requestId?: string }
+        | {
+            source?: string;
+            type?: string;
+            requestId?: string;
+            mediaId?: number | string | null;
+            page?: number;
+          }
         | null;
-      if (!data || data.source !== PANEL_SOURCE || data.type !== "READ_SUBTITLES") {
+      if (!data || data.source !== PANEL_SOURCE) {
         return;
       }
-      void readSubtitles(String(data.requestId ?? ""));
+      if (data.type === "READ_SUBTITLES") {
+        void readSubtitles(String(data.requestId ?? ""));
+        return;
+      }
+      if (data.type === "FETCH_FAVORITES") {
+        void readFavorites(
+          String(data.requestId ?? ""),
+          data.mediaId,
+          data.page,
+        );
+      }
     });
   },
 });
@@ -241,5 +273,120 @@ async function readSubtitles(requestId: string): Promise<void> {
     lang: track.lan ?? "unknown",
     lanDoc: track.lan_doc ?? "",
     segments,
+  });
+}
+
+function postFavorites(message: Record<string, unknown>): void {
+  window.postMessage(
+    { source: BRIDGE_SOURCE, type: "FETCH_FAVORITES_RESULT", ...message },
+    "*",
+  );
+}
+
+async function fetchJson(url: string): Promise<unknown> {
+  const response = await fetch(url, { credentials: "include" });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  return response.json();
+}
+
+/**
+ * 读取当前登录账号的收藏夹：不带 mediaId 时返回文件夹列表，
+ * 带 mediaId 时返回该文件夹第一页（20 条）视频元数据。不读取视频内容。
+ */
+async function readFavorites(
+  requestId: string,
+  rawMediaId: unknown,
+  rawPage: unknown,
+): Promise<void> {
+  let nav: BilibiliNav;
+  try {
+    nav = (await fetchJson(
+      "https://api.bilibili.com/x/web-interface/nav",
+    )) as BilibiliNav;
+  } catch {
+    postFavorites({
+      requestId,
+      ok: false,
+      code: "FETCH_FAILED",
+      message: "读取 B 站登录状态失败，请检查网络后重试。",
+    });
+    return;
+  }
+  const mid = nav?.data?.mid;
+  if (nav?.code !== 0 || nav?.data?.isLogin !== true || typeof mid !== "number") {
+    postFavorites({
+      requestId,
+      ok: false,
+      code: "LOGIN_REQUIRED",
+      message: "登录 B 站后才能读取自己的收藏夹。",
+    });
+    return;
+  }
+
+  const hasMediaId = rawMediaId !== null && rawMediaId !== undefined && rawMediaId !== "";
+  const mediaId = hasMediaId ? Number(rawMediaId) : null;
+  if (mediaId !== null && !Number.isFinite(mediaId)) {
+    postFavorites({
+      requestId,
+      ok: false,
+      code: "FAVORITES_UNAVAILABLE",
+      message: "收藏夹编号无效，请刷新页面重试。",
+    });
+    return;
+  }
+
+  let payload: BilibiliFavorites;
+  try {
+    if (mediaId === null) {
+      payload = (await fetchJson(
+        `https://api.bilibili.com/x/v3/fav/folder/created/list-all?up_mid=${mid}`,
+      )) as BilibiliFavorites;
+    } else {
+      const page = Math.max(1, Math.min(Number(rawPage) || 1, 50));
+      payload = (await fetchJson(
+        `https://api.bilibili.com/x/v3/fav/resource/list?media_id=${mediaId}` +
+          `&pn=${page}&ps=20&platform=web`,
+      )) as BilibiliFavorites;
+    }
+  } catch {
+    postFavorites({
+      requestId,
+      ok: false,
+      code: "FETCH_FAILED",
+      message: "收藏夹请求失败，请检查网络后重试。",
+    });
+    return;
+  }
+
+  if (payload?.code !== 0) {
+    postFavorites({
+      requestId,
+      ok: false,
+      ...favoriteApiError(payload?.code, payload?.message),
+    });
+    return;
+  }
+
+  if (mediaId === null) {
+    postFavorites({
+      requestId,
+      ok: true,
+      folders: parseFavoriteFolders(payload.data),
+    });
+    return;
+  }
+
+  const page = Math.max(1, Math.min(Number(rawPage) || 1, 50));
+  const parsed = parseFavoriteVideos(payload.data);
+  postFavorites({
+    requestId,
+    ok: true,
+    mediaId,
+    page,
+    folderTitle: parsed.folderTitle,
+    hasMore: parsed.hasMore,
+    items: parsed.items,
   });
 }

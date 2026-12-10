@@ -33,6 +33,7 @@ import {
 } from "../lib/extension-auth";
 import { formatClock, formatFileSize } from "../lib/format";
 import { AnalysisPanel } from "./AnalysisPanel";
+import { FavoritesPanel } from "./FavoritesPanel";
 import { styles } from "./panel-styles";
 
 const adapter = createBilibiliAdapter();
@@ -90,7 +91,7 @@ function captureIdentity(session: VideoContextSession): DraftIdentity | null {
   return { generation: session.generation, pageVideoKey: context.pageVideoKey };
 }
 
-type Tab = "analysis" | "subtitle" | "diagnostics";
+type Tab = "analysis" | "subtitle" | "favorites" | "diagnostics";
 
 interface PanelBodyProps {
   session: VideoContextSession;
@@ -423,6 +424,7 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
           [
             ["analysis", "解析"],
             ["subtitle", "字幕"],
+            ["favorites", "收藏夹"],
             ["diagnostics", "诊断"],
           ] as const
         ).map(([id, label]) => (
@@ -636,6 +638,8 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
           </div>
         </div>
       )}
+
+      {tab === "favorites" && <FavoritesPanel connected={connected} />}
 
       {tab === "diagnostics" && (
         <div style={styles.body}>

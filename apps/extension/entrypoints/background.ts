@@ -5,7 +5,9 @@ import {
   createVideo,
   ExtensionApiError,
   fetchJob,
+  fetchKnowledgeBases,
   fetchLearning,
+  importVideos,
   findVideoState,
   loadAuth,
   pairExtension,
@@ -168,6 +170,27 @@ async function handleRequest(message: ExtensionRequest): Promise<ExtensionRespon
           message.durationSeconds,
         );
         return ok({ saved: true, positionSeconds: saved.position_seconds });
+      } catch (error) {
+        if (error instanceof ExtensionApiError && error.status === 401) {
+          await clearAuth();
+        }
+        throw error;
+      }
+    }
+    case "GET_KNOWLEDGE_BASES": {
+      const auth = await loadAuth();
+      if (!auth) {
+        return notPaired();
+      }
+      return ok(await fetchKnowledgeBases(auth));
+    }
+    case "IMPORT_FAVORITES": {
+      const auth = await loadAuth();
+      if (!auth) {
+        return notPaired();
+      }
+      try {
+        return ok(await importVideos(auth, message.kbId, message.videos));
       } catch (error) {
         if (error instanceof ExtensionApiError && error.status === 401) {
           await clearAuth();

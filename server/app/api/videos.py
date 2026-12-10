@@ -13,7 +13,13 @@ from sqlalchemy.orm import Session
 from ..api.deps import AuthContext, get_auth_context, get_db_session, require_csrf
 from ..api.responses import envelope, json_response
 from ..core.errors import ApiError, not_found
-from ..models import SubtitleTrack, TranscriptSegment, Video
+from ..models import (
+    KnowledgeBase,
+    KnowledgeBaseVideo,
+    SubtitleTrack,
+    TranscriptSegment,
+    Video,
+)
 
 from ..services.analysis_service import video_list_item
 from ..services.auth import add_audit
@@ -33,6 +39,13 @@ class VideoCreate(BaseModel):
     title: str = Field(min_length=1, max_length=500)
     uploader_name: str | None = Field(default=None, max_length=200)
     original_url: str = Field(min_length=1, max_length=2000)
+
+
+class VideoImportRequest(BaseModel):
+    """批量导入收藏夹：只建视频档案与知识库归属，不抓字幕。"""
+
+    kb_id: str = Field(min_length=1, max_length=36)
+    videos: list[VideoCreate] = Field(min_length=1, max_length=50)
 
 
 class SegmentIn(BaseModel):
@@ -147,22 +160,13 @@ def get_owned_video(db: Session, owner_id: str, video_id: str) -> Video:
     return video
 
 
-@router.post("/videos")
-def create_video(
-    payload: VideoCreate,
-    request: Request,
-    context: AuthContext = Depends(require_csrf),
-    db: Session = Depends(get_db_session),
-):
+def upsert_video(db: Session, owner_id: str, payload: VideoCreate) -> tuple[Video, bool]:
+    """按 video_key 建视频或更新标题等可变字段；不提交事务。"""
     video_key = f"{payload.platform}:{payload.platform_video_id}:{payload.part_key}"
     existing = db.scalar(
-        select(Video).where(
-            Video.owner_id == context.user.id,
-            Video.video_key == video_key,
-        )
+        select(Video).where(Video.owner_id == owner_id, Video.video_key == video_key)
     )
     if existing:
-        changed = False
         for field, value in (
             ("title", payload.title),
             ("uploader_name", payload.uploader_name),
@@ -172,15 +176,10 @@ def create_video(
         ):
             if value is not None and getattr(existing, field) != value:
                 setattr(existing, field, value)
-                changed = True
-        if changed:
-            db.commit()
-        return json_response(
-            {"video": video_out(existing), "is_new": False}, request, status_code=200
-        )
+        return existing, False
 
     video = Video(
-        owner_id=context.user.id,
+        owner_id=owner_id,
         platform=payload.platform,
         bvid=payload.platform_video_id,
         part_key=payload.part_key,
@@ -193,10 +192,110 @@ def create_video(
     )
     db.add(video)
     db.flush()
-    add_audit(db, context.user.id, "video.created", "video", video.id, {"video_key": video_key})
+    return video, True
+
+
+@router.post("/videos")
+def create_video(
+    payload: VideoCreate,
+    request: Request,
+    context: AuthContext = Depends(require_csrf),
+    db: Session = Depends(get_db_session),
+):
+    video, is_new = upsert_video(db, context.user.id, payload)
+    if is_new:
+        add_audit(
+            db,
+            context.user.id,
+            "video.created",
+            "video",
+            video.id,
+            {"video_key": video.video_key},
+        )
     db.commit()
     return json_response(
-        {"video": video_out(video), "is_new": True}, request, status_code=201
+        {"video": video_out(video), "is_new": is_new},
+        request,
+        status_code=201 if is_new else 200,
+    )
+
+
+@router.post("/videos/imports")
+def import_videos(
+    payload: VideoImportRequest,
+    request: Request,
+    context: AuthContext = Depends(require_csrf),
+    db: Session = Depends(get_db_session),
+):
+    kb = db.scalar(
+        select(KnowledgeBase).where(
+            KnowledgeBase.id == payload.kb_id,
+            KnowledgeBase.owner_id == context.user.id,
+        )
+    )
+    if kb is None:
+        raise not_found("知识库不存在。")
+
+    results: list[dict[str, Any]] = []
+    created_count = 0
+    added_count = 0
+    seen: set[str] = set()
+    for spec in payload.videos:
+        video, is_new = upsert_video(db, context.user.id, spec)
+        if is_new:
+            created_count += 1
+        added_here = False
+        if video.id not in seen:
+            seen.add(video.id)
+            member = db.scalar(
+                select(KnowledgeBaseVideo).where(
+                    KnowledgeBaseVideo.kb_id == kb.id,
+                    KnowledgeBaseVideo.video_id == video.id,
+                )
+            )
+            if member is None:
+                db.add(
+                    KnowledgeBaseVideo(
+                        owner_id=context.user.id,
+                        kb_id=kb.id,
+                        video_id=video.id,
+                    )
+                )
+                db.flush()
+                added_here = True
+                added_count += 1
+        results.append(
+            {
+                "video_id": video.id,
+                "video_key": video.video_key,
+                "title": video.title,
+                "is_new": is_new,
+                "added_to_kb": added_here,
+            }
+        )
+
+    add_audit(
+        db,
+        context.user.id,
+        "videos.imported",
+        "knowledge_base",
+        kb.id,
+        {
+            "requested": len(payload.videos),
+            "created": created_count,
+            "added": added_count,
+        },
+    )
+    db.commit()
+    return json_response(
+        {
+            "items": results,
+            "requested": len(payload.videos),
+            "created_count": created_count,
+            "added_count": added_count,
+        },
+        request,
+        status_code=200,
     )
 
 
