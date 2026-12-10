@@ -226,6 +226,8 @@
 .timeline-seg.is-active {
   background: var(--accent);
   color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 0 0 3px var(--accent-wash);
 }
 
 .timeline-seg.is-active .timeline-time {
@@ -242,6 +244,14 @@
 
 .chapter-card {
   padding-top: 0.9rem;
+}
+
+.chapter-card > .chapter-title:first-child {
+  margin-top: 0;
+}
+
+.chapter-meta {
+  margin-top: 0.35rem;
 }
 
 .chapter-title {
@@ -348,6 +358,35 @@
   min-width: 0;
 }
 
+/* 锚点跳转不被吸顶 topbar 遮住 */
+.detail-main > section[id] {
+  scroll-margin-top: 4.5rem;
+}
+
+/* 正文限宽：一行中文不超过 40 字；标题、卡片、时间轴不受影响 */
+.detail-main .lead-headline,
+.detail-main .lead-bullets,
+.detail-main .chapter-summary,
+.detail-main .qa .inline-note {
+  max-width: 68ch;
+}
+
+.detail-main .lead-bullets li,
+.detail-main .chapter-summary,
+.detail-main .qa .inline-note {
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+/* 长标题最多两行，完整标题在 title 属性里 */
+.h1.is-clamp-2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
 .detail-side {
   position: sticky;
   top: 4.5rem;
@@ -379,6 +418,22 @@ details.panel {
 
 .menu {
   margin-top: 0.5rem;
+}
+
+/* 页头「⋯」菜单：点击展开，不占布局 */
+.menu.is-float {
+  position: relative;
+  margin-top: 0;
+}
+
+.menu.is-float .menu-list {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  z-index: 40;
+  min-width: 11rem;
+  margin-top: 0;
+  box-shadow: var(--shadow-2);
 }
 
 .menu-list {

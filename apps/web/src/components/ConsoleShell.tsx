@@ -151,7 +151,7 @@ export function ConsoleShell({ user, route, onLogout, children }: ConsoleShellPr
         </nav>
 
         <div className="rail-foot">
-          <p className="rail-note">本地部署 · SQLite 单一事实源</p>
+          <p className="rail-note">数据只保存在你的电脑</p>
         </div>
       </aside>
 

@@ -41,6 +41,7 @@ import {
 import {
   errorMessage,
   formatClock,
+  formatDateTime,
   formatElapsed,
   formatRange,
   newIdempotencyKey,
@@ -299,6 +300,7 @@ export function VideoPage({ videoId }: VideoPageProps) {
   const [kbNotice, setKbNotice] = useState<string | null>(null);
   const [kbError, setKbError] = useState<string | null>(null);
   const [kbMenuOpen, setKbMenuOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [related, setRelated] = useState<
     { id: string; title: string; kbName: string; partNumber: number | null }[]
   >([]);
@@ -710,6 +712,24 @@ export function VideoPage({ videoId }: VideoPageProps) {
     ? Math.max(...chapters.map((item) => item.end_seconds))
     : 0;
   const activeChapter: Chapter | undefined = chapters[chapter] ?? chapters[0];
+  const actionsDisabled = busy || analyzing;
+  const reanalyze = () => {
+    setMoreOpen(false);
+    if (window.confirm("会重新调用模型，约 30–60 秒，覆盖当前结果")) {
+      void startAnalysis();
+    }
+  };
+  const openKbPanel = () => {
+    setKbMenuOpen(true);
+    const panel = document.getElementById("kb-panel");
+    if (!panel) {
+      return;
+    }
+    const rect = panel.getBoundingClientRect();
+    if (rect.top < 0 || rect.bottom > window.innerHeight) {
+      panel.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  };
 
   return (
     <div>
@@ -717,13 +737,26 @@ export function VideoPage({ videoId }: VideoPageProps) {
         <nav className="crumbs" aria-label="面包屑">
           <Link to="/videos">视频库</Link>
           <ChevronIcon />
-          <span>{learning.video.title}</span>
+          <span>视频详情</span>
         </nav>
 
         <div className="page-head-row">
-          <h1 className="h1">{learning.video.title}</h1>
+          <h1 className="h1 is-clamp-2" title={learning.video.title}>
+            {learning.video.title}
+          </h1>
           {learning.analysis && (
             <div className="row">
+              {memberships.length === 0 && (
+                <button
+                  type="button"
+                  className="btn btn-accent btn-sm"
+                  onClick={openKbPanel}
+                  disabled={actionsDisabled}
+                >
+                  <PlusIcon />
+                  加入知识库
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
@@ -734,19 +767,36 @@ export function VideoPage({ videoId }: VideoPageProps) {
                     "text/markdown;charset=utf-8",
                   )
                 }
+                disabled={actionsDisabled}
               >
                 <DownloadIcon />
                 导出
               </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => void startAnalysis()}
-                disabled={busy || analyzing}
-              >
-                <RefreshIcon />
-                重新解析
-              </button>
+              <div className="menu is-float">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label="更多操作"
+                  aria-expanded={moreOpen}
+                  onClick={() => setMoreOpen((value) => !value)}
+                  disabled={actionsDisabled}
+                >
+                  ⋯
+                </button>
+                {moreOpen && (
+                  <div className="menu-list">
+                    <button
+                      type="button"
+                      className="menu-item"
+                      onClick={reanalyze}
+                      disabled={actionsDisabled}
+                    >
+                      <RefreshIcon />
+                      重新解析
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -765,6 +815,14 @@ export function VideoPage({ videoId }: VideoPageProps) {
             <ExternalIcon />
           </a>
         </div>
+
+        {learning.analysis && (
+          <p className="inline-note">
+            解析于{" "}
+            {formatDateTime(learning.analysis.published_at ?? learning.analysis.created_at)} ·{" "}
+            {learning.analysis.model}
+          </p>
+        )}
       </header>
 
       <ErrorBar message={kbError} onDismiss={() => setKbError(null)} />
@@ -881,31 +939,12 @@ export function VideoPage({ videoId }: VideoPageProps) {
                 提问
               </button>
             </div>
-
-            {chapters.length > 0 && (
-              <div className="outline-group">
-                <p className="outline-title">章节</p>
-                {chapters.map((item) => (
-                  <button
-                    key={item.index}
-                    type="button"
-                    className="outline-link"
-                    onClick={() => {
-                      setChapter(item.index - 1);
-                      scrollToId("chapters");
-                    }}
-                  >
-                    <span className="num">{formatClock(item.start_seconds)}</span>
-                    <span>{item.title}</span>
-                  </button>
-                ))}
-              </div>
-            )}
           </nav>
 
           <div className="detail-main">
             {quick && (
               <section className="lead" id="quick">
+                <h2 className="h2">速览</h2>
                 <p className="lead-headline">{quick.headline}</p>
                 {quick.bullets.length > 0 && (
                   <ul className="lead-bullets">
@@ -917,9 +956,13 @@ export function VideoPage({ videoId }: VideoPageProps) {
                 {quick.key_terms.length > 0 && (
                   <div className="row-wrap">
                     {quick.key_terms.map((term) => (
-                      <span className="tag" key={term}>
+                      <Link
+                        className="tag"
+                        key={term}
+                        to={`/search?q=${encodeURIComponent(term)}`}
+                      >
                         {term}
-                      </span>
+                      </Link>
                     ))}
                   </div>
                 )}
@@ -938,16 +981,18 @@ export function VideoPage({ videoId }: VideoPageProps) {
                     const width = duration
                       ? Math.max(6, ((item.end_seconds - item.start_seconds) / duration) * 100)
                       : 100 / chapters.length;
+                    const label = `${item.title} · ${formatRange(item.start_seconds, item.end_seconds)}`;
                     return (
                       <button
                         key={item.index}
                         type="button"
                         role="tab"
                         aria-selected={index === chapter}
+                        aria-label={label}
                         className={`timeline-seg${index === chapter ? " is-active" : ""}`}
                         style={{ width: `${width}%` }}
                         onClick={() => setChapter(index)}
-                        title={item.title}
+                        title={label}
                       >
                         <span className="timeline-time mono">
                           {formatClock(item.start_seconds)}
@@ -959,7 +1004,8 @@ export function VideoPage({ videoId }: VideoPageProps) {
 
                 {activeChapter && (
                   <div className="chapter-card" key={activeChapter.index}>
-                    <div className="row">
+                    <h3 className="chapter-title">{activeChapter.title}</h3>
+                    <div className="row chapter-meta">
                       <span className="mono muted">
                         {formatRange(activeChapter.start_seconds, activeChapter.end_seconds)}
                       </span>
@@ -977,7 +1023,6 @@ export function VideoPage({ videoId }: VideoPageProps) {
                         在 B 站打开这一段
                       </a>
                     </div>
-                    <h3 className="chapter-title">{activeChapter.title}</h3>
                     <p className="chapter-summary">{activeChapter.summary}</p>
                   </div>
                 )}
@@ -1029,7 +1074,7 @@ export function VideoPage({ videoId }: VideoPageProps) {
           </div>
 
           <aside className="detail-side">
-            <div className="panel">
+            <div className="panel" id="kb-panel">
               <p className="panel-title">知识库</p>
               {memberships.length > 0 ? (
                 <div className="row-wrap" style={{ marginBottom: "0.75rem" }}>
@@ -1038,6 +1083,13 @@ export function VideoPage({ videoId }: VideoPageProps) {
                       {kb.name}
                     </Link>
                   ))}
+                </div>
+              ) : allKbs.length === 0 ? (
+                <div className="stack" style={{ gap: "0.5rem", marginBottom: "0.75rem" }}>
+                  <p className="inline-note">你还没有知识库</p>
+                  <Link className="btn btn-ghost btn-sm" to="/knowledge">
+                    去创建
+                  </Link>
                 </div>
               ) : (
                 <p className="inline-note" style={{ marginBottom: "0.75rem" }}>
@@ -1049,7 +1101,7 @@ export function VideoPage({ videoId }: VideoPageProps) {
                 <div className="menu">
                   <button
                     type="button"
-                    className="btn btn-ghost btn-sm"
+                    className={`btn btn-sm${memberships.length === 0 ? " btn-accent" : " btn-ghost"}`}
                     onClick={() => setKbMenuOpen((value) => !value)}
                     aria-expanded={kbMenuOpen}
                   >
