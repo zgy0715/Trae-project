@@ -5,7 +5,8 @@ import type { VideoListItem } from "@knowflow/contracts";
 import { createAnalysis, getWatchlist, listVideos } from "../api";
 import { ErrorBar } from "../components/Bars";
 import { SearchIcon } from "../components/icons";
-import { LibrarySkeleton } from "../components/Skeleton";
+import { PosterGridSkeleton } from "../components/Skeleton";
+import { coverStyle } from "../lib/cover";
 import { errorMessage, formatClock, newIdempotencyKey, partLabel } from "../lib/format";
 import { useVisibleInterval } from "../lib/use-visible-interval";
 import { Link, navigate } from "../router";
@@ -72,75 +73,68 @@ function formatUpdated(value: string): string {
   });
 }
 
-interface RowProps {
+interface CardProps {
   video: VideoListItem;
   busy: boolean;
   onStart: (video: VideoListItem) => void;
 }
 
-function VideoRow({ video, busy, onStart }: RowProps) {
+function VideoCard({ video, busy, onStart }: CardProps) {
   const status = statusOf(video);
   const canAnalyze = video.subtitle_status === "ready" && video.segment_count > 0;
   const progress =
     video.analysis_status === "processing" && typeof video.active_job?.progress === "number"
       ? video.active_job.progress
       : null;
+  const startable =
+    canAnalyze &&
+    !video.active_job &&
+    video.analysis_status !== "succeeded" &&
+    video.analysis_status !== "queued" &&
+    video.analysis_status !== "processing";
+  const headline =
+    video.quick_summary?.headline ??
+    (canAnalyze ? "还没有解析，打开后可以直接开始。" : "先在 B 站视频页用插件保存字幕。");
 
   return (
-    <div className="vrow">
-      <div className="vrow-main">
-        <div className="vrow-title-row">
-          <h2 className="vrow-title">
-            <Link to={`/videos/${video.id}`}>{video.title}</Link>
-          </h2>
-          <span className={`badge ${status.tone}`}>{status.label}</span>
+    <article
+      className={startable ? "media-card has-action" : "media-card"}
+      style={coverStyle(video.id)}
+    >
+      <Link className="media-main" to={`/videos/${video.id}`}>
+        <div className="media-poster">
+          <span className="media-poster-title">{video.title}</span>
+          <span className={`media-state ${status.tone}`}>{status.label}</span>
+          {video.duration_seconds ? (
+            <span className="media-duration">{formatClock(video.duration_seconds)}</span>
+          ) : null}
+          {progress !== null && (
+            <span className="media-progress" aria-hidden="true">
+              <span style={{ transform: `scaleX(${Math.max(0.04, progress)})` }} />
+            </span>
+          )}
         </div>
-
-        <p className="vrow-head">
-          {video.quick_summary?.headline ??
-            (canAnalyze ? "还没有解析，点右侧开始。" : "先在 B 站视频页用插件保存字幕。")}
-        </p>
-
-        <div className="vrow-meta">
-          <span>{partLabel(video.part_number)}</span>
-          <span>{video.segment_count > 0 ? `${video.segment_count} 段字幕` : "尚无字幕"}</span>
-          {video.duration_seconds ? <span>{formatClock(video.duration_seconds)}</span> : null}
-          <span>更新于 {formatUpdated(video.updated_at)}</span>
-        </div>
-      </div>
-
-      <div className="vrow-side">
-        {progress !== null && (
-          <div className="vrow-progress progress" aria-hidden="true">
-            <span style={{ transform: `scaleX(${Math.max(0.04, progress)})` }} />
+        <div className="media-body">
+          <p className="media-head">{headline}</p>
+          <div className="media-meta">
+            <span>{partLabel(video.part_number)}</span>
+            <span>{video.segment_count > 0 ? `${video.segment_count} 段字幕` : "尚无字幕"}</span>
+            <span>更新于 {formatUpdated(video.updated_at)}</span>
           </div>
-        )}
+        </div>
+      </Link>
 
-        {video.analysis_status === "succeeded" ? (
-          <Link className="btn btn-ghost btn-sm" to={`/videos/${video.id}`}>
-            查看解析
-          </Link>
-        ) : video.analysis_status === "failed" ? (
-          <Link className="btn btn-ghost btn-sm" to={`/videos/${video.id}`}>
-            查看原因
-          </Link>
-        ) : video.active_job ? (
-          <Link className="btn btn-ghost btn-sm" to={`/videos/${video.id}`}>
-            查看进度
-          </Link>
-        ) : (
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => onStart(video)}
-            disabled={!canAnalyze || busy}
-            title={canAnalyze ? undefined : "先保存字幕，才能解析"}
-          >
-            {busy ? "正在创建" : "开始解析"}
-          </button>
-        )}
-      </div>
-    </div>
+      {startable && (
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm media-action"
+          onClick={() => onStart(video)}
+          disabled={busy}
+        >
+          {busy ? "正在创建" : video.analysis_status === "failed" ? "重试解析" : "开始解析"}
+        </button>
+      )}
+    </article>
   );
 }
 
@@ -247,6 +241,27 @@ export function LibraryPage() {
     return { total: all.length, done, segments, terms: terms.size };
   }, [all]);
 
+  const counts = useMemo(() => {
+    const result: Record<Filter, number> = {
+      all: all.length,
+      watchlist: 0,
+      done: 0,
+      running: 0,
+      failed: 0,
+      no_subtitle: 0,
+    };
+    for (const video of all) {
+      if (watchlistIds?.has(video.id)) {
+        result.watchlist += 1;
+      }
+      result.done += matches(video, "done") ? 1 : 0;
+      result.running += matches(video, "running") ? 1 : 0;
+      result.failed += matches(video, "failed") ? 1 : 0;
+      result.no_subtitle += matches(video, "no_subtitle") ? 1 : 0;
+    }
+    return result;
+  }, [all, watchlistIds]);
+
   const searching = debouncedQuery.length > 0;
 
   return (
@@ -272,28 +287,24 @@ export function LibraryPage() {
       </header>
 
       {videos !== null && all.length > 0 && (
-        <div className="metrics" role="group" aria-label="视频库概览">
-          <div className="metric">
-            <span className="metric-value">{stats.total}</span>
-            <span className="metric-label">已保存视频</span>
-          </div>
-          <div className="metric">
-            <span className="metric-value">{stats.done}</span>
-            <span className="metric-label">已解析</span>
-          </div>
-          <div className="metric">
-            <span className="metric-value">{stats.segments}</span>
-            <span className="metric-label">字幕片段</span>
-          </div>
-          <div className="metric is-accent">
-            <span className="metric-value">{stats.terms}</span>
-            <span className="metric-label">覆盖关键词</span>
-          </div>
-        </div>
+        <p className="stat-strip" aria-label="视频库概览">
+          <span>
+            <b>{stats.total}</b> 个视频
+          </span>
+          <span>
+            <b>{stats.done}</b> 已解析
+          </span>
+          <span>
+            <b>{stats.segments}</b> 段字幕
+          </span>
+          <span>
+            <b>{stats.terms}</b> 个关键词
+          </span>
+        </p>
       )}
 
       {videos !== null && all.length > 0 && (
-        <div className="page-head-row" style={{ marginBottom: "1rem" }}>
+        <div className="filter-bar">
           <div className="segmented" role="tablist" aria-label="按状态筛选">
             {FILTERS.map((item) => (
               <button
@@ -305,6 +316,7 @@ export function LibraryPage() {
                 onClick={() => setFilter(item.id)}
               >
                 {item.label}
+                <span className="n">{counts[item.id]}</span>
               </button>
             ))}
           </div>
@@ -317,7 +329,7 @@ export function LibraryPage() {
 
       <ErrorBar message={error} onDismiss={() => setError(null)} />
 
-      {videos === null && <LibrarySkeleton />}
+      {videos === null && <PosterGridSkeleton />}
 
       {videos !== null && all.length === 0 && (
         <div className="empty">
@@ -346,9 +358,9 @@ export function LibraryPage() {
       )}
 
       {videos !== null && visible.length > 0 && (
-        <div className="vlist">
+        <div className="media-grid">
           {visible.map((video) => (
-            <VideoRow
+            <VideoCard
               key={video.id}
               video={video}
               busy={busyId === video.id}
