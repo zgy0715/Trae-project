@@ -50,6 +50,7 @@ import {
   originalUrlAt,
   partLabel,
 } from "../lib/format";
+import { downloadCardImage, type CardImageInput } from "../lib/card-image";
 import { forgetHiddenCard, rememberHiddenCard } from "../lib/hidden-cards";
 import { useNow, useVisibleInterval } from "../lib/use-visible-interval";
 import { Link } from "../router";
@@ -196,13 +197,39 @@ function toMarkdown(learning: LearningResult): string {
 interface CardNoteProps {
   card: LearningCard;
   videoUrl: string;
+  videoTitle: string;
   onStar: (card: LearningCard) => void;
   onHide: (card: LearningCard) => void;
   onEdit: (card: LearningCard) => void;
   onEvidence: (card: LearningCard) => void;
 }
 
-function CardNote({ card, videoUrl, onStar, onHide, onEdit, onEvidence }: CardNoteProps) {
+function cardImageInput(card: LearningCard, videoTitle: string): CardImageInput {
+  const first = card.evidence[0];
+  return {
+    title: card.user_title ?? card.title,
+    explanation: card.user_explanation ?? card.explanation,
+    typeLabel: CARD_TYPE_LABELS[card.type],
+    keyPoints: card.key_points,
+    videoTitle,
+    evidence: first
+      ? {
+          text: first.text,
+          timeLabel: formatRange(first.start_seconds, first.end_seconds),
+        }
+      : null,
+  };
+}
+
+function CardNote({
+  card,
+  videoUrl,
+  videoTitle,
+  onStar,
+  onHide,
+  onEdit,
+  onEvidence,
+}: CardNoteProps) {
   const [open, setOpen] = useState(false);
   const first = card.evidence[0];
 
@@ -248,6 +275,21 @@ function CardNote({ card, videoUrl, onStar, onHide, onEdit, onEvidence }: CardNo
         )}
         <button type="button" className="btn btn-quiet btn-sm" onClick={() => onEvidence(card)}>
           全部证据
+        </button>
+        <button
+          type="button"
+          className="btn btn-quiet btn-sm"
+          onClick={() =>
+            void downloadCardImage(
+              cardImageInput(card, videoTitle),
+              card.user_title ?? card.title,
+            ).catch(() => {
+              window.alert("生成卡片图失败，请刷新后重试。");
+            })
+          }
+        >
+          <DownloadIcon />
+          存为图片
         </button>
         <span className="spacer" />
         <button type="button" className="btn btn-quiet btn-sm" onClick={() => onHide(card)}>
@@ -1060,6 +1102,7 @@ export function VideoPage({ videoId }: VideoPageProps) {
                       key={card.id}
                       card={card}
                       videoUrl={learning.video.original_url}
+                      videoTitle={learning.video.title}
                       onStar={(item) => void toggleStar(item)}
                       onHide={(item) => void hideCard(item)}
                       onEdit={openEdit}

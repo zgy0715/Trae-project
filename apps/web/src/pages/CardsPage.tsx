@@ -5,7 +5,8 @@ import type { LearningCard, LearningVideo, VideoListItem } from "@knowflow/contr
 import { getLearning, listVideos, patchCard } from "../api";
 import { ErrorBar } from "../components/Bars";
 import { EvidenceDrawer } from "../components/EvidenceDrawer";
-import { ExternalIcon, SearchIcon, StarIcon } from "../components/icons";
+import { DownloadIcon, ExternalIcon, SearchIcon, StarIcon } from "../components/icons";
+import { downloadCardImage, type CardImageInput } from "../lib/card-image";
 import { errorMessage, formatRange, originalUrlAt } from "../lib/format";
 import { Link } from "../router";
 
@@ -34,6 +35,23 @@ const TYPE_ORDER: LearningCard["type"][] = [
 interface CardRow {
   card: LearningCard;
   video: LearningVideo;
+}
+
+function imageInput(row: CardRow): CardImageInput {
+  const first = row.card.evidence[0];
+  return {
+    title: row.card.user_title ?? row.card.title,
+    explanation: row.card.user_explanation ?? row.card.explanation,
+    typeLabel: TYPE_LABELS[row.card.type],
+    keyPoints: row.card.key_points,
+    videoTitle: row.video.title,
+    evidence: first
+      ? {
+          text: first.text,
+          timeLabel: formatRange(first.start_seconds, first.end_seconds),
+        }
+      : null,
+  };
 }
 
 export function CardsPage() {
@@ -281,6 +299,21 @@ export function CardsPage() {
                     }}
                   >
                     全部证据
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-quiet btn-sm"
+                    onClick={() =>
+                      void downloadCardImage(
+                        imageInput(row),
+                        row.card.user_title ?? row.card.title,
+                      ).catch(() => {
+                        window.alert("生成卡片图失败，请刷新后重试。");
+                      })
+                    }
+                  >
+                    <DownloadIcon />
+                    存为图片
                   </button>
                   <span className="spacer" />
                   <Link className="btn btn-quiet btn-sm" to={`/videos/${row.video.id}`}>
