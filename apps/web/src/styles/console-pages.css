@@ -7,10 +7,12 @@
 
 .cards {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
 }
 
 .card {
+  min-width: 0;
   padding: 0.9rem 0 0.9rem 1.1rem;
   border-left: 2px solid var(--surface-3);
   transition:
@@ -103,6 +105,27 @@
   align-items: center;
   gap: 0.4rem;
   margin-top: 0.7rem;
+}
+
+.card-foot > * {
+  min-width: 0;
+}
+
+.vrow-error {
+  margin-top: 0.35rem;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+/* 卡片底部的视频标题可能很长；按钮默认 nowrap，这里允许省略而不是撑宽页面。 */
+.card-foot .card-video-link {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .evidence-chip {
@@ -612,6 +635,39 @@ details.panel {
   gap: 0.6rem;
   padding-left: 1rem;
   border-left: 2px solid var(--accent);
+}
+
+/* ---------- 加入视频弹窗 ---------- */
+
+.check-list {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 46vh;
+  overflow: auto;
+}
+
+.check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+
+.check-row input {
+  margin-top: 0.2rem;
+}
+
+.check-row > span {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.check-row strong {
+  overflow-wrap: anywhere;
 }
 
 /* ---------- 对话历史 ---------- */

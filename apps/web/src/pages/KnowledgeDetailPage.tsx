@@ -18,6 +18,7 @@ import {
   removeVideoFromKnowledgeBase,
   updateKnowledgeBase,
 } from "../api";
+import { AddVideosDialog } from "../components/AddVideosDialog";
 import { ErrorBar, NoticeBar } from "../components/Bars";
 import { CrossKbPanel } from "../components/CrossKbPanel";
 import { Dialog } from "../components/Dialog";
@@ -25,7 +26,13 @@ import { EvidenceDrawer } from "../components/EvidenceDrawer";
 import { KnowledgeGraph } from "../components/KnowledgeGraph";
 import { QaPanel } from "../components/QaPanel";
 import { SkeletonBlock } from "../components/Skeleton";
-import { ChevronIcon, DownloadIcon, EditIcon, TrashIcon } from "../components/icons";
+import {
+  ChevronIcon,
+  DownloadIcon,
+  EditIcon,
+  PlusIcon,
+  TrashIcon,
+} from "../components/icons";
 import { errorMessage, partLabel } from "../lib/format";
 import { Link, navigate } from "../router";
 
@@ -54,6 +61,7 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
   const [renameError, setRenameError] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [graphCard, setGraphCard] = useState<LearningCard | null>(null);
@@ -268,6 +276,14 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
             <button
               type="button"
+              className="btn btn-sm"
+              onClick={() => setAddOpen(true)}
+            >
+              <PlusIcon />
+              加入视频
+            </button>
+            <button
+              type="button"
               className="btn btn-ghost btn-sm"
               onClick={() => void handleExportMarkdown()}
             >
@@ -368,7 +384,7 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
         </div>
         {kb.videos.length === 0 ? (
           <p className="muted">
-            这个知识库还没有视频。去视频详情页点「加入知识库」即可。
+            这个知识库还没有视频。点右上角「加入视频」，或去视频详情页点「加入知识库」。
           </p>
         ) : (
           <div className="vlist">
@@ -462,6 +478,18 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
         kbName={kb.name}
         onGraphNode={handleGraphNode}
         onGraphEdge={handleGraphEdge}
+      />
+
+      <AddVideosDialog
+        kbId={kbId}
+        open={addOpen}
+        memberIds={kb.videos.map((video) => video.id)}
+        onClose={() => setAddOpen(false)}
+        onAdded={(count) => {
+          setAddOpen(false);
+          setNotice(`已加入 ${count} 个视频。`);
+          void load();
+        }}
       />
 
       <Dialog open={renameOpen} title="编辑知识库" onClose={() => setRenameOpen(false)}>

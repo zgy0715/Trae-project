@@ -4,8 +4,15 @@ import type { LearningCard, LearningVideo, VideoListItem } from "@knowflow/contr
 
 import { getLearning, listVideos, patchCard } from "../api";
 import { ErrorBar } from "../components/Bars";
+import { Dialog } from "../components/Dialog";
 import { EvidenceDrawer } from "../components/EvidenceDrawer";
-import { DownloadIcon, ExternalIcon, SearchIcon, StarIcon } from "../components/icons";
+import {
+  DownloadIcon,
+  EditIcon,
+  ExternalIcon,
+  SearchIcon,
+  StarIcon,
+} from "../components/icons";
 import { downloadCardImage, type CardImageInput } from "../lib/card-image";
 import { errorMessage, formatRange, originalUrlAt } from "../lib/format";
 import { Link } from "../router";
@@ -63,6 +70,11 @@ export function CardsPage() {
   const [drawerCard, setDrawerCard] = useState<LearningCard | null>(null);
   const [drawerVideo, setDrawerVideo] = useState<LearningVideo | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editing, setEditing] = useState<CardRow | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editExplanation, setEditExplanation] = useState("");
+  const [editNote, setEditNote] = useState("");
+  const [editBusy, setEditBusy] = useState(false);
 
   const load = useCallback(async () => {
     setError(null);
@@ -114,6 +126,39 @@ export function CardsPage() {
     } catch (caught) {
       setError(errorMessage(caught));
       void load();
+    }
+  };
+
+  const openEdit = (row: CardRow) => {
+    setEditing(row);
+    setEditTitle(row.card.user_title ?? row.card.title);
+    setEditExplanation(row.card.user_explanation ?? row.card.explanation);
+    setEditNote(row.card.user_note ?? "");
+  };
+
+  const saveEdit = async () => {
+    if (!editing) {
+      return;
+    }
+    setEditBusy(true);
+    try {
+      const updated = await patchCard(editing.card.id, {
+        user_title: editTitle.trim() || null,
+        user_explanation: editExplanation.trim() || null,
+        user_note: editNote.trim() || null,
+      });
+      setRows((previous) =>
+        previous
+          ? previous.map((item) =>
+              item.card.id === updated.id ? { ...item, card: updated } : item,
+            )
+          : previous,
+      );
+      setEditing(null);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setEditBusy(false);
     }
   };
 
@@ -265,6 +310,14 @@ export function CardsPage() {
                   <span className="spacer" />
                   <button
                     type="button"
+                    className="icon-btn"
+                    aria-label="编辑卡片"
+                    onClick={() => openEdit(row)}
+                  >
+                    <EditIcon />
+                  </button>
+                  <button
+                    type="button"
                     className={`icon-btn${row.card.starred ? " is-on" : ""}`}
                     aria-label={row.card.starred ? "取消收藏" : "收藏"}
                     aria-pressed={row.card.starred}
@@ -316,7 +369,11 @@ export function CardsPage() {
                     存为图片
                   </button>
                   <span className="spacer" />
-                  <Link className="btn btn-quiet btn-sm" to={`/videos/${row.video.id}`}>
+                  <Link
+                    className="btn btn-quiet btn-sm card-video-link"
+                    to={`/videos/${row.video.id}`}
+                    title={row.video.title}
+                  >
                     {row.video.title}
                   </Link>
                 </footer>
@@ -332,6 +389,42 @@ export function CardsPage() {
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
       />
+
+      <Dialog open={editing !== null} title="编辑卡片" onClose={() => setEditing(null)}>
+        <label className="field">
+          <span>标题</span>
+          <input
+            className="input"
+            value={editTitle}
+            maxLength={200}
+            onChange={(event) => setEditTitle(event.currentTarget.value)}
+          />
+        </label>
+        <label className="field">
+          <span>说明</span>
+          <textarea
+            className="textarea"
+            value={editExplanation}
+            onChange={(event) => setEditExplanation(event.currentTarget.value)}
+          />
+        </label>
+        <label className="field">
+          <span>备注（只给自己看）</span>
+          <textarea
+            className="textarea"
+            value={editNote}
+            onChange={(event) => setEditNote(event.currentTarget.value)}
+          />
+        </label>
+        <div className="row" style={{ justifyContent: "flex-end" }}>
+          <button type="button" className="btn btn-ghost" onClick={() => setEditing(null)}>
+            取消
+          </button>
+          <button type="button" className="btn" onClick={() => void saveEdit()} disabled={editBusy}>
+            {editBusy ? "正在保存" : "保存"}
+          </button>
+        </div>
+      </Dialog>
     </div>
   );
 }
