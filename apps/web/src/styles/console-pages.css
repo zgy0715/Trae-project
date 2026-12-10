@@ -614,6 +614,78 @@ details.panel {
   border-left: 2px solid var(--accent);
 }
 
+/* ---------- 对话历史 ---------- */
+
+.conversation {
+  display: grid;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 48rem;
+  margin-inline: auto;
+}
+
+.thread-turns {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.thread-turn {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.thread-role {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.thread-bubble {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.thread-turn.is-user .thread-bubble {
+  border-color: var(--accent-line);
+  background: var(--accent-wash);
+}
+
+.thread-citations {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.thread-citations li {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.thread-citations .qa-cite {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.thread-citations .inline-note {
+  margin: 0;
+}
+
+.thread-ask {
+  position: sticky;
+  bottom: var(--space-3);
+  background: var(--bg);
+}
+
 .qa-answer.is-refused {
   border-left-color: var(--warn);
 }

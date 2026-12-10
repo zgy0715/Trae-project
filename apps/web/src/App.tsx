@@ -32,6 +32,12 @@ const CardsPage = lazy(() =>
 const SearchPage = lazy(() =>
   routeModules.search().then((m) => ({ default: m.SearchPage })),
 );
+const ConversationsPage = lazy(() =>
+  routeModules.conversations().then((m) => ({ default: m.ConversationsPage })),
+);
+const ConversationPage = lazy(() =>
+  routeModules.conversation().then((m) => ({ default: m.ConversationPage })),
+);
 const JobsPage = lazy(() =>
   routeModules.jobs().then((m) => ({ default: m.JobsPage })),
 );
@@ -169,6 +175,10 @@ export function App() {
           )}
           {route.name === "cards" && <CardsPage />}
           {route.name === "search" && <SearchPage />}
+          {route.name === "conversations" && <ConversationsPage />}
+          {route.name === "conversation" && (
+            <ConversationPage key={route.id} threadId={route.id} />
+          )}
           {route.name === "jobs" && <JobsPage />}
           {route.name === "settings" && (
             <SettingsPage user={auth.user} onLogout={() => void handleLogout()} />

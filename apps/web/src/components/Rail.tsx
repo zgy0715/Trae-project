@@ -5,6 +5,7 @@ import { AccountMenu } from "./AccountMenu";
 import { FlowMark } from "./Brand";
 import {
   CardIcon,
+  ChatIcon,
   HomeIcon,
   LibraryIcon,
   SearchIcon,
@@ -18,8 +19,9 @@ const NAV = [
   { to: "/videos", name: "library", label: "视频库", icon: VideoIcon },
   { to: "/knowledge", name: "knowledge", label: "知识库", icon: LibraryIcon },
   { to: "/cards", name: "cards", label: "卡片库", icon: CardIcon },
-  { to: "/search", name: "search", label: "字幕检索", icon: SearchIcon },
-  { to: "/jobs", name: "jobs", label: "解析队列", icon: TimelineIcon },
+  { to: "/search", name: "search", label: "搜索", icon: SearchIcon },
+  { to: "/conversations", name: "conversations", label: "对话", icon: ChatIcon },
+  { to: "/jobs", name: "jobs", label: "任务", icon: TimelineIcon },
   { to: "/settings", name: "settings", label: "设置", icon: SettingsIcon },
 ] as const;
 
@@ -32,6 +34,9 @@ function isActive(route: Route, name: string): boolean {
   }
   if (name === "knowledge") {
     return route.name === "knowledge" || route.name === "knowledge_detail";
+  }
+  if (name === "conversations") {
+    return route.name === "conversations" || route.name === "conversation";
   }
   return route.name === name;
 }

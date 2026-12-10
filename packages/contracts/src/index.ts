@@ -357,6 +357,47 @@ export interface QaResponse {
   suggested_topics: string[];
 }
 
+/** 对话历史：一个问答会话的范围与最后一条消息。 */
+export type QaThreadScopeType = "video" | "kb" | "kb_pair";
+
+export interface QaThreadScope {
+  type: QaThreadScopeType;
+  ids: string[];
+  /** 读取时按当前库/视频解析；范围已被删除时为“范围已不可用”。 */
+  label: string;
+}
+
+export interface QaThreadSummary {
+  id: string;
+  title: string;
+  scope: QaThreadScope;
+  message_count: number;
+  last_message_at: string;
+  created_at: string;
+}
+
+export interface QaThreadMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  citations: QaCitation[];
+  model: string | null;
+  created_at: string;
+}
+
+/** GET /qa/threads/{thread_id} */
+export interface QaThreadDetail {
+  thread: QaThreadSummary;
+  messages: QaThreadMessage[];
+}
+
+export interface QaThreadListResult {
+  items: QaThreadSummary[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export type GraphNodeType = "video" | "concept" | "card";
 export type GraphOrigin = "deterministic" | "proposed";
 

@@ -18,6 +18,8 @@ export type Route =
   | { name: "knowledge_detail"; id: string }
   | { name: "cards" }
   | { name: "search" }
+  | { name: "conversations" }
+  | { name: "conversation"; id: string }
   | { name: "jobs" }
   | { name: "settings" };
 
@@ -30,6 +32,9 @@ export function routeKey(route: Route): string {
   }
   if (route.name === "knowledge_detail") {
     return `knowledge:${route.id}`;
+  }
+  if (route.name === "conversation") {
+    return `conversation:${route.id}`;
   }
   return route.name;
 }
@@ -50,6 +55,13 @@ function parsePath(pathname: string): Route {
   }
   if (path === "/search") {
     return { name: "search" };
+  }
+  if (path === "/conversations") {
+    return { name: "conversations" };
+  }
+  const conversationMatch = /^\/conversations\/([^/]+)$/.exec(path);
+  if (conversationMatch?.[1]) {
+    return { name: "conversation", id: decodeURIComponent(conversationMatch[1]) };
   }
   if (path === "/jobs") {
     return { name: "jobs" };
@@ -88,6 +100,10 @@ function pageNameFor(route: Route): PageModuleName | null {
       return "cards";
     case "search":
       return "search";
+    case "conversations":
+      return "conversations";
+    case "conversation":
+      return "conversation";
     case "jobs":
       return "jobs";
     case "settings":

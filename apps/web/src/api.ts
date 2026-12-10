@@ -16,6 +16,8 @@ import type {
   LearningVideo,
   QaResponse,
   QaScope,
+  QaThreadDetail,
+  QaThreadListResult,
   VideoListResult,
   VideoProgress,
 } from "@knowflow/contracts";
@@ -367,6 +369,24 @@ export function askQuestion(
       thread_id: threadId ?? null,
     }),
   });
+}
+
+export function listQaThreads(params: { limit?: number; offset?: number } = {}) {
+  const search = new URLSearchParams();
+  if (params.limit !== undefined) {
+    search.set("limit", String(params.limit));
+  }
+  if (params.offset !== undefined) {
+    search.set("offset", String(params.offset));
+  }
+  const suffix = search.toString() ? `?${search.toString()}` : "";
+  return requestData<QaThreadListResult>(`/api/v1/qa/threads${suffix}`);
+}
+
+export function getQaThread(threadId: string) {
+  return requestData<QaThreadDetail>(
+    `/api/v1/qa/threads/${encodeURIComponent(threadId)}`,
+  );
 }
 
 export function getKnowledgeGraph(
