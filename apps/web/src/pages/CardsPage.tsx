@@ -6,7 +6,7 @@ import { getLearning, listVideos, patchCard } from "../api";
 import { ErrorBar } from "../components/Bars";
 import { Dialog } from "../components/Dialog";
 import { EvidenceDrawer } from "../components/EvidenceDrawer";
-import { MasonrySkeleton } from "../components/Skeleton";
+import { CardGroupsSkeleton } from "../components/Skeleton";
 import {
   DownloadIcon,
   EditIcon,
@@ -15,7 +15,7 @@ import {
   StarIcon,
 } from "../components/icons";
 import { downloadCardImage, type CardImageInput } from "../lib/card-image";
-import { errorMessage, formatRange, originalUrlAt } from "../lib/format";
+import { errorMessage, formatRange, originalUrlAt, partLabel } from "../lib/format";
 import { Link } from "../router";
 
 const TYPE_LABELS: Record<LearningCard["type"], string> = {
@@ -28,17 +28,6 @@ const TYPE_LABELS: Record<LearningCard["type"], string> = {
   opinion: "观点",
   context: "背景",
 };
-
-const TYPE_ORDER: LearningCard["type"][] = [
-  "fact",
-  "concept",
-  "method",
-  "pitfall",
-  "highlight",
-  "quote",
-  "opinion",
-  "context",
-];
 
 interface CardRow {
   card: LearningCard;
@@ -66,7 +55,7 @@ export function CardsPage() {
   const [rows, setRows] = useState<CardRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [type, setType] = useState<"all" | LearningCard["type"]>("all");
+  const [selectedVideo, setSelectedVideo] = useState<string>("all");
   const [starredOnly, setStarredOnly] = useState(false);
   const [drawerCard, setDrawerCard] = useState<LearningCard | null>(null);
   const [drawerVideo, setDrawerVideo] = useState<LearningVideo | null>(null);
@@ -163,18 +152,13 @@ export function CardsPage() {
     }
   };
 
-  const presentTypes = useMemo(() => {
-    const seen = new Set((rows ?? []).map((row) => row.card.type));
-    return TYPE_ORDER.filter((item) => seen.has(item));
-  }, [rows]);
-
-  const visible = useMemo(() => {
+  const filteredRows = useMemo(() => {
     const keyword = query.trim().toLowerCase();
     return (rows ?? []).filter((row) => {
-      if (type !== "all" && row.card.type !== type) {
+      if (starredOnly && !row.card.starred) {
         return false;
       }
-      if (starredOnly && !row.card.starred) {
+      if (selectedVideo !== "all" && row.video.id !== selectedVideo) {
         return false;
       }
       if (!keyword) {
@@ -185,7 +169,57 @@ export function CardsPage() {
       }`.toLowerCase();
       return text.includes(keyword);
     });
-  }, [rows, type, starredOnly, query]);
+  }, [rows, starredOnly, selectedVideo, query]);
+
+  const videoTabs = useMemo(() => {
+    const map = new Map<
+      string,
+      { id: string; title: string; partNumber: number | null; count: number }
+    >();
+    for (const row of rows ?? []) {
+      const bucket = map.get(row.video.id);
+      if (bucket) {
+        bucket.count += 1;
+      } else {
+        map.set(row.video.id, {
+          id: row.video.id,
+          title: row.video.title,
+          partNumber: row.video.part_number,
+          count: 1,
+        });
+      }
+    }
+    return [...map.values()];
+  }, [rows]);
+
+  // 同名分 P 在筛选条里只显示标题会无法区分，重复时补上「第 N P」。
+  const duplicatedTitles = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const tab of videoTabs) {
+      counts.set(tab.title, (counts.get(tab.title) ?? 0) + 1);
+    }
+    return new Set(
+      [...counts.entries()].filter(([, count]) => count > 1).map(([title]) => title),
+    );
+  }, [videoTabs]);
+
+  const chipText = (video: { title: string; partNumber: number | null }): string =>
+    duplicatedTitles.has(video.title) && video.partNumber !== null
+      ? `${video.title} · ${partLabel(video.partNumber)}`
+      : video.title;
+
+  const groups = useMemo(() => {
+    const map = new Map<string, { video: LearningVideo; cards: LearningCard[] }>();
+    for (const row of filteredRows) {
+      const bucket = map.get(row.video.id);
+      if (bucket) {
+        bucket.cards.push(row.card);
+      } else {
+        map.set(row.video.id, { video: row.video, cards: [row.card] });
+      }
+    }
+    return [...map.entries()].map(([videoId, value]) => ({ videoId, ...value }));
+  }, [filteredRows]);
 
   const stats = useMemo(() => {
     const all = rows ?? [];
@@ -195,6 +229,80 @@ export function CardsPage() {
       videos: new Set(all.map((row) => row.video.id)).size,
     };
   }, [rows]);
+
+  const renderCard = (row: CardRow) => {
+    const first = row.card.evidence[0];
+    return (
+      <article className={`note-card is-${row.card.type}`} key={row.card.id}>
+        <header className="note-head">
+          <span className={`card-type is-${row.card.type}`}>
+            {TYPE_LABELS[row.card.type]}
+          </span>
+          <span className="spacer" />
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="编辑卡片"
+            onClick={() => openEdit(row)}
+          >
+            <EditIcon />
+          </button>
+          <button
+            type="button"
+            className={`icon-btn${row.card.starred ? " is-on" : ""}`}
+            aria-label={row.card.starred ? "取消收藏" : "收藏"}
+            aria-pressed={row.card.starred}
+            onClick={() => void toggleStar(row)}
+          >
+            <StarIcon filled={row.card.starred} />
+          </button>
+        </header>
+
+        <h3 className="note-title">{row.card.user_title ?? row.card.title}</h3>
+        <p className="note-text">{row.card.user_explanation ?? row.card.explanation}</p>
+
+        <footer className="note-foot">
+          {first && (
+            <a
+              className="evidence-chip"
+              href={originalUrlAt(row.video.original_url, first.start_seconds)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <ExternalIcon />
+              {formatRange(first.start_seconds, first.end_seconds)}
+            </a>
+          )}
+          <button
+            type="button"
+            className="btn btn-quiet btn-sm"
+            onClick={() => {
+              setDrawerCard(row.card);
+              setDrawerVideo(row.video);
+              setDrawerOpen(true);
+            }}
+          >
+            全部证据
+          </button>
+          <button
+            type="button"
+            className="btn btn-quiet btn-sm"
+            onClick={() =>
+              void downloadCardImage(
+                imageInput(row),
+                row.card.user_title ?? row.card.title,
+              ).catch(() => {
+                window.alert("生成卡片图失败，请刷新后重试。");
+              })
+            }
+          >
+            <DownloadIcon />
+            存为图片
+          </button>
+        </footer>
+      </article>
+    );
+  };
 
   return (
     <div>
@@ -214,7 +322,7 @@ export function CardsPage() {
           </label>
         </div>
         <p className="lede">
-          所有视频解析出来的要点卡片都在这里，按类型和收藏筛选，点时间回到原视频。
+          按视频分组，一个视频的卡片放在一起；点时间回到原视频的那一句。
         </p>
       </header>
 
@@ -233,20 +341,29 @@ export function CardsPage() {
       )}
 
       <div className="filter-bar">
-        <div className="segmented" role="tablist" aria-label="按类型筛选">
-          {[{ id: "all" as const, label: "全部" }, ...presentTypes.map((item) => ({
-            id: item,
-            label: TYPE_LABELS[item],
-          }))].map((item) => (
+        <div className="segmented" role="tablist" aria-label="按视频筛选">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={selectedVideo === "all"}
+            className={selectedVideo === "all" ? "is-active" : undefined}
+            onClick={() => setSelectedVideo("all")}
+          >
+            全部视频
+            <span className="n">{rows?.length ?? 0}</span>
+          </button>
+          {videoTabs.map((video) => (
             <button
-              key={item.id}
+              key={video.id}
               type="button"
               role="tab"
-              aria-selected={type === item.id}
-              className={type === item.id ? "is-active" : undefined}
-              onClick={() => setType(item.id)}
+              aria-selected={selectedVideo === video.id}
+              className={selectedVideo === video.id ? "is-active" : undefined}
+              title={video.title}
+              onClick={() => setSelectedVideo(video.id)}
             >
-              {item.label}
+              <span className="chip-label">{chipText(video)}</span>
+              <span className="n">{video.count}</span>
             </button>
           ))}
         </div>
@@ -260,13 +377,13 @@ export function CardsPage() {
         </button>
         <span className="spacer" />
         <span className="inline-note">
-          显示 {visible.length} / {rows?.length ?? 0}
+          显示 {filteredRows.length} / {rows?.length ?? 0}
         </span>
       </div>
 
       <ErrorBar message={error} onDismiss={() => setError(null)} />
 
-      {rows === null && <MasonrySkeleton />}
+      {rows === null && <CardGroupsSkeleton />}
 
       {rows !== null && rows.length === 0 && (
         <div className="empty">
@@ -278,94 +395,36 @@ export function CardsPage() {
         </div>
       )}
 
-      {rows !== null && rows.length > 0 && visible.length === 0 && (
+      {rows !== null && rows.length > 0 && filteredRows.length === 0 && (
         <div className="empty">
           <h2>没有匹配的卡片</h2>
           <p>换一个关键词，或者取消筛选条件。</p>
         </div>
       )}
 
-      {visible.length > 0 && (
-        <div className="masonry">
-          {visible.map((row) => {
-            const first = row.card.evidence[0];
-            return (
-              <article className={`note-card is-${row.card.type}`} key={row.card.id}>
-                <header className="note-head">
-                  <span className={`card-type is-${row.card.type}`}>
-                    {TYPE_LABELS[row.card.type]}
-                  </span>
-                  <span className="spacer" />
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label="编辑卡片"
-                    onClick={() => openEdit(row)}
-                  >
-                    <EditIcon />
-                  </button>
-                  <button
-                    type="button"
-                    className={`icon-btn${row.card.starred ? " is-on" : ""}`}
-                    aria-label={row.card.starred ? "取消收藏" : "收藏"}
-                    aria-pressed={row.card.starred}
-                    onClick={() => void toggleStar(row)}
-                  >
-                    <StarIcon filled={row.card.starred} />
-                  </button>
-                </header>
-
-                <h3 className="note-title">{row.card.user_title ?? row.card.title}</h3>
-                <p className="note-text">{row.card.user_explanation ?? row.card.explanation}</p>
-
-                <footer className="note-foot">
-                  {first && (
-                    <a
-                      className="evidence-chip"
-                      href={originalUrlAt(row.video.original_url, first.start_seconds)}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <ExternalIcon />
-                      {formatRange(first.start_seconds, first.end_seconds)}
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    className="btn btn-quiet btn-sm"
-                    onClick={() => {
-                      setDrawerCard(row.card);
-                      setDrawerVideo(row.video);
-                      setDrawerOpen(true);
-                    }}
-                  >
-                    全部证据
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-quiet btn-sm"
-                    onClick={() =>
-                      void downloadCardImage(
-                        imageInput(row),
-                        row.card.user_title ?? row.card.title,
-                      ).catch(() => {
-                        window.alert("生成卡片图失败，请刷新后重试。");
-                      })
-                    }
-                  >
-                    <DownloadIcon />
-                    存为图片
-                  </button>
-                </footer>
-
-                <Link className="note-source" to={`/videos/${row.video.id}`} title={row.video.title}>
-                  {row.video.title}
-                </Link>
-              </article>
-            );
-          })}
-        </div>
-      )}
+      {groups.map((group) => (
+        <section className="card-group" key={group.videoId}>
+          <header className="card-group-head">
+            <Link
+              className="card-group-title"
+              to={`/videos/${group.videoId}`}
+              title={group.video.title}
+            >
+              {group.video.title}
+            </Link>
+            <span className="card-group-count">{group.cards.length} 张卡片</span>
+            {group.video.part_number !== null && (
+              <span className="card-group-part">{partLabel(group.video.part_number)}</span>
+            )}
+            <Link className="card-group-link" to={`/videos/${group.videoId}`}>
+              打开视频 →
+            </Link>
+          </header>
+          <div className="card-group-grid">
+            {group.cards.map((card) => renderCard({ card, video: group.video }))}
+          </div>
+        </section>
+      ))}
 
       <EvidenceDrawer
         card={drawerCard}

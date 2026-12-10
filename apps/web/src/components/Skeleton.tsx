@@ -31,18 +31,27 @@ export function BentoGridSkeleton() {
   );
 }
 
-export function MasonrySkeleton() {
+export function CardGroupsSkeleton() {
   return (
-    <div className="masonry" aria-busy="true">
-      {[0, 1, 2, 3, 4, 5].map((index) => (
-        <div className="note-card" key={index}>
-          <SkeletonBlock className="sk-line is-sm" />
-          <SkeletonBlock className="sk-line is-lg" />
-          <SkeletonBlock className="sk-line" />
-          <SkeletonBlock className="sk-line is-short" />
+    <>
+      {[0, 1, 2].map((group) => (
+        <div className="card-group" key={group} aria-busy="true">
+          <div className="card-group-head">
+            <SkeletonBlock className="sk-line is-lg" />
+          </div>
+          <div className="card-group-grid">
+            {[0, 1, 2].map((card) => (
+              <div className="note-card" key={card}>
+                <SkeletonBlock className="sk-line is-sm" />
+                <SkeletonBlock className="sk-line is-lg" />
+                <SkeletonBlock className="sk-line" />
+                <SkeletonBlock className="sk-line is-short" />
+              </div>
+            ))}
+          </div>
         </div>
       ))}
-    </div>
+    </>
   );
 }
 

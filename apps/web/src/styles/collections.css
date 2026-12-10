@@ -56,6 +56,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 视频标题很长时截断 chip，避免吸顶条被单条撑爆 */
+.filter-bar .chip-label {
+  display: inline-block;
+  overflow: hidden;
+  max-width: 12rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .filter-bar .segmented button.is-active .n {
   color: var(--ink-2);
 }
@@ -399,16 +408,58 @@
   pointer-events: none;
 }
 
-/* ---------- 卡片库：瀑布流 ---------- */
+/* ---------- 卡片库：按视频分组 ---------- */
 
-.masonry {
-  column-count: 3;
-  column-gap: 1.25rem;
+.card-group {
+  display: grid;
+  gap: 0.85rem;
+  margin-bottom: 2.25rem;
 }
 
-.masonry > * {
-  break-inside: avoid;
-  margin-bottom: 1.25rem;
+.card-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.card-group-title {
+  overflow: hidden;
+  max-width: min(100%, 46rem);
+  font-weight: 600;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-group-title:hover {
+  color: var(--accent-ink);
+}
+
+.card-group-count {
+  font-size: var(--text-sm);
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.card-group-part {
+  font-size: var(--text-sm);
+  color: var(--faint);
+}
+
+.card-group-link {
+  margin-left: auto;
+  font-size: var(--text-sm);
+  color: var(--accent-ink);
+}
+
+.card-group-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+  gap: 1rem;
+  align-items: start;
 }
 
 .note-card {
@@ -486,18 +537,6 @@
   align-items: center;
   gap: 0.35rem;
   margin-top: 0.15rem;
-}
-
-.note-source {
-  overflow: hidden;
-  font-size: var(--text-sm);
-  color: var(--faint);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.note-source:hover {
-  color: var(--accent-ink);
 }
 
 /* ---------- 解析队列：四列看板 ---------- */
@@ -817,10 +856,6 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .masonry {
-    column-count: 2;
-  }
-
   .board {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -876,8 +911,8 @@
     grid-column: span 1;
   }
 
-  .masonry {
-    column-count: 1;
+  .card-group-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* 手机端筛选 chip 已带数量，隐藏「显示 X / Y」避免单独占一行 */
