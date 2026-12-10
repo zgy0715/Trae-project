@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { VideoListItem } from "@knowflow/contracts";
 
-import { createAnalysis, listVideos } from "../api";
+import { createAnalysis, getWatchlist, listVideos } from "../api";
 import { ErrorBar } from "../components/Bars";
 import { SearchIcon } from "../components/icons";
 import { LibrarySkeleton } from "../components/Skeleton";
@@ -10,10 +10,11 @@ import { errorMessage, formatClock, newIdempotencyKey, partLabel } from "../lib/
 import { useVisibleInterval } from "../lib/use-visible-interval";
 import { Link, navigate } from "../router";
 
-type Filter = "all" | "done" | "running" | "failed" | "no_subtitle";
+type Filter = "all" | "done" | "running" | "failed" | "no_subtitle" | "watchlist";
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "全部" },
+  { id: "watchlist", label: "待看" },
   { id: "done", label: "已解析" },
   { id: "running", label: "进行中" },
   { id: "failed", label: "失败" },
@@ -153,6 +154,7 @@ export function LibraryPage() {
   });
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [watchlistIds, setWatchlistIds] = useState<Set<string> | null>(null);
   const sequence = useRef(0);
 
   useEffect(() => {
@@ -191,6 +193,24 @@ export function LibraryPage() {
   const hasActiveJob = (videos ?? []).some((video) => video.active_job !== null);
   useVisibleInterval(() => void refresh(), 2500, hasActiveJob);
 
+  useEffect(() => {
+    let cancelled = false;
+    getWatchlist()
+      .then((data) => {
+        if (!cancelled) {
+          setWatchlistIds(new Set(data.items.map((item) => item.id)));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setWatchlistIds(new Set());
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const handleStart = async (video: VideoListItem) => {
     setBusyId(video.id);
     setError(null);
@@ -205,7 +225,15 @@ export function LibraryPage() {
   };
 
   const all = videos ?? [];
-  const visible = useMemo(() => all.filter((video) => matches(video, filter)), [all, filter]);
+  const visible = useMemo(
+    () =>
+      all.filter((video) =>
+        filter === "watchlist"
+          ? (watchlistIds?.has(video.id) ?? false)
+          : matches(video, filter),
+      ),
+    [all, filter, watchlistIds],
+  );
 
   const stats = useMemo(() => {
     const done = all.filter((video) => video.analysis_status === "succeeded").length;

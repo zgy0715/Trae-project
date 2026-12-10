@@ -23,6 +23,7 @@ from .entities import (
     utcnow,
 )
 from .progress import VideoProgress
+from .watchlist import WatchlistItem
 
 __all__ = [
     "Analysis",
@@ -46,6 +47,7 @@ __all__ = [
     "UserSession",
     "Video",
     "VideoProgress",
+    "WatchlistItem",
     "new_uuid",
     "utcnow",
 ]

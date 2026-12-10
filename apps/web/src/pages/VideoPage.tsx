@@ -16,9 +16,12 @@ import {
   addVideoToKnowledgeBase,
   getKnowledgeBase,
   createAnalysis,
+  addToWatchlist,
   getJob,
   getLearning,
   getVideoProgress,
+  getWatchlist,
+  removeFromWatchlist,
   listKnowledgeBases,
   listTranscripts,
   listVideos,
@@ -325,6 +328,9 @@ export function VideoPage({ videoId }: VideoPageProps) {
   const [learning, setLearning] = useState<LearningResult | null>(null);
   const [tracks, setTracks] = useState<SubtitleTrackInfo[] | null>(null);
   const [progress, setProgress] = useState<VideoProgress | null>(null);
+  const [watching, setWatching] = useState(false);
+  const [watchBusy, setWatchBusy] = useState(false);
+  const [watchError, setWatchError] = useState<string | null>(null);
   const [job, setJob] = useState<JobInfo | null>(null);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [listStatus, setListStatus] = useState<AnalysisStatus | null>(null);
@@ -367,6 +373,9 @@ export function VideoPage({ videoId }: VideoPageProps) {
       void getVideoProgress(videoId)
         .then(setProgress)
         .catch(() => setProgress(null));
+      void getWatchlist()
+        .then((data) => setWatching(data.items.some((item) => item.id === videoId)))
+        .catch(() => setWatching(false));
 
       try {
         const list = await listVideos({ limit: 100 });
@@ -767,6 +776,23 @@ export function VideoPage({ videoId }: VideoPageProps) {
       void startAnalysis();
     }
   };
+  const toggleWatch = async () => {
+    setWatchBusy(true);
+    setWatchError(null);
+    try {
+      if (watching) {
+        await removeFromWatchlist(videoId);
+        setWatching(false);
+      } else {
+        await addToWatchlist(videoId);
+        setWatching(true);
+      }
+    } catch (caught) {
+      setWatchError(errorMessage(caught));
+    } finally {
+      setWatchBusy(false);
+    }
+  };
   const openKbPanel = () => {
     setKbMenuOpen(true);
     const panel = document.getElementById("kb-panel");
@@ -792,8 +818,18 @@ export function VideoPage({ videoId }: VideoPageProps) {
           <h1 className="h1 is-clamp-2" title={learning.video.title}>
             {learning.video.title}
           </h1>
-          {learning.analysis && (
-            <div className="row">
+          <div className="row">
+            <button
+              type="button"
+              className={`btn btn-sm ${watching ? "btn-ghost" : ""}`}
+              aria-pressed={watching}
+              onClick={() => void toggleWatch()}
+              disabled={watchBusy}
+            >
+              {watchBusy ? "处理中" : watching ? "已在待看" : "加入待看"}
+            </button>
+            {learning.analysis && (
+              <>
               {memberships.length === 0 && (
                 <button
                   type="button"
@@ -845,8 +881,9 @@ export function VideoPage({ videoId }: VideoPageProps) {
                   </div>
                 )}
               </div>
-            </div>
-          )}
+              </>
+            )}
+          </div>
         </div>
 
         <div className="meta-row">
@@ -884,6 +921,7 @@ export function VideoPage({ videoId }: VideoPageProps) {
         )}
       </header>
 
+      <ErrorBar message={watchError} onDismiss={() => setWatchError(null)} />
       <ErrorBar message={kbError} onDismiss={() => setKbError(null)} />
       <NoticeBar message={kbNotice} onDismiss={() => setKbNotice(null)} />
       <ErrorBar message={actionError} onDismiss={() => setActionError(null)} />

@@ -270,6 +270,22 @@ export interface ContinueListResult {
   total: number;
 }
 
+/** 待看清单：想稍后看的视频。 */
+export interface WatchlistItem extends VideoListItem {
+  added_at: string;
+}
+
+export interface WatchlistResult {
+  items: WatchlistItem[];
+  total: number;
+}
+
+export interface WatchlistStatus {
+  video_id: string;
+  watching: boolean;
+  added_at: string | null;
+}
+
 /** POST /videos/{video_id}/analyses 响应 */
 export interface AnalysisCreateResult {
   job_id: string;

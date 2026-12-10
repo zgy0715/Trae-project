@@ -20,6 +20,8 @@ import type {
   QaThreadListResult,
   VideoListResult,
   VideoProgress,
+  WatchlistResult,
+  WatchlistStatus,
 } from "@knowflow/contracts";
 
 export interface WebUser {
@@ -245,6 +247,24 @@ export function listContinue(limit = 5) {
 export function getVideoProgress(videoId: string) {
   return requestData<VideoProgress | null>(
     `/api/v1/videos/${encodeURIComponent(videoId)}/progress`,
+  );
+}
+
+export function getWatchlist() {
+  return requestData<WatchlistResult>("/api/v1/watchlist");
+}
+
+export function addToWatchlist(videoId: string) {
+  return requestData<WatchlistStatus>(
+    `/api/v1/videos/${encodeURIComponent(videoId)}/watchlist`,
+    { method: "PUT" },
+  );
+}
+
+export function removeFromWatchlist(videoId: string) {
+  return requestData<{ video_id: string; watching: boolean; removed: boolean }>(
+    `/api/v1/videos/${encodeURIComponent(videoId)}/watchlist`,
+    { method: "DELETE" },
   );
 }
 

@@ -25,6 +25,7 @@ from .api.progress import router as progress_router
 from .api.qa import router as qa_router
 from .api.responses import error_response
 from .api.videos import router as videos_router
+from .api.watchlist import router as watchlist_router
 from .core.config import Settings
 from .core.errors import ApiError
 from .db import create_db_engine, create_session_factory
@@ -119,6 +120,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(extension_router, prefix="/api/v1")
     app.include_router(videos_router, prefix="/api/v1")
     app.include_router(progress_router, prefix="/api/v1")
+    app.include_router(watchlist_router, prefix="/api/v1")
     app.include_router(analyses_router, prefix="/api/v1")
     app.include_router(cards_router, prefix="/api/v1")
     app.include_router(knowledge_router, prefix="/api/v1")
