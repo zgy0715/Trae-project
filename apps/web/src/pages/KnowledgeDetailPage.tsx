@@ -370,6 +370,7 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
         kbId={kb.id}
         onNodeSelect={handleGraphNode}
         onEdgeSelect={handleGraphEdge}
+        onCardEvidence={(cardId) => void openGraphEvidence(cardId)}
       />
       {graphNotice && (
         <p className="inline-note" role="status" style={{ marginTop: "0.5rem" }}>

@@ -551,57 +551,6 @@ details.panel {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- 图谱 ---------- */
-
-.graph-shell {
-  border-radius: 1rem;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  padding: 0.75rem;
-  overflow: hidden;
-}
-
-.graph-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.6rem;
-}
-
-.graph-canvas {
-  width: 100%;
-  height: clamp(20rem, 42vh, 28rem);
-  overflow: hidden;
-  border-radius: 0.75rem;
-  background:
-    radial-gradient(circle at 50% 45%, rgba(201, 100, 66, 0.06), transparent 60%),
-    var(--surface-2);
-}
-
-.graph-canvas > svg {
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-}
-
-.graph-node {
-  cursor: pointer;
-  transition: opacity var(--dur-2) var(--ease);
-}
-
-.graph-node.is-dimmed {
-  opacity: 0.25;
-}
-
-.graph-edge {
-  transition: opacity var(--dur-2) var(--ease);
-}
-
-.graph-canvas.has-focus .graph-edge {
-  opacity: 0.3;
-}
-
 /* ---------- 加入视频弹窗 ---------- */
 
 .check-list {
@@ -1024,15 +973,6 @@ details.panel {
     justify-content: flex-start;
   }
 
-  .graph-canvas {
-    height: 20rem;
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
-
-  .graph-canvas > svg {
-    min-width: 40rem;
-  }
 }
 
 @media (max-width: 22rem) {

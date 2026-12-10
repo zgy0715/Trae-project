@@ -6,6 +6,7 @@ import { getKnowledgeGraph } from "../api";
 import { errorMessage } from "../lib/format";
 import { ErrorBar } from "./Bars";
 import { GraphCanvas, useCenteredGraphViewport } from "./GraphCanvas";
+import { GraphNodePanel } from "./GraphNodePanel";
 import { SearchIcon } from "./icons";
 import { SkeletonBlock } from "./Skeleton";
 
@@ -13,9 +14,15 @@ interface KnowledgeGraphProps {
   kbId: string;
   onNodeSelect: (node: GraphNode) => void;
   onEdgeSelect: (edge: GraphEdge) => void;
+  onCardEvidence?: (cardId: string) => void;
 }
 
-export function KnowledgeGraph({ kbId, onNodeSelect, onEdgeSelect }: KnowledgeGraphProps) {
+export function KnowledgeGraph({
+  kbId,
+  onNodeSelect,
+  onEdgeSelect,
+  onCardEvidence,
+}: KnowledgeGraphProps) {
   const [data, setData] = useState<GraphResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -23,6 +30,7 @@ export function KnowledgeGraph({ kbId, onNodeSelect, onEdgeSelect }: KnowledgeGr
   const [limit, setLimit] = useState(60);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [selected, setSelected] = useState<GraphNode | null>(null);
   const canvasRef = useCenteredGraphViewport(data);
 
   useEffect(() => {
@@ -59,6 +67,12 @@ export function KnowledgeGraph({ kbId, onNodeSelect, onEdgeSelect }: KnowledgeGr
       active = false;
     };
   }, [kbId, expanded, debouncedQuery, limit]);
+
+  useEffect(() => {
+    setSelected((current) =>
+      current && data?.nodes.some((node) => node.id === current.id) ? current : null,
+    );
+  }, [data]);
 
   const videoCount = data?.nodes.filter((node) => node.type === "video").length ?? 0;
 
@@ -115,12 +129,50 @@ export function KnowledgeGraph({ kbId, onNodeSelect, onEdgeSelect }: KnowledgeGr
 
       {!loading && data && data.nodes.length > 0 && (
         <>
-          <div className="graph-canvas" ref={canvasRef}>
-            <GraphCanvas data={data} onNodeSelect={onNodeSelect} onEdgeSelect={onEdgeSelect} />
+          <div className="graph-legend" aria-label="图谱图例">
+            <span className="graph-legend-item">
+              <i className="graph-legend-node is-video" /> 视频
+            </span>
+            <span className="graph-legend-item">
+              <i className="graph-legend-node is-concept" /> 概念
+            </span>
+            <span className="graph-legend-item">
+              <i className="graph-legend-node is-card" /> 要点卡片
+            </span>
+            <span className="graph-legend-spacer" />
+            <span className="graph-legend-item">
+              <i className="graph-legend-line is-solid" /> 提到 / 证据
+            </span>
+            <span className="graph-legend-item">
+              <i className="graph-legend-line is-dashed" /> 相关
+            </span>
+          </div>
+          <div className={`graph-stage${selected ? " has-panel" : ""}`}>
+            <div className="graph-canvas" ref={canvasRef}>
+              <GraphCanvas
+                data={data}
+                onNodeSelect={(node) => setSelected(node)}
+                onEdgeSelect={onEdgeSelect}
+                selectedId={selected?.id}
+              />
+            </div>
+            {selected && (
+              <GraphNodePanel
+                node={selected}
+                onClose={() => setSelected(null)}
+                onShowEvidence={(cardId) => {
+                  if (onCardEvidence) {
+                    onCardEvidence(cardId);
+                  } else {
+                    onNodeSelect(selected);
+                  }
+                }}
+              />
+            )}
           </div>
           <div className="graph-toolbar" style={{ borderTop: "1px solid var(--line)", borderBottom: 0 }}>
             <span className="inline-note">
-              点节点或连线查看它背后的卡片证据。
+              点节点查看卡片证据；悬停节点可聚焦一跳关系。
               {videoCount === 1 ? " 现在只有一个视频，加入更多视频后同一概念会在这里聚合。" : ""}
             </span>
             <span className="spacer" />
