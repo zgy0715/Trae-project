@@ -32,7 +32,7 @@ import {
 import { ErrorBar, NoticeBar } from "../components/Bars";
 import { Dialog } from "../components/Dialog";
 import { EvidenceDrawer } from "../components/EvidenceDrawer";
-import { QaPanel } from "../components/QaPanel";
+import { QaWorkbench } from "../components/QaWorkbench";
 import { DetailSkeleton } from "../components/Skeleton";
 import {
   ChevronIcon,
@@ -1168,7 +1168,11 @@ export function VideoPage({ videoId }: VideoPageProps) {
             )}
 
             <section className="block" id="qa">
-              <QaPanel scope={{ type: "video", ids: [videoId] }} title="问这个视频" />
+              <QaWorkbench
+                scope={{ type: "video", ids: [videoId] }}
+                title="问这个视频"
+                layout="stacked"
+              />
             </section>
           </div>
 

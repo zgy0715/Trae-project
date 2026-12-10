@@ -2,15 +2,23 @@ import type { ReactNode } from "react";
 
 import type { QaCitation, QaResponse } from "@knowflow/contracts";
 
+import { evidenceId } from "../lib/evidence";
+
 interface AnswerCardProps {
   response: QaResponse;
   onCitation: (citation: QaCitation) => void;
+  /** 有独立证据栏时可以关掉正文下方的引用列表，避免重复。 */
+  showCitationList?: boolean;
 }
 
 const MARKER = /\[(\d+)\]/g;
 
-/** 助手回答：正文里的 [n] 变成可点的上标，没有内联标记的引用列在下方。 */
-export function AnswerCard({ response, onCitation }: AnswerCardProps) {
+/** 助手回答：正文里的 [n] 变成 E01 证据编号，没有内联标记的引用列在下方。 */
+export function AnswerCard({
+  response,
+  onCitation,
+  showCitationList = true,
+}: AnswerCardProps) {
   const byIndex = new Map(response.citations.map((citation) => [citation.index, citation]));
   const used = new Set<number>();
 
@@ -30,10 +38,10 @@ export function AnswerCard({ response, onCitation }: AnswerCardProps) {
           key={`cite-${start}`}
           type="button"
           className="qa-cite-index"
-          aria-label={`查看引用 ${index}：${citation.video_title}`}
+          aria-label={`查看证据 ${evidenceId(index)}：${citation.video_title}`}
           onClick={() => onCitation(citation)}
         >
-          {index}
+          {evidenceId(index)}
         </button>,
       );
     } else {
@@ -50,7 +58,7 @@ export function AnswerCard({ response, onCitation }: AnswerCardProps) {
   return (
     <div className={`qa-answer${response.refused ? " is-refused" : ""}`}>
       <p className="answer-text">{parts}</p>
-      {rest.length > 0 && (
+      {showCitationList && rest.length > 0 && (
         <div className="qa-suggest">
           {rest.map((citation) => (
             <button
@@ -59,7 +67,7 @@ export function AnswerCard({ response, onCitation }: AnswerCardProps) {
               className="tag"
               onClick={() => onCitation(citation)}
             >
-              [{citation.index}] {citation.video_title}
+              {evidenceId(citation.index)} · {citation.video_title}
             </button>
           ))}
         </div>

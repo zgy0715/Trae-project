@@ -95,7 +95,7 @@
   display: inline-grid;
   vertical-align: 0.15em;
   margin: 0 2px;
-  width: 1.15rem;
+  min-width: 2.1rem;
   height: 1.15rem;
 }
 

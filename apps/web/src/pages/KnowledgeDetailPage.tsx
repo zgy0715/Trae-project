@@ -24,7 +24,7 @@ import { CrossKbPanel } from "../components/CrossKbPanel";
 import { Dialog } from "../components/Dialog";
 import { EvidenceDrawer } from "../components/EvidenceDrawer";
 import { KnowledgeGraph } from "../components/KnowledgeGraph";
-import { QaPanel } from "../components/QaPanel";
+import { QaWorkbench } from "../components/QaWorkbench";
 import { SkeletonBlock } from "../components/Skeleton";
 import {
   ChevronIcon,
@@ -462,7 +462,7 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
       </section>
 
       <section className="block" id="kb-qa">
-        <QaPanel
+        <QaWorkbench
           scope={{ type: "kb", ids: [kb.id] }}
           title="问这个知识库"
           examples={[

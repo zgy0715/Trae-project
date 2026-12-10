@@ -602,41 +602,6 @@ details.panel {
   opacity: 0.3;
 }
 
-/* ---------- 问答 ---------- */
-
-.qa {
-  display: grid;
-  gap: 0.85rem;
-}
-
-.qa-suggest {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.qa-form {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.qa-form .input {
-  flex: 1;
-}
-
-.qa-thread {
-  display: grid;
-  gap: 1rem;
-  margin-top: 0.5rem;
-}
-
-.qa-answer {
-  display: grid;
-  gap: 0.6rem;
-  padding-left: 1rem;
-  border-left: 2px solid var(--accent);
-}
-
 /* ---------- 加入视频弹窗 ---------- */
 
 .check-list {
@@ -676,8 +641,56 @@ details.panel {
   display: grid;
   gap: var(--space-4);
   width: 100%;
-  max-width: 48rem;
+  max-width: 76rem;
   margin-inline: auto;
+}
+
+.conversation-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  gap: clamp(1.25rem, 2.4vw, 2.25rem);
+  align-items: start;
+}
+
+.thread-evidence {
+  position: sticky;
+  top: 4.5rem;
+}
+
+.thread-turn.is-evidence-active .thread-bubble {
+  border-color: var(--accent-line);
+}
+
+.thread-turn-cites {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.thread-cite-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.6rem;
+  padding: 0 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-xs);
+  background: var(--surface);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.thread-cite-chip:hover,
+.thread-cite-chip.is-active {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.thread-evidence-link {
+  margin-left: auto;
+  color: var(--accent-ink);
+  font-size: var(--text-sm);
 }
 
 .thread-turns {
@@ -740,31 +753,6 @@ details.panel {
   position: sticky;
   bottom: var(--space-3);
   background: var(--bg);
-}
-
-.qa-answer.is-refused {
-  border-left-color: var(--warn);
-}
-
-.qa-cite {
-  display: grid;
-  gap: 0.25rem;
-  padding: 0.6rem 0.75rem;
-  border-radius: 0.6rem;
-  background: var(--surface-2);
-  font-size: var(--text-sm);
-}
-
-.qa-cite-index {
-  display: inline-grid;
-  place-items: center;
-  width: 1.15rem;
-  height: 1.15rem;
-  border-radius: 50%;
-  background: var(--ink);
-  color: var(--bg);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- 设置 ---------- */
@@ -994,6 +982,24 @@ details.panel {
   .setting-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.6rem;
+  }
+}
+
+@media (max-width: 68rem) {
+  .qa-workbench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .qa-rail-wrap {
+    position: static;
+  }
+
+  .conversation-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .thread-evidence {
+    position: static;
   }
 }
 

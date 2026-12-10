@@ -1,48 +1,76 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
-import type { QaThreadDetail, QaThreadMessage } from "@knowflow/contracts";
+import type { QaCitation, QaThreadDetail, QaThreadMessage } from "@knowflow/contracts";
 
 import { askQuestion, getQaThread } from "../api";
 import { ErrorBar } from "../components/Bars";
+import { EvidenceRail } from "../components/EvidenceRail";
 import { ArrowIcon, ChevronIcon } from "../components/icons";
-import { errorMessage, formatDateTime, formatRange } from "../lib/format";
+import { evidenceId } from "../lib/evidence";
+import { errorMessage, formatDateTime } from "../lib/format";
 import { Link } from "../router";
 
 interface ConversationPageProps {
   threadId: string;
 }
 
-function MessageTurn({ message }: { message: QaThreadMessage }) {
+interface MessageTurnProps {
+  message: QaThreadMessage;
+  turnIndex: number;
+  active: boolean;
+  onCitation: (message: QaThreadMessage, citation: QaCitation) => void;
+  onShowEvidence: (message: QaThreadMessage) => void;
+}
+
+function MessageTurn({
+  message,
+  turnIndex,
+  active,
+  onCitation,
+  onShowEvidence,
+}: MessageTurnProps) {
   const isUser = message.role === "user";
   return (
-    <article className={`thread-turn${isUser ? " is-user" : ""}`}>
+    <article className={`thread-turn${isUser ? " is-user" : ""}${active ? " is-evidence-active" : ""}`}>
       <div className="thread-role">
         {isUser ? "你" : "KnowFlow"}
+        {!isUser && <span className="qa-turn-index">第 {turnIndex} 轮</span>}
         {message.model && <span className="muted"> · {message.model}</span>}
         <span className="muted"> · {formatDateTime(message.created_at)}</span>
       </div>
       <div className="thread-bubble">
         <p className="answer-text">{message.content}</p>
-        {!isUser && message.citations.length > 0 && (
-          <ol className="thread-citations">
-            {message.citations.map((citation) => (
-              <li key={`${message.id}-${citation.segment_id}`}>
-                <div className="qa-cite">
-                  <span className="qa-cite-index">{citation.index}</span>
-                  <Link
-                    to={`/videos/${citation.video_id}?t=${Math.floor(citation.start_seconds)}`}
-                  >
-                    {citation.video_title}
-                  </Link>
-                  <span className="mono muted">
-                    P{citation.part_key} ·{" "}
-                    {formatRange(citation.start_seconds, citation.end_seconds)}
-                  </span>
-                </div>
-                <p className="inline-note">{citation.text}</p>
-              </li>
+        {!isUser && (
+          <div className="thread-turn-cites">
+            {message.citations.slice(0, 6).map((citation) => (
+              <button
+                key={`${message.id}-${citation.segment_id}`}
+                type="button"
+                className="thread-cite-chip mono"
+                onClick={() => onCitation(message, citation)}
+              >
+                {evidenceId(citation.index)}
+              </button>
             ))}
-          </ol>
+            {message.citations.length > 6 && (
+              <button
+                type="button"
+                className="thread-cite-chip"
+                onClick={() => onShowEvidence(message)}
+              >
+                +{message.citations.length - 6}
+              </button>
+            )}
+            {message.citations.length > 0 && (
+              <button
+                type="button"
+                className="thread-evidence-link"
+                onClick={() => onShowEvidence(message)}
+              >
+                查看全部证据
+              </button>
+            )}
+          </div>
         )}
       </div>
     </article>
@@ -57,6 +85,8 @@ export function ConversationPage({ threadId }: ConversationPageProps) {
   const [askError, setAskError] = useState<string | null>(null);
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
+  const [activeMessageId, setActiveMessageId] = useState<string | null>(null);
+  const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const scrollOnLoadRef = useRef(false);
 
@@ -77,6 +107,18 @@ export function ConversationPage({ threadId }: ConversationPageProps) {
     void load();
   }, [load]);
 
+  // 默认选中最后一条带引用的回答；打开历史时证据栏直接有内容。
+  useEffect(() => {
+    if (!detail) {
+      return;
+    }
+    const withCitations = detail.messages.filter(
+      (message) => message.role === "assistant" && message.citations.length > 0,
+    );
+    setActiveMessageId(withCitations.at(-1)?.id ?? null);
+    setActiveSegmentId(null);
+  }, [detail]);
+
   // 打开历史时停在顶部（从问题读起）；只有刚追问完才滚到最新一条。
   useEffect(() => {
     if (detail && scrollOnLoadRef.current) {
@@ -84,6 +126,34 @@ export function ConversationPage({ threadId }: ConversationPageProps) {
       bottomRef.current?.scrollIntoView({ block: "nearest" });
     }
   }, [detail]);
+
+  const turnIndexById = new Map<string, number>();
+  if (detail) {
+    let userCount = 0;
+    for (const message of detail.messages) {
+      if (message.role === "user") {
+        userCount += 1;
+      } else if (message.role === "assistant") {
+        turnIndexById.set(message.id, Math.max(1, userCount));
+      }
+    }
+  }
+
+  const activeMessage = detail?.messages.find((message) => message.id === activeMessageId);
+  const activeCitations =
+    activeMessage?.role === "assistant" ? activeMessage.citations : [];
+
+  const showEvidence = (message: QaThreadMessage, citation?: QaCitation) => {
+    setActiveMessageId(message.id);
+    setActiveSegmentId(citation?.segment_id ?? null);
+    if (citation) {
+      window.requestAnimationFrame(() => {
+        document
+          .getElementById(`evidence-${citation.segment_id}`)
+          ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      });
+    }
+  };
 
   const handleAsk = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -145,12 +215,38 @@ export function ConversationPage({ threadId }: ConversationPageProps) {
 
       <ErrorBar message={error} onDismiss={() => setError(null)} />
 
-      <section className="thread-turns">
-        {detail.messages.map((message) => (
-          <MessageTurn key={message.id} message={message} />
-        ))}
-        <div ref={bottomRef} />
-      </section>
+      <div className="conversation-layout">
+        <section className="thread-turns">
+          {detail.messages.map((message) => (
+            <MessageTurn
+              key={message.id}
+              message={message}
+              turnIndex={turnIndexById.get(message.id) ?? 1}
+              active={message.id === activeMessageId}
+              onCitation={(target, citation) => showEvidence(target, citation)}
+              onShowEvidence={(target) => showEvidence(target)}
+            />
+          ))}
+          <div ref={bottomRef} />
+        </section>
+
+        <div className="thread-evidence">
+          <EvidenceRail
+            citations={activeCitations}
+            turnIndex={
+              activeMessage ? (turnIndexById.get(activeMessage.id) ?? 1) : 1
+            }
+            activeSegmentId={activeSegmentId}
+            onSelect={(citation) => {
+              setActiveSegmentId(citation.segment_id);
+              document
+                .getElementById(`evidence-${citation.segment_id}`)
+                ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+            }}
+            emptyText="这条回答没有可用的字幕引用。"
+          />
+        </div>
+      </div>
 
       <ErrorBar message={askError} onDismiss={() => setAskError(null)} />
 
