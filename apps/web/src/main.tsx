@@ -9,6 +9,7 @@ import "./styles/console.css";
 import "./styles/console-pages.css";
 import "./styles/qa.css";
 import "./styles/graph.css";
+import "./styles/transcript.css";
 import "./styles/shell.css";
 import "./styles/home.css";
 

@@ -1,0 +1,178 @@
+/* 字幕阅读器：按句浏览、搜索与引用卡片。 */
+
+.transcript {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.transcript-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 21rem;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.transcript-main {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.transcript-toolbar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.transcript-toolbar .search {
+  width: min(18rem, 100%);
+}
+
+.transcript-toolbar .input {
+  width: auto;
+}
+
+.transcript-lines {
+  max-height: 38rem;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.transcript-line {
+  border-bottom: 1px solid var(--line);
+}
+
+.transcript-line:last-child {
+  border-bottom: 0;
+}
+
+.transcript-row {
+  display: grid;
+  grid-template-columns: 4.2rem minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  align-items: start;
+}
+
+.transcript-row:hover {
+  background: var(--surface-2);
+}
+
+.transcript-line.is-selected .transcript-row {
+  background: var(--accent-wash);
+}
+
+.transcript-time {
+  padding-top: 1px;
+  color: var(--accent-ink);
+  font-size: var(--text-sm);
+}
+
+.transcript-text {
+  color: var(--ink-2);
+  line-height: 1.7;
+}
+
+.transcript-hit {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: var(--warn-wash);
+  color: var(--ink);
+}
+
+.transcript-cardcount {
+  padding-top: 2px;
+  color: var(--faint);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.transcript-side {
+  position: sticky;
+  top: 4.5rem;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.transcript-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.transcript-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.transcript-card-title {
+  font-weight: 600;
+}
+
+.transcript-quote {
+  margin: 0;
+  color: var(--ink);
+  line-height: 1.75;
+}
+
+.transcript-cited {
+  display: grid;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.transcript-cited-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.transcript-cited-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.transcript-cited-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.transcript-empty {
+  padding: var(--space-6);
+}
+
+.transcript-qa {
+  margin-top: var(--space-2);
+}
+
+@media (max-width: 68rem) {
+  .transcript-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .transcript-side {
+    position: static;
+  }
+}

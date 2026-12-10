@@ -18,6 +18,9 @@ const HomePage = lazy(() =>
 const VideoPage = lazy(() =>
   routeModules.video().then((m) => ({ default: m.VideoPage })),
 );
+const TranscriptPage = lazy(() =>
+  routeModules.transcript().then((m) => ({ default: m.TranscriptPage })),
+);
 const KnowledgePage = lazy(() =>
   routeModules.knowledge().then((m) => ({ default: m.KnowledgePage })),
 );
@@ -169,6 +172,9 @@ export function App() {
           {route.name === "landing" && <HomePage />}
           {route.name === "library" && <LibraryPage />}
           {route.name === "video" && <VideoPage key={route.id} videoId={route.id} />}
+          {route.name === "transcript" && (
+            <TranscriptPage key={route.id} videoId={route.id} />
+          )}
           {route.name === "knowledge" && <KnowledgePage />}
           {route.name === "knowledge_detail" && (
             <KnowledgeDetailPage key={route.id} kbId={route.id} />

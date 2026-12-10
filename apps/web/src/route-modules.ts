@@ -8,6 +8,7 @@ export const routeModules = {
   home: () => import("./pages/HomePage"),
   library: () => import("./pages/LibraryPage"),
   video: () => import("./pages/VideoPage"),
+  transcript: () => import("./pages/TranscriptPage"),
   knowledge: () => import("./pages/KnowledgePage"),
   knowledge_detail: () => import("./pages/KnowledgeDetailPage"),
   cards: () => import("./pages/CardsPage"),

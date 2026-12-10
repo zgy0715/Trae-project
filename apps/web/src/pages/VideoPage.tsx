@@ -829,6 +829,9 @@ export function VideoPage({ videoId }: VideoPageProps) {
             >
               {watchBusy ? "处理中" : watching ? "已在待看" : "加入待看"}
             </button>
+            <Link className="btn btn-ghost btn-sm" to={`/videos/${videoId}/transcript`}>
+              读字幕
+            </Link>
             {learning.analysis && (
               <>
               {memberships.length === 0 && (

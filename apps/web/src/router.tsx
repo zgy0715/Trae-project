@@ -14,6 +14,7 @@ export type Route =
   | { name: "login" }
   | { name: "library" }
   | { name: "video"; id: string }
+  | { name: "transcript"; id: string }
   | { name: "knowledge" }
   | { name: "knowledge_detail"; id: string }
   | { name: "cards" }
@@ -35,6 +36,9 @@ export function routeKey(route: Route): string {
   }
   if (route.name === "conversation") {
     return `conversation:${route.id}`;
+  }
+  if (route.name === "transcript") {
+    return `transcript:${route.id}`;
   }
   return route.name;
 }
@@ -73,6 +77,10 @@ function parsePath(pathname: string): Route {
   if (knowledgeMatch?.[1]) {
     return { name: "knowledge_detail", id: decodeURIComponent(knowledgeMatch[1]) };
   }
+  const transcriptMatch = /^\/videos\/([^/]+)\/transcript$/.exec(path);
+  if (transcriptMatch?.[1]) {
+    return { name: "transcript", id: decodeURIComponent(transcriptMatch[1]) };
+  }
   const videoMatch = /^\/videos\/([^/]+)$/.exec(path);
   if (videoMatch?.[1]) {
     return { name: "video", id: decodeURIComponent(videoMatch[1]) };
@@ -92,6 +100,8 @@ function pageNameFor(route: Route): PageModuleName | null {
       return "library";
     case "video":
       return "video";
+    case "transcript":
+      return "transcript";
     case "knowledge":
       return "knowledge";
     case "knowledge_detail":

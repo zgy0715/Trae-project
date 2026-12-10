@@ -30,7 +30,11 @@ function isActive(route: Route, name: string): boolean {
     return route.name === "landing";
   }
   if (name === "library") {
-    return route.name === "library" || route.name === "video";
+    return (
+      route.name === "library" ||
+      route.name === "video" ||
+      route.name === "transcript"
+    );
   }
   if (name === "knowledge") {
     return route.name === "knowledge" || route.name === "knowledge_detail";

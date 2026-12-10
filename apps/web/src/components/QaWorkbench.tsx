@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import type { QaCitation, QaResponse, QaScope } from "@knowflow/contracts";
 
@@ -16,6 +16,9 @@ interface QaWorkbenchProps {
   kbNames?: Record<string, string>;
   /** split：回答与证据并排；stacked：证据放在回答下方（窄栏用）。 */
   layout?: "split" | "stacked";
+  /** 从字幕阅读器带入的问题；nonce 变化时重新填入。 */
+  seedQuestion?: string;
+  seedNonce?: number;
 }
 
 interface Turn {
@@ -37,6 +40,8 @@ export function QaWorkbench({
   examples = DEFAULT_EXAMPLES,
   kbNames,
   layout = "split",
+  seedQuestion,
+  seedNonce,
 }: QaWorkbenchProps) {
   const [question, setQuestion] = useState("");
   const [threadId, setThreadId] = useState<string | null>(null);
@@ -46,6 +51,12 @@ export function QaWorkbench({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const railRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (seedQuestion) {
+      setQuestion(seedQuestion);
+    }
+  }, [seedQuestion, seedNonce]);
 
   const activeIndex = Math.max(
     0,
@@ -137,6 +148,8 @@ export function QaWorkbench({
     </div>
   );
 
+  const showRail = layout === "split" || turns.length > 0;
+
   return (
     <div className={`qa-workbench${layout === "stacked" ? " is-stacked" : ""}`}>
       <div className="qa-main">
@@ -200,7 +213,7 @@ export function QaWorkbench({
           </p>
         )}
 
-        {layout === "stacked" && rail}
+        {layout === "stacked" && showRail && rail}
 
         <form className="qa-form qa-composer" onSubmit={handleSubmit}>
           <label className="sr-only" htmlFor="qa-input">
@@ -225,7 +238,7 @@ export function QaWorkbench({
         </p>
       </div>
 
-      {layout === "split" && rail}
+      {layout === "split" && showRail && rail}
     </div>
   );
 }
