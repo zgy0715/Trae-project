@@ -176,6 +176,30 @@ def workspace(client, make_user):
     }
 
 
+def test_succeeded_video_keeps_failed_job_count(workspace, app) -> None:
+    client = workspace["client"]
+    csrf = workspace["csrf"]
+    video_id = workspace["video_id"]
+
+    assert submit(client, csrf, video_id, key="failed-first").status_code == 202
+    _, ok = run_next(
+        app,
+        segment_ids=workspace["segment_ids"],
+        errors={"quick": ["LLM_AUTH_FAILED"]},
+    )
+    assert ok is False
+
+    assert submit(client, csrf, video_id, key="succeeded-after").status_code == 202
+    _, ok = run_next(app, segment_ids=workspace["segment_ids"])
+    assert ok is True
+
+    items = client.get("/api/v1/videos").json()["data"]["items"]
+    item = next(row for row in items if row["id"] == video_id)
+    assert item["analysis_status"] == "succeeded"
+    assert item["failed_job_count"] == 1
+    assert item["last_error"] is None
+
+
 def test_generation_success_has_evidence_and_server_times(workspace, app) -> None:
     client = workspace["client"]
     response = submit(client, workspace["csrf"], workspace["video_id"])

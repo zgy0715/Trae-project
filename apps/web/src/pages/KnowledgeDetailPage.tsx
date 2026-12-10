@@ -20,6 +20,8 @@ import {
 } from "../api";
 import { AddVideosDialog } from "../components/AddVideosDialog";
 import { ErrorBar, NoticeBar } from "../components/Bars";
+import { KbActionsMenu } from "../components/KbActionsMenu";
+import { KbDeleteDialog } from "../components/KbDeleteDialog";
 import { CrossKbPanel } from "../components/CrossKbPanel";
 import { Dialog } from "../components/Dialog";
 import { EvidenceDrawer } from "../components/EvidenceDrawer";
@@ -31,7 +33,6 @@ import {
   DownloadIcon,
   EditIcon,
   PlusIcon,
-  TrashIcon,
 } from "../components/icons";
 import { errorMessage, partLabel } from "../lib/format";
 import { Link, navigate } from "../router";
@@ -92,6 +93,7 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
   useEffect(() => {
     void load();
   }, [load]);
+
 
   const openRename = () => {
     if (!kb) {
@@ -325,43 +327,13 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
               <EditIcon />
               编辑
             </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => void toggleArchive()}
-              disabled={archiveBusy}
-            >
-              {archiveBusy ? "处理中" : kb.archived_at ? "恢复使用" : "归档"}
-            </button>
+            <KbActionsMenu
+              archived={Boolean(kb.archived_at)}
+              busy={archiveBusy || deleteBusy}
+              onArchive={() => void toggleArchive()}
+              onDelete={() => setDeleteConfirm(true)}
+            />
           </div>
-          {deleteConfirm ? (
-            <>
-              <button
-                type="button"
-                className="btn btn-danger btn-sm"
-                onClick={() => void handleDelete()}
-                disabled={deleteBusy}
-              >
-                {deleteBusy ? "正在删除" : "确认删除"}
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => setDeleteConfirm(false)}
-              >
-                取消
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => setDeleteConfirm(true)}
-            >
-              <TrashIcon />
-              删除
-            </button>
-          )}
         </div>
 
         <p className="lede">{kb.description || "还没有描述。"}</p>
@@ -561,6 +533,16 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
           </div>
         </form>
       </Dialog>
+
+      <KbDeleteDialog
+        open={deleteConfirm}
+        name={kb.name}
+        busy={deleteBusy}
+        error={error}
+        onClose={() => setDeleteConfirm(false)}
+        onDismissError={() => setError(null)}
+        onConfirm={() => void handleDelete()}
+      />
 
       <Dialog
         open={exportConfirm !== null}

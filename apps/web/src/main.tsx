@@ -14,6 +14,7 @@ import "./styles/shell.css";
 import "./styles/home.css";
 import "./styles/collections.css";
 import "./styles/knowledge.css";
+import "./styles/cards.css";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {

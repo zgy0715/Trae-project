@@ -225,6 +225,8 @@ export interface VideoListItem {
   analysis_status: AnalysisStatus;
   active_job: ActiveJob | null;
   quick_summary: QuickSummary | null;
+  /** 历史失败任务数；成功后仍保留，供任务页提示“曾有失败”。 */
+  failed_job_count: number;
   /** 最近一次解析失败时的错误码与原因，成功/未解析为 null。 */
   last_error: JobError | null;
   updated_at: string;

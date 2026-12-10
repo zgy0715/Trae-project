@@ -18,6 +18,8 @@ import { downloadCardImage, type CardImageInput } from "../lib/card-image";
 import { errorMessage, formatRange, originalUrlAt, partLabel } from "../lib/format";
 import { Link } from "../router";
 
+const GROUP_LIMIT = 8;
+
 const TYPE_LABELS: Record<LearningCard["type"], string> = {
   fact: "事实",
   concept: "概念",
@@ -57,6 +59,7 @@ export function CardsPage() {
   const [query, setQuery] = useState("");
   const [selectedVideo, setSelectedVideo] = useState<string>("all");
   const [starredOnly, setStarredOnly] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [drawerCard, setDrawerCard] = useState<LearningCard | null>(null);
   const [drawerVideo, setDrawerVideo] = useState<LearningVideo | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -220,6 +223,18 @@ export function CardsPage() {
     }
     return [...map.entries()].map(([videoId, value]) => ({ videoId, ...value }));
   }, [filteredRows]);
+
+  const toggleGroup = (videoId: string) => {
+    setExpandedGroups((previous) => {
+      const next = new Set(previous);
+      if (next.has(videoId)) {
+        next.delete(videoId);
+      } else {
+        next.add(videoId);
+      }
+      return next;
+    });
+  };
 
   const stats = useMemo(() => {
     const all = rows ?? [];
@@ -402,29 +417,45 @@ export function CardsPage() {
         </div>
       )}
 
-      {groups.map((group) => (
-        <section className="card-group" key={group.videoId}>
-          <header className="card-group-head">
-            <Link
-              className="card-group-title"
-              to={`/videos/${group.videoId}`}
-              title={group.video.title}
-            >
-              {group.video.title}
-            </Link>
-            <span className="card-group-count">{group.cards.length} 张卡片</span>
-            {group.video.part_number !== null && (
-              <span className="card-group-part">{partLabel(group.video.part_number)}</span>
+      {groups.map((group) => {
+        const filteredToOne = selectedVideo === group.videoId;
+        const expanded = filteredToOne || expandedGroups.has(group.videoId);
+        const shown = expanded ? group.cards : group.cards.slice(0, GROUP_LIMIT);
+        return (
+          <section className="card-group" key={group.videoId}>
+            <header className="card-group-head">
+              <Link
+                className="card-group-title"
+                to={`/videos/${group.videoId}`}
+                title={group.video.title}
+              >
+                {group.video.title}
+              </Link>
+              <span className="card-group-count">{group.cards.length} 张卡片</span>
+              {group.video.part_number !== null && (
+                <span className="card-group-part">{partLabel(group.video.part_number)}</span>
+              )}
+              <Link className="card-group-link" to={`/videos/${group.videoId}`}>
+                打开视频 →
+              </Link>
+            </header>
+            <div className="card-group-grid">
+              {shown.map((card) => renderCard({ card, video: group.video }))}
+            </div>
+            {!filteredToOne && group.cards.length > GROUP_LIMIT && (
+              <button
+                type="button"
+                className="btn btn-quiet btn-sm"
+                style={{ justifySelf: "start" }}
+                aria-expanded={expanded}
+                onClick={() => toggleGroup(group.videoId)}
+              >
+                {expanded ? "收起" : `显示全部 ${group.cards.length} 张`}
+              </button>
             )}
-            <Link className="card-group-link" to={`/videos/${group.videoId}`}>
-              打开视频 →
-            </Link>
-          </header>
-          <div className="card-group-grid">
-            {group.cards.map((card) => renderCard({ card, video: group.video }))}
-          </div>
-        </section>
-      ))}
+          </section>
+        );
+      })}
 
       <EvidenceDrawer
         card={drawerCard}

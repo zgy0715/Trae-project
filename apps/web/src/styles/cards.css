@@ -1,0 +1,5 @@
+/* 卡片库：长视频标题不能把分组头撑出手机视口。 */
+.card-group-head,
+.card-group-title {
+  min-width: 0;
+}

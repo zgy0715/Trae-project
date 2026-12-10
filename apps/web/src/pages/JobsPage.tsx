@@ -50,6 +50,11 @@ function BoardCard({ video, busy, onStart }: CardProps) {
         <span>{partLabel(video.part_number)}</span>
         <span>{video.segment_count > 0 ? `${video.segment_count} 段字幕` : "尚无字幕"}</span>
       </div>
+      {video.analysis_status === "succeeded" && video.failed_job_count > 0 && (
+        <p className="board-card-error" style={{ color: "var(--warn)" }}>
+          曾有 {video.failed_job_count} 次失败
+        </p>
+      )}
       {video.analysis_status === "failed" && video.last_error && (
         <p className="board-card-error">
           {video.last_error.code} · {video.last_error.message}

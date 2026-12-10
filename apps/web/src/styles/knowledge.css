@@ -30,16 +30,18 @@
 
 .bento-actions {
   position: absolute;
-  top: 0.65rem;
-  right: 0.65rem;
+  top: 0.55rem;
+  right: 0.55rem;
   z-index: 3;
+  padding: 4px;
+  margin: -4px;
 }
 
 .bento-menu-btn {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.6);
   backdrop-filter: blur(6px);

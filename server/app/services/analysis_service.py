@@ -695,6 +695,18 @@ def video_list_item(db: Session, video: Video) -> dict[str, Any]:
         .limit(1)
     )
     published = published_analysis(db, video.id, video.owner_id)
+    failed_job_count = (
+        db.scalar(
+            select(func.count())
+            .select_from(AnalysisJob)
+            .where(
+                AnalysisJob.video_id == video.id,
+                AnalysisJob.owner_id == video.owner_id,
+                AnalysisJob.status == "failed",
+            )
+        )
+        or 0
+    )
 
     if active is not None:
         analysis_status = "queued" if active.status == "queued" else "processing"
@@ -740,6 +752,7 @@ def video_list_item(db: Session, video: Video) -> dict[str, Any]:
         "analysis_status": analysis_status,
         "active_job": active_job,
         "quick_summary": quick,
+        "failed_job_count": int(failed_job_count),
         "last_error": (
             {
                 "code": latest_job.error_code or "UNKNOWN_ERROR",

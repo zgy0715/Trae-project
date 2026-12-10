@@ -81,13 +81,20 @@ function KnowledgeTile({
           <span className="bento-open">打开 →</span>
         </div>
       </Link>
-      <div className="bento-actions">
+      <div
+        className="bento-actions"
+        onClick={(event) => event.stopPropagation()}
+        onPointerDown={(event) => event.stopPropagation()}
+      >
         <button
           type="button"
           className="bento-menu-btn"
           aria-label={`${kb.name} 的操作`}
           aria-expanded={menuOpen}
-          onClick={onMenu}
+          onClick={(event) => {
+            event.stopPropagation();
+            onMenu();
+          }}
           disabled={busy}
         >
           ⋯
@@ -153,7 +160,15 @@ export function KnowledgePage() {
     if (!menuId) {
       return;
     }
-    const close = () => setMenuId(null);
+    const close = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      // 触发按钮/菜单内部的点击不关闭；也避免同一次点击冒泡到 window 后
+      // 立刻把刚打开的菜单关掉。
+      if (target?.closest(".bento-actions")) {
+        return;
+      }
+      setMenuId(null);
+    };
     window.addEventListener("click", close);
     return () => window.removeEventListener("click", close);
   }, [menuId]);
