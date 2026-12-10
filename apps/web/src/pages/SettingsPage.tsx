@@ -142,6 +142,8 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
     }
   };
 
+  const initial = user.username.trim().charAt(0).toUpperCase() || "?";
+
   return (
     <div>
       <header className="page-head">
@@ -152,192 +154,189 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
       <ErrorBar message={error} onDismiss={() => setError(null)} />
       <NoticeBar message={notice} onDismiss={() => setNotice(null)} />
 
-      <div className="settings">
-        <section>
-          <div className="setting-row">
+      <div className="settings-grid">
+        <section className="setting-card">
+          <header className="setting-head">
             <div>
-              <h2 className="setting-label">账号</h2>
+              <h2 className="setting-title">账号</h2>
               <p className="setting-hint">本地账号，不开放注册。</p>
             </div>
-            <div className="setting-body">
-              <dl className="kv">
-                <div>
-                  <dt>用户名</dt>
-                  <dd>{user.username}</dd>
-                </div>
-                <div>
-                  <dt>创建时间</dt>
-                  <dd>{formatDateTime(user.created_at)}</dd>
-                </div>
-              </dl>
+          </header>
+          <div className="setting-body is-split">
+            <div className="account-line">
+              <span className="account-avatar" aria-hidden="true">
+                {initial}
+              </span>
               <div>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={onLogout}>
-                  退出登录
-                </button>
+                <p className="account-name">{user.username}</p>
+                <p className="inline-note">创建于 {formatDateTime(user.created_at)}</p>
               </div>
             </div>
-          </div>
-
-          <div className="setting-row">
             <div>
-              <h2 className="setting-label">扩展配对</h2>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={onLogout}>
+                退出登录
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section className="setting-card">
+          <header className="setting-head">
+            <div>
+              <h2 className="setting-title">服务状态</h2>
+              <p className="setting-hint">后端与模型通道的实时状态。</p>
+            </div>
+          </header>
+          <div className="setting-body">
+            {health === null && healthError === null && (
+              <div aria-busy="true">
+                <SkeletonBlock className="sk-line" />
+                <SkeletonBlock className="sk-line is-short" />
+              </div>
+            )}
+            {healthError && <p className="muted">后端健康检查不可用：{healthError}</p>}
+            {health && (
+              <dl className="kv is-grid">
+                <div>
+                  <dt>服务</dt>
+                  <dd>
+                    {health.data.service} · {health.data.version}
+                  </dd>
+                </div>
+                <div>
+                  <dt>数据库</dt>
+                  <dd>{health.data.database === "ok" ? "SQLite 正常" : health.data.database}</dd>
+                </div>
+                <div>
+                  <dt>模型通道</dt>
+                  <dd>
+                    {health.data.llm.provider} / {health.data.llm.model}
+                  </dd>
+                </div>
+                <div>
+                  <dt>模型密钥</dt>
+                  <dd>{health.data.llm.configured ? "已配置" : "未配置"}</dd>
+                </div>
+                <div>
+                  <dt>契约版本</dt>
+                  <dd>{CONTRACT_VERSION}</dd>
+                </div>
+                <div>
+                  <dt>构建时间</dt>
+                  <dd>{formatDateTime(__BUILD_TIME__)}</dd>
+                </div>
+                <div>
+                  <dt>request_id</dt>
+                  <dd className="mono">{health.requestId || "—"}</dd>
+                </div>
+              </dl>
+            )}
+          </div>
+        </section>
+
+        <section className="setting-card is-wide">
+          <header className="setting-head">
+            <div>
+              <h2 className="setting-title">扩展配对</h2>
               <p className="setting-hint">
                 在浏览器扩展里打开配对，输入一次性配对码。配对后扩展才能把 B 站字幕保存到你的视频库。
               </p>
             </div>
-            <div className="setting-body">
-              <div>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => void generateCode()}
+              disabled={pairingBusy}
+            >
+              {pairingBusy ? "正在生成" : "生成配对码"}
+            </button>
+          </header>
+          <div className="setting-body">
+            {pairing && (
+              <div className="pairing-code">
+                <span className="code">{pairing.code}</span>
                 <button
                   type="button"
-                  className="btn btn-sm"
-                  onClick={() => void generateCode()}
-                  disabled={pairingBusy}
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => void copyCode()}
                 >
-                  {pairingBusy ? "正在生成" : "生成配对码"}
+                  {copied ? "已复制" : "复制"}
                 </button>
+                <span className="inline-note">
+                  有效期至 {formatDateTime(pairing.expires_at)}
+                </span>
               </div>
+            )}
 
-              {pairing && (
-                <div className="stack" style={{ gap: "0.5rem" }}>
-                  <div className="code">{pairing.code}</div>
-                  <div className="row">
-                    <span className="inline-note">
-                      有效期至 {formatDateTime(pairing.expires_at)}
-                    </span>
-                    <span className="spacer" />
+            <p className="label">已配对的客户端</p>
+            {tokens === null && (
+              <div aria-busy="true">
+                <SkeletonBlock className="sk-line" />
+                <SkeletonBlock className="sk-line is-short" />
+              </div>
+            )}
+            {tokens !== null && tokens.length === 0 && (
+              <p className="muted">还没有已配对的扩展。</p>
+            )}
+            {tokens !== null &&
+              tokens.length > 0 &&
+              tokens.map((token) => (
+                <div className="token-row" key={token.token_id}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <strong>{token.client_name}</strong>
+                    <p className="inline-note">
+                      扩展 {token.extension_version} · 最近使用{" "}
+                      {formatDateTime(token.last_used_at)}
+                    </p>
+                  </div>
+                  <span className={`badge ${token.revoked_at ? "is-idle" : "is-ok"}`}>
+                    {token.revoked_at ? "已撤销" : "有效"}
+                  </span>
+                  {!token.revoked_at && (
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
-                      onClick={() => void copyCode()}
+                      onClick={() => void revokeToken(token.token_id)}
+                      disabled={revokingId === token.token_id}
                     >
-                      {copied ? "已复制" : "复制"}
+                      {revokingId === token.token_id ? "撤销中" : "撤销"}
                     </button>
-                  </div>
+                  )}
                 </div>
-              )}
-
-              <p className="label" style={{ marginTop: "0.5rem" }}>
-                已配对的客户端
-              </p>
-              {tokens === null && (
-                <div aria-busy="true">
-                  <SkeletonBlock className="sk-line" />
-                  <SkeletonBlock className="sk-line is-short" />
-                </div>
-              )}
-              {tokens !== null && tokens.length === 0 && (
-                <p className="muted">还没有已配对的扩展。</p>
-              )}
-              {tokens !== null &&
-                tokens.length > 0 &&
-                tokens.map((token) => (
-                  <div className="token-row" key={token.token_id}>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <strong>{token.client_name}</strong>
-                      <p className="inline-note">
-                        扩展 {token.extension_version} · 最近使用{" "}
-                        {formatDateTime(token.last_used_at)}
-                      </p>
-                    </div>
-                    <span className={`badge ${token.revoked_at ? "is-idle" : "is-ok"}`}>
-                      {token.revoked_at ? "已撤销" : "有效"}
-                    </span>
-                    {!token.revoked_at && (
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => void revokeToken(token.token_id)}
-                        disabled={revokingId === token.token_id}
-                      >
-                        {revokingId === token.token_id ? "撤销中" : "撤销"}
-                      </button>
-                    )}
-                  </div>
-                ))}
-            </div>
+              ))}
           </div>
+        </section>
 
-          <div className="setting-row">
+        <section className="setting-card is-wide">
+          <header className="setting-head">
             <div>
-              <h2 className="setting-label">隐藏的卡片</h2>
+              <h2 className="setting-title">隐藏的卡片</h2>
               <p className="setting-hint">
                 隐藏只影响展示，字幕证据仍然保留在视频里。恢复后卡片会重新出现在所属视频中。
               </p>
             </div>
-            <div className="setting-body">
-              {hiddenCards.length === 0 ? (
-                <p className="muted">没有隐藏的卡片。</p>
-              ) : (
-                hiddenCards.map((ref) => (
-                  <div className="token-row" key={ref.cardId}>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <strong>{ref.title}</strong>
-                      <p className="inline-note">隐藏于 {formatDateTime(ref.hiddenAt)}</p>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => void restoreCard(ref)}
-                      disabled={restoringId === ref.cardId}
-                    >
-                      {restoringId === ref.cardId ? "恢复中" : "恢复显示"}
-                    </button>
+          </header>
+          <div className="setting-body">
+            {hiddenCards.length === 0 ? (
+              <p className="muted">没有隐藏的卡片。</p>
+            ) : (
+              hiddenCards.map((ref) => (
+                <div className="token-row" key={ref.cardId}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <strong>{ref.title}</strong>
+                    <p className="inline-note">隐藏于 {formatDateTime(ref.hiddenAt)}</p>
                   </div>
-                ))
-              )}
-            </div>
-          </div>
-
-          <div className="setting-row">
-            <div>
-              <h2 className="setting-label">服务状态</h2>
-              <p className="setting-hint">后端与模型通道的实时状态。</p>
-            </div>
-            <div className="setting-body">
-              {health === null && healthError === null && (
-                <div aria-busy="true">
-                  <SkeletonBlock className="sk-line" />
-                  <SkeletonBlock className="sk-line is-short" />
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => void restoreCard(ref)}
+                    disabled={restoringId === ref.cardId}
+                  >
+                    {restoringId === ref.cardId ? "恢复中" : "恢复显示"}
+                  </button>
                 </div>
-              )}
-              {healthError && <p className="muted">后端健康检查不可用：{healthError}</p>}
-              {health && (
-                <dl className="kv">
-                  <div>
-                    <dt>服务</dt>
-                    <dd>
-                      {health.data.service} · {health.data.version}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>数据库</dt>
-                    <dd>{health.data.database === "ok" ? "SQLite 正常" : health.data.database}</dd>
-                  </div>
-                  <div>
-                    <dt>模型通道</dt>
-                    <dd>
-                      {health.data.llm.provider} / {health.data.llm.model}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>模型密钥</dt>
-                    <dd>{health.data.llm.configured ? "已配置" : "未配置"}</dd>
-                  </div>
-                  <div>
-                    <dt>契约版本</dt>
-                    <dd>{CONTRACT_VERSION}</dd>
-                  </div>
-                  <div>
-                    <dt>构建时间</dt>
-                    <dd>{formatDateTime(__BUILD_TIME__)}</dd>
-                  </div>
-                  <div>
-                    <dt>request_id</dt>
-                    <dd className="mono">{health.requestId || "—"}</dd>
-                  </div>
-                </dl>
-              )}
-            </div>
+              ))
+            )}
           </div>
         </section>
       </div>

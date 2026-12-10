@@ -849,6 +849,131 @@
   color: var(--accent-ink);
 }
 
+/* ---------- 设置：卡片网格 ---------- */
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.setting-card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 1rem;
+  padding: 1.15rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.setting-card.is-wide {
+  grid-column: 1 / -1;
+}
+
+.setting-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.35rem 0.75rem;
+}
+
+.setting-head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.setting-head .btn {
+  flex: none;
+}
+
+.setting-title {
+  font-size: var(--text-body);
+  font-weight: 620;
+  color: var(--ink);
+}
+
+.setting-hint {
+  max-width: 44rem;
+  margin-top: 0.25rem;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.setting-body {
+  display: grid;
+  gap: 0.7rem;
+  align-content: start;
+  min-width: 0;
+}
+
+.setting-body > * {
+  min-width: 0;
+}
+
+.setting-body.is-split {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.account-line {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.account-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.account-name {
+  font-size: 1.05rem;
+  font-weight: 620;
+  color: var(--ink);
+}
+
+.pairing-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px dashed var(--line-3);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.pairing-code .code {
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 1.05rem;
+}
+
+.setting-body .kv.is-grid {
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.45rem 2rem;
+}
+
+@media (max-width: 56rem) {
+  .settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ---------- 响应式 ---------- */
 
 @media (max-width: 68rem) {

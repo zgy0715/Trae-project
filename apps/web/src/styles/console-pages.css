@@ -704,45 +704,7 @@ details.panel {
   background: var(--bg);
 }
 
-/* ---------- 设置 ---------- */
-
-.settings {
-  display: grid;
-  border-top: 1px solid var(--line);
-}
-
-.settings .eyebrow {
-  color: var(--muted);
-}
-
-.setting-row {
-  display: grid;
-  grid-template-columns: 16rem minmax(0, 1fr);
-  gap: 1.5rem;
-  padding: 1.4rem 0.25rem;
-  border-bottom: 1px solid var(--line);
-}
-
-.setting-label {
-  font-family: var(--font-sans);
-  font-size: var(--text-body);
-  font-weight: 620;
-  color: var(--ink);
-}
-
-.setting-hint {
-  margin-top: 0.25rem;
-  font-size: var(--text-sm);
-  line-height: 1.6;
-  color: var(--muted);
-}
-
-.setting-body {
-  display: grid;
-  gap: 0.7rem;
-  align-content: start;
-  min-width: 0;
-}
+/* ---------- 设置里的客户端 / 隐藏卡片行 ---------- */
 
 .token-row {
   display: flex;
@@ -926,11 +888,6 @@ details.panel {
 
   .detail-side {
     position: static;
-  }
-
-  .setting-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.6rem;
   }
 }
 
