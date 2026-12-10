@@ -46,6 +46,42 @@ export function MasonrySkeleton() {
   );
 }
 
+export function BoardSkeleton() {
+  return (
+    <div className="board" aria-busy="true">
+      {[0, 1, 2, 3].map((column) => (
+        <div className="board-col" key={column}>
+          <div className="board-head">
+            <SkeletonBlock className="sk-line is-sm" />
+          </div>
+          <div className="board-list">
+            {[0, 1].map((card) => (
+              <div className="board-card" key={card}>
+                <SkeletonBlock className="sk-line" />
+                <SkeletonBlock className="sk-line is-short" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function ThreadGridSkeleton() {
+  return (
+    <div className="thread-grid" aria-busy="true">
+      {[0, 1, 2, 3].map((index) => (
+        <div className="thread-card" key={index}>
+          <SkeletonBlock className="sk-line is-lg" />
+          <SkeletonBlock className="sk-line" />
+          <SkeletonBlock className="sk-line is-short" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function DetailSkeleton() {
   return (
     <div aria-busy="true">

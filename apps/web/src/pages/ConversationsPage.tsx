@@ -1,12 +1,30 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { QaThreadSummary } from "@knowflow/contracts";
 
 import { listQaThreads } from "../api";
 import { ErrorBar } from "../components/Bars";
 import { ChatIcon, ChevronIcon, RefreshIcon } from "../components/icons";
+import { ThreadGridSkeleton } from "../components/Skeleton";
 import { errorMessage, formatDateTime } from "../lib/format";
 import { Link } from "../router";
+
+function dayLabel(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "更早";
+  }
+  const startOfDay = (input: Date) =>
+    new Date(input.getFullYear(), input.getMonth(), input.getDate()).getTime();
+  const days = Math.round((startOfDay(new Date()) - startOfDay(date)) / 86_400_000);
+  if (days <= 0) {
+    return "今天";
+  }
+  if (days === 1) {
+    return "昨天";
+  }
+  return date.toLocaleDateString("zh-CN", { month: "2-digit", day: "2-digit" });
+}
 
 /** 对话历史：所有问过的会话，点进去可以回看引用并继续追问。 */
 export function ConversationsPage() {
@@ -28,6 +46,23 @@ export function ConversationsPage() {
     void load();
   }, [load]);
 
+  const groups = useMemo(() => {
+    const map = new Map<string, QaThreadSummary[]>();
+    const ordered = [...(threads ?? [])].sort((left, right) =>
+      right.last_message_at.localeCompare(left.last_message_at),
+    );
+    for (const thread of ordered) {
+      const key = dayLabel(thread.last_message_at);
+      const bucket = map.get(key);
+      if (bucket) {
+        bucket.push(thread);
+      } else {
+        map.set(key, [thread]);
+      }
+    }
+    return [...map.entries()].map(([label, items]) => ({ label, items }));
+  }, [threads]);
+
   return (
     <div>
       <header className="page-head">
@@ -45,7 +80,7 @@ export function ConversationsPage() {
 
       <ErrorBar message={error} onDismiss={() => setError(null)} />
 
-      {threads === null && <p className="inline-note">正在读取对话…</p>}
+      {threads === null && <ThreadGridSkeleton />}
 
       {threads !== null && threads.length === 0 && (
         <div className="empty">
@@ -58,33 +93,27 @@ export function ConversationsPage() {
         </div>
       )}
 
-      {threads !== null && threads.length > 0 && (
-        <section className="block">
-          <div className="block-head">
-            <h2 className="h2">全部对话</h2>
-            <span className="block-count">{threads.length} 条</span>
+      {groups.map((group) => (
+        <section className="thread-section" key={group.label}>
+          <div className="day-head">
+            <span className="day-label">{group.label}</span>
+            <span className="day-count">{group.items.length} 条</span>
           </div>
-          <div className="vlist">
-            {threads.map((thread) => (
-              <Link className="vrow" key={thread.id} to={`/conversations/${thread.id}`}>
-                <div className="vrow-main">
-                  <div className="vrow-title-row">
-                    <h3 className="vrow-title">{thread.title}</h3>
-                  </div>
-                  <div className="vrow-meta">
-                    <span>{thread.scope.label}</span>
-                    <span>{thread.message_count} 条消息</span>
-                    <span>{formatDateTime(thread.last_message_at)}</span>
-                  </div>
-                </div>
-                <div className="vrow-side">
-                  <ChevronIcon />
+          <div className="thread-grid">
+            {group.items.map((thread) => (
+              <Link className="thread-card" key={thread.id} to={`/conversations/${thread.id}`}>
+                <h3 className="thread-q">{thread.title}</h3>
+                <div className="thread-meta">
+                  <span className="thread-scope">{thread.scope.label}</span>
+                  <span>{thread.message_count} 条消息</span>
+                  <span>{formatDateTime(thread.last_message_at)}</span>
+                  <ChevronIcon className="thread-arrow" />
                 </div>
               </Link>
             ))}
           </div>
         </section>
-      )}
+      ))}
     </div>
   );
 }

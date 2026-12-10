@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import type { VideoListItem } from "@knowflow/contracts";
 
@@ -21,6 +21,31 @@ interface Hit {
 type SegmentLike = SubtitleSegmentInfo;
 
 const LIMIT = 120;
+
+/** 把命中的关键词包进 <mark>，不用 innerHTML，避免把字幕当 HTML 解析。 */
+function highlight(text: string, rawQuery: string): ReactNode[] {
+  const needle = rawQuery.trim();
+  if (!needle) {
+    return [text];
+  }
+  const lowerText = text.toLowerCase();
+  const lowerNeedle = needle.toLowerCase();
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  let index = lowerText.indexOf(lowerNeedle, cursor);
+  while (index >= 0) {
+    if (index > cursor) {
+      parts.push(text.slice(cursor, index));
+    }
+    parts.push(<mark key={`${index}-${cursor}`}>{text.slice(index, index + needle.length)}</mark>);
+    cursor = index + needle.length;
+    index = lowerText.indexOf(lowerNeedle, cursor);
+  }
+  if (cursor < text.length) {
+    parts.push(text.slice(cursor));
+  }
+  return parts;
+}
 
 export function SearchPage() {
   const [videos, setVideos] = useState<VideoListItem[] | null>(null);
@@ -96,19 +121,35 @@ export function SearchPage() {
     return result;
   }, [videos, segments, query]);
 
+  const grouped = useMemo(() => {
+    const map = new Map<string, { title: string; hits: Hit[] }>();
+    for (const hit of hits) {
+      const bucket = map.get(hit.videoId);
+      if (bucket) {
+        bucket.hits.push(hit);
+      } else {
+        map.set(hit.videoId, { title: hit.videoTitle, hits: [hit] });
+      }
+    }
+    return [...map.entries()].map(([videoId, value]) => ({ videoId, ...value }));
+  }, [hits]);
+
   const totalSegments = useMemo(
     () => [...segments.values()].reduce((sum, list) => sum + list.length, 0),
     [segments],
   );
 
+  const searching = query.trim().length > 0;
+
   return (
     <div>
       <header className="page-head">
         <h1 className="h1">字幕检索</h1>
-        <p className="lede">
-          直接搜字幕原文。命中的每一句都能点回原视频的那一秒。
-        </p>
-        <label className="search" style={{ width: "min(32rem, 100%)", marginTop: "0.5rem" }}>
+        <p className="lede">直接搜字幕原文。命中的每一句都能点回原视频的那一秒。</p>
+      </header>
+
+      <div className="search-hero">
+        <label className="search">
           <SearchIcon />
           <span className="sr-only">搜索字幕原文</span>
           <input
@@ -120,24 +161,20 @@ export function SearchPage() {
             autoFocus
           />
         </label>
-      </header>
-
-      {videos !== null && videos.length > 0 && (
-        <div className="metrics" role="group" aria-label="检索范围">
-          <div className="metric">
-            <span className="metric-value">{videos.length}</span>
-            <span className="metric-label">视频</span>
-          </div>
-          <div className="metric">
-            <span className="metric-value">{totalSegments}</span>
-            <span className="metric-label">字幕片段</span>
-          </div>
-          <div className="metric is-accent">
-            <span className="metric-value">{hits.length}</span>
-            <span className="metric-label">命中</span>
-          </div>
-        </div>
-      )}
+        {videos !== null && videos.length > 0 && (
+          <p className="stat-strip" aria-label="检索范围">
+            <span>
+              <b>{videos.length}</b> 个视频
+            </span>
+            <span>
+              <b>{totalSegments}</b> 段字幕
+            </span>
+            <span>
+              <b>{hits.length}</b> 处命中
+            </span>
+          </p>
+        )}
+      </div>
 
       <ErrorBar message={error} onDismiss={() => setError(null)} />
 
@@ -150,45 +187,49 @@ export function SearchPage() {
         </div>
       )}
 
-      {!loading && query.trim().length > 0 && hits.length === 0 && (
+      {!loading && searching && hits.length === 0 && (
         <div className="empty">
           <h2>没有找到这句话</h2>
           <p>换一种说法，或者只输入其中几个字。</p>
         </div>
       )}
 
-      {!loading && query.trim().length === 0 && videos !== null && videos.length > 0 && (
+      {!loading && !searching && videos !== null && videos.length > 0 && (
         <div className="empty">
           <h2>输入关键词开始检索</h2>
           <p>当前范围内有 {totalSegments} 段字幕可以搜。</p>
         </div>
       )}
 
-      {hits.length > 0 && (
-        <ul className="hits">
-          {hits.map((hit) => (
-            <li key={`${hit.videoId}-${hit.startSeconds}`}>
-              <div className="hit-head">
-                <Link className="hit-video" to={`/videos/${hit.videoId}`}>
-                  {hit.videoTitle}
-                </Link>
-                <span className="spacer" />
-                <span className="mono muted">
-                  {formatClock(hit.startSeconds)}–{formatClock(hit.endSeconds)}
-                </span>
-              </div>
-              <p className="hit-text">{hit.text}</p>
-              <Link
-                className="evidence-chip"
-                to={`/videos/${hit.videoId}?t=${Math.floor(hit.startSeconds)}`}
-              >
-                <ExternalIcon />
-                打开这一段
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      {grouped.map((group) => (
+        <section className="hit-group" key={group.videoId}>
+          <div className="hit-group-head">
+            <Link className="hit-group-title" to={`/videos/${group.videoId}`}>
+              {group.title}
+            </Link>
+            <span className="hit-group-count">{group.hits.length} 处命中</span>
+          </div>
+          <div className="hit-quotes">
+            {group.hits.map((hit) => (
+              <blockquote className="hit-quote" key={`${hit.videoId}-${hit.startSeconds}`}>
+                <p>{highlight(hit.text, query)}</p>
+                <div className="hit-quote-foot">
+                  <span className="mono">
+                    {formatClock(hit.startSeconds)}–{formatClock(hit.endSeconds)}
+                  </span>
+                  <Link
+                    className="hit-open"
+                    to={`/videos/${hit.videoId}?t=${Math.floor(hit.startSeconds)}`}
+                  >
+                    <ExternalIcon />
+                    打开这一段
+                  </Link>
+                </div>
+              </blockquote>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }

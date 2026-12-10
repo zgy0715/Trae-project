@@ -364,16 +364,14 @@
   color: var(--accent-ink);
 }
 
-/* ---------- 视频 / 知识库列表 ---------- */
+/* ---------- 视频列表（详情页仍在使用） ---------- */
 
-.vlist,
-.kblist {
+.vlist {
   display: grid;
   border-top: 1px solid var(--line);
 }
 
-.vrow,
-.kbrow {
+.vrow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -386,8 +384,7 @@
     padding-left var(--dur-2) var(--ease);
 }
 
-.vrow:hover,
-.kbrow:hover {
+.vrow:hover {
   background: rgba(201, 100, 66, 0.05);
   padding-left: 1rem;
 }
@@ -420,16 +417,7 @@
   transition: color var(--dur-2) var(--ease);
 }
 
-.kbrow-name a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2rem;
-  padding-inline: 0.25rem;
-  margin-inline: -0.25rem;
-}
-
-.vrow-title a:hover,
-.kbrow-name a:hover {
+.vrow-title a:hover {
   color: var(--accent-ink);
 }
 
@@ -464,37 +452,6 @@
   width: 5rem;
 }
 
-.kbrow-name {
-  font-size: var(--text-body);
-  font-weight: 560;
-  letter-spacing: var(--track-head);
-  color: var(--ink);
-}
-
-.kbrow-desc {
-  margin-top: 0.3rem;
-  font-size: var(--text-body);
-  line-height: 1.6;
-  color: var(--muted);
-}
-
-.kbrow-stats {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.85rem;
-  font-size: var(--text-sm);
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.kbrow-stats b {
-  font-size: var(--text-body);
-  font-weight: 600;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
 /* ---------- 区块 ---------- */
 
 .block {
@@ -516,38 +473,4 @@
   font-size: var(--text-sm);
   color: var(--faint);
   font-variant-numeric: tabular-nums;
-}
-
-/* ---------- 字幕检索命中 ---------- */
-
-.hits {
-  display: grid;
-  gap: 0;
-  border-top: 1px solid var(--line);
-}
-
-.hits li {
-  display: grid;
-  gap: 0.375rem;
-  padding: 1rem 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.hit-head {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-}
-
-.hit-video {
-  font-weight: 620;
-}
-
-.hit-video:hover {
-  color: var(--accent-ink);
-}
-
-.hit-text {
-  color: var(--ink-2);
-  line-height: 1.7;
 }
