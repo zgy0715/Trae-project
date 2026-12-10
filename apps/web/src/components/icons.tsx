@@ -243,3 +243,25 @@ export function StarIcon({ filled, className }: IconProps & { filled: boolean })
     </svg>
   );
 }
+
+/** 证据栏开关：右侧一栏的示意图。 */
+export function PanelIcon({ className }: IconProps) {
+  return base(
+    <>
+      <rect x="2.5" y="4" width="15" height="12" rx="2.5" />
+      <path d="M12.6 4v12" />
+    </>,
+    className,
+  );
+}
+
+/** 阅读宽度：正文行的示意，用于舒适/宽屏切换。 */
+export function ReadingIcon({ className }: IconProps) {
+  return base(
+    <>
+      <rect x="2.5" y="4" width="15" height="12" rx="2.5" />
+      <path d="M5.6 8h8.8M5.6 11h8.8M5.6 13.6h5.2" />
+    </>,
+    className,
+  );
+}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { FlowMark } from "../components/Brand";
 import { ArrowIcon, CheckIcon, SearchIcon } from "../components/icons";
 import { Reveal } from "../components/Reveal";
 import { AnchorLink, Link, navigate } from "../router";
@@ -271,9 +272,7 @@ export function LandingPage({ authed }: LandingPageProps) {
       <header className={`lnav${scrolled ? " is-scrolled" : ""}`}>
         <div className="lnav-inner">
           <Link to="/" className="brand" aria-label="KnowFlow 首页">
-            <span className="brand-mark" aria-hidden="true">
-              K
-            </span>
+            <FlowMark size={28} decorative />
             <span className="brand-name">KnowFlow</span>
           </Link>
           <nav className="lnav-links" aria-label="页面导航">
@@ -284,7 +283,7 @@ export function LandingPage({ authed }: LandingPageProps) {
             ))}
           </nav>
           <button type="button" className="btn btn-sm" onClick={() => navigate(primaryTo)}>
-            {authed ? "进入控制台" : "登录"}
+            {authed ? "进入控制台" : "开始使用"}
           </button>
         </div>
       </header>
@@ -506,7 +505,7 @@ export function LandingPage({ authed }: LandingPageProps) {
             className="btn btn-accent btn-lg"
             onClick={() => navigate(primaryTo)}
           >
-            {authed ? "进入控制台" : "登录并进入控制台"}
+            {authed ? "进入控制台" : "开始使用"}
             <ArrowIcon />
           </button>
         </div>
@@ -515,9 +514,7 @@ export function LandingPage({ authed }: LandingPageProps) {
       <footer className="lfoot">
         <div className="section-inner lfoot-inner">
           <span className="brand">
-            <span className="brand-mark" aria-hidden="true">
-              K
-            </span>
+            <FlowMark size={28} decorative />
             <span className="brand-name">KnowFlow</span>
           </span>
           <p className="lfoot-note">本地部署 · SQLite 单一事实源 · 首版支持 B 站视频页</p>

@@ -1,8 +1,9 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 
 import { fetchMe, logout, type WebUser } from "./api";
+import { AppShell } from "./components/AppShell";
 import { Backdrop } from "./components/Backdrop";
-import { ConsoleShell } from "./components/ConsoleShell";
+import { FlowMark } from "./components/Brand";
 import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
 import { routeModules } from "./route-modules";
@@ -43,7 +44,7 @@ type AuthState =
 function Boot({ label = "正在载入" }: { label?: string }) {
   return (
     <div className="boot" aria-busy="true" aria-live="polite">
-      <span className="boot-mark">K</span>
+      <FlowMark size={32} decorative />
       <span className="boot-label">{label}</span>
     </div>
   );
@@ -139,7 +140,7 @@ export function App() {
   }
 
   return (
-    <ConsoleShell user={auth.user} route={route} onLogout={() => void handleLogout()}>
+    <AppShell user={auth.user} route={route} onLogout={() => void handleLogout()}>
       <Suspense
         fallback={
           <div className="page-fallback" aria-busy="true">
@@ -164,6 +165,6 @@ export function App() {
           )}
         </div>
       </Suspense>
-    </ConsoleShell>
+    </AppShell>
   );
 }

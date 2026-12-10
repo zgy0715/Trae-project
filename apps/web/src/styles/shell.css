@@ -1,0 +1,380 @@
+/* ==========================================================================
+   工作区外壳：rail + 上下文栏 + 主画布 + 证据栏
+   四区网格、拖手、阅读宽度与响应式抽屉都在这里；页面内部样式仍在 console*.css。
+   ========================================================================== */
+
+.app-shell {
+  --topbar-h: 3.4rem;
+  --context-col: 0px;
+  --context-split: 0px;
+  --evidence-col: 0px;
+  --evidence-split: 0px;
+  display: grid;
+  grid-template-columns:
+    var(--rail-w)
+    var(--context-col)
+    var(--context-split)
+    minmax(0, 1fr)
+    var(--evidence-split)
+    var(--evidence-col);
+  grid-template-rows: var(--topbar-h) minmax(0, 1fr);
+  min-height: 100dvh;
+  position: relative;
+  z-index: 1;
+}
+
+.app-shell[data-context="open"] {
+  --context-col: var(--context-w);
+  --context-split: var(--split-w);
+}
+
+.app-shell[data-evidence="open"] {
+  --evidence-col: var(--evidence-w);
+  --evidence-split: var(--split-w);
+}
+
+/* ---------- rail ---------- */
+
+.app-rail {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  height: 100dvh;
+  padding: var(--space-3) 0;
+  border-right: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.rail-brand {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--r-sm);
+  color: var(--ink);
+}
+
+.rail-nav {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.rail-link {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--r-sm);
+  color: var(--muted);
+  transition:
+    background-color var(--dur-2) var(--ease),
+    color var(--dur-2) var(--ease);
+}
+
+.rail-link:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.rail-link.is-active {
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+
+.rail-account {
+  margin-top: auto;
+}
+
+/* ---------- topbar ---------- */
+
+.app-topbar {
+  grid-column: 2 / -1;
+  grid-row: 1 / span 2;
+  align-self: start;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: var(--topbar-h);
+}
+
+.app-topbar .topbar-inner {
+  height: 100%;
+}
+
+.popnav-note {
+  margin-top: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--faint);
+}
+
+/* ---------- 上下文栏 / 证据栏 ---------- */
+
+.app-context,
+.app-evidence {
+  grid-row: 2;
+  position: sticky;
+  top: var(--topbar-h);
+  min-width: 0;
+  max-height: calc(100dvh - var(--topbar-h));
+  overflow-y: auto;
+  padding: var(--space-4);
+  background: var(--bg);
+}
+
+.app-context {
+  grid-column: 2;
+  border-right: 1px solid var(--line);
+}
+
+.app-evidence {
+  grid-column: 6;
+  border-left: 1px solid var(--line);
+}
+
+.ctx {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+
+.ctx-title,
+.ev-title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.ev {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+
+.ev-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* ---------- 拖手 ---------- */
+
+.split {
+  grid-row: 2;
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.split[data-side="context"] {
+  grid-column: 3;
+}
+
+.split[data-side="evidence"] {
+  grid-column: 5;
+}
+
+.split::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: var(--line);
+  transition: background-color var(--dur-2) var(--ease);
+}
+
+.split:hover::before,
+.split:focus-visible::before {
+  background: var(--accent);
+}
+
+body.is-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+/* ---------- 主画布与阅读宽度 ---------- */
+
+.app-main {
+  grid-column: 4;
+  grid-row: 2;
+  min-width: 0;
+}
+
+.reading {
+  max-width: var(--reading-measure);
+}
+
+.app-main[data-reading="wide"] .reading {
+  max-width: 100%;
+}
+
+/* ---------- 覆盖式抽屉 ---------- */
+
+.app-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: var(--overlay);
+  border: none;
+}
+
+/* ---------- 启动占位 ---------- */
+
+.boot {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: 20vh var(--gutter) 0;
+  color: var(--ink);
+}
+
+.boot-label {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+/* ---------- 窄屏：证据栏、上下文栏变抽屉，rail 变底部 tab ---------- */
+
+@media (max-width: 1280px) {
+  .app-shell[data-evidence="open"] {
+    --evidence-col: 0px;
+    --evidence-split: 0px;
+  }
+
+  .split[data-side="evidence"] {
+    display: none;
+  }
+
+  .app-evidence {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 50;
+    width: min(420px, 92vw);
+    max-height: none;
+    background: var(--surface);
+    border-left: none;
+    box-shadow: var(--shadow-overlay);
+  }
+}
+
+@media (max-width: 1024px) {
+  .app-shell[data-context="open"] {
+    --context-col: 0px;
+    --context-split: 0px;
+  }
+
+  .split[data-side="context"] {
+    display: none;
+  }
+
+  .app-context {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 50;
+    width: min(360px, 92vw);
+    max-height: none;
+    background: var(--surface);
+    border-right: none;
+    box-shadow: var(--shadow-overlay);
+  }
+}
+
+/* ---------- 品牌文字与登录页图形 ---------- */
+
+.brand-name {
+  font-size: var(--text-body);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.auth-brand {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  color: var(--ink);
+}
+
+/* ---------- 底部 tab：只在窄屏出现 ---------- */
+
+.tabbar {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-rail {
+    display: none;
+  }
+
+  .app-topbar {
+    grid-column: 1;
+  }
+
+  .app-main {
+    grid-column: 1;
+  }
+
+  .app-context,
+  .app-evidence {
+    width: 100vw;
+  }
+
+  .console-inner {
+    padding-bottom: 6.5rem;
+  }
+
+  .topbar-user {
+    display: none;
+  }
+
+  .tabbar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    height: 4rem;
+    padding: var(--space-1) var(--space-2) calc(var(--space-1) + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--bg);
+  }
+
+  .tabbar-link {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 2px;
+    border-radius: var(--r-sm);
+    font-size: 0.6875rem;
+    color: var(--muted);
+    transition: color var(--dur-2) var(--ease);
+  }
+
+  .tabbar-link.is-active {
+    color: var(--accent-ink);
+    font-weight: 560;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail-link,
+  .split::before,
+  .tabbar-link {
+    transition: none;
+  }
+}

@@ -7,6 +7,7 @@ import "./styles/base.css";
 import "./styles/landing.css";
 import "./styles/console.css";
 import "./styles/console-pages.css";
+import "./styles/shell.css";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {

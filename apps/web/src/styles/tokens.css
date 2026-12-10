@@ -15,23 +15,23 @@
 
 :root {
   /* ---------- 表面 ---------- */
-  --bg: #f5f6f8;
+  --bg: #f6f7f5;
   --bg-2: #eceef2;
   --surface: #ffffff;
-  --surface-2: #f1f3f6;
+  --surface-2: #f0f1ee;
   --surface-3: #e5e8ee;
-  --overlay: rgba(14, 17, 22, 0.42);
+  --overlay: rgba(20, 20, 20, 0.42);
 
   /* ---------- 文字（正文对比度 ≥ 4.5:1） ---------- */
-  --ink: #0e1116;
-  --ink-2: #39414f;
-  --muted: #687182;
+  --ink: #1b1c1e;
+  --ink-2: #4b4f55;
+  --muted: #7a7f87;
   --faint: #98a0ad;
 
   /* ---------- 线条 ---------- */
-  --line: rgba(14, 17, 22, 0.08);
-  --line-2: rgba(14, 17, 22, 0.14);
-  --line-3: rgba(14, 17, 22, 0.24);
+  --line: rgba(20, 20, 20, 0.08);
+  --line-2: rgba(20, 20, 20, 0.14);
+  --line-3: rgba(20, 20, 20, 0.24);
 
   /* ---------- 强调色：只用于可交互与语义状态 ---------- */
   --accent: #1f4bff;
@@ -58,12 +58,24 @@
 
   /* ---------- 字号：正文三档，标题与主视觉单列 ---------- */
   --text-display: clamp(2.75rem, 6.4vw, 5.25rem);
-  --text-heading: 1.5rem;
-  --text-body: 1.0625rem;
-  --text-sm: 0.9375rem;
+  --text-hero: clamp(2rem, 4vw, 2.75rem);
+  --text-page: 1.75rem;
+  --text-heading: 1.25rem;
+  --text-body: 0.9375rem;
+  --text-sm: 0.8125rem;
 
   --track-display: -0.04em;
   --track-heading: -0.02em;
+
+  /* ---------- 间距刻度：4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 ---------- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
 
   /* ---------- 圆角 ---------- */
   --r-xs: 0.375rem;
@@ -71,12 +83,15 @@
   --r-md: 0.75rem;
   --r-lg: 1rem;
   --r-xl: 1.25rem;
+  --r-card: 1rem;
+  --r-overlay: 1.25rem;
   --r-pill: 999px;
 
-  /* ---------- 阴影：只在浮层使用 ---------- */
-  --shadow-1: 0 1px 2px rgba(14, 17, 22, 0.05);
-  --shadow-2: 0 2px 6px rgba(14, 17, 22, 0.05), 0 16px 40px -20px rgba(14, 17, 22, 0.2);
-  --shadow-3: 0 4px 10px rgba(14, 17, 22, 0.06), 0 40px 80px -40px rgba(14, 17, 22, 0.34);
+  /* ---------- 阴影：只给浮层与抽屉 ---------- */
+  --shadow-1: 0 1px 2px rgba(20, 20, 20, 0.05);
+  --shadow-2: 0 12px 32px rgba(20, 20, 20, 0.08);
+  --shadow-3: 0 12px 32px rgba(20, 20, 20, 0.08);
+  --shadow-overlay: 0 12px 32px rgba(20, 20, 20, 0.08);
 
   /* ---------- 动效：140–320ms，一条缓出曲线 + 一条轻弹簧 ---------- */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -87,7 +102,11 @@
   --dur-4: 220ms;
 
   /* ---------- 布局 ---------- */
-  --rail-w: 15rem;
+  --rail-w: 4rem;
+  --split-w: 0.375rem;
+  --context-w: 20rem;
+  --evidence-w: 22.5rem;
+  --reading-measure: 72ch;
   --page-max: 76rem;
   --gutter: clamp(1.125rem, 2.6vw, 2.5rem);
 

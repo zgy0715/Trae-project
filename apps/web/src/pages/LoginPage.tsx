@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 
 import { login, type WebUser } from "../api";
 import { ErrorBar } from "../components/Bars";
+import { FlowMark } from "../components/Brand";
 import { ArrowIcon } from "../components/icons";
 import { errorMessage } from "../lib/format";
 import { Link, navigate } from "../router";
@@ -41,10 +42,8 @@ export function LoginPage({ next, onAuthenticated }: LoginPageProps) {
     <div className="auth">
       <div className="auth-card">
         <div className="auth-head">
-          <Link to="/" className="brand" aria-label="回到 KnowFlow 介绍页">
-            <span className="brand-mark" aria-hidden="true">
-              K
-            </span>
+          <Link to="/" className="auth-brand" aria-label="回到 KnowFlow 介绍页">
+            <FlowMark size={40} decorative />
             <span className="brand-name">KnowFlow</span>
           </Link>
           <h1 className="h1">登录控制台</h1>

@@ -4,146 +4,6 @@
    层级只靠字号、留白和一条分隔线，浮层才允许出现阴影。
    ========================================================================== */
 
-/* ---------- 外壳 ---------- */
-
-.console {
-  display: grid;
-  grid-template-columns: var(--rail-w) minmax(0, 1fr);
-  min-height: 100dvh;
-  position: relative;
-  z-index: 1;
-}
-
-.rail {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  height: 100dvh;
-  padding: 1.15rem 0.9rem 1.25rem;
-  border-right: 1px solid var(--line);
-  background: rgba(250, 249, 245, 0.92);
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  min-height: 2.25rem;
-  padding: 0.25rem 0.4rem;
-  border-radius: var(--r-sm);
-}
-
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: 0.45rem;
-  background: var(--ink);
-  color: var(--bg);
-  font-size: 0.85rem;
-  font-weight: 680;
-  flex: none;
-}
-
-.brand-name {
-  font-size: var(--text-body);
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  color: var(--ink);
-}
-
-.rail-nav {
-  position: relative;
-  display: grid;
-  gap: 2px;
-}
-
-/* 选中态由单个 pill 滑动表达，避免每项独立切换背景造成跳变。 */
-.rail-pill {
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 0;
-  height: var(--pill-h, 2.35rem);
-  border-radius: 0.55rem;
-  background: var(--surface-2);
-  transform: translate3d(0, var(--pill-y, 0), 0);
-  transition: transform var(--dur-3) var(--ease-spring);
-  pointer-events: none;
-}
-
-.rail-link {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.5rem 0.6rem;
-  border-radius: 0.55rem;
-  font-size: var(--text-body);
-  font-weight: 500;
-  color: var(--ink-2);
-  transition:
-    background-color var(--dur-2) var(--ease),
-    color var(--dur-2) var(--ease),
-    transform var(--dur-1) var(--ease);
-}
-
-.rail-link:active {
-  transform: scale(0.985);
-}
-
-.rail-link .icon {
-  width: 1.05rem;
-  height: 1.05rem;
-  color: var(--muted);
-  transition: color var(--dur-2) var(--ease);
-}
-
-.rail-link:hover {
-  background: rgba(255, 255, 255, 0.8);
-  color: var(--ink);
-}
-
-.rail-link.is-active:hover {
-  background: transparent;
-}
-
-.rail-link:hover .icon {
-  color: var(--ink-2);
-}
-
-.rail-link.is-active {
-  background: transparent;
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.rail-link.is-active .icon {
-  color: var(--accent);
-}
-
-.rail-foot {
-  margin-top: auto;
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--line);
-}
-
-.rail-note {
-  font-size: var(--text-sm);
-  line-height: 1.6;
-  color: var(--faint);
-}
-
-.console-body {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
 /* ---------- 吸顶条 ---------- */
 
 .topbar {
@@ -371,8 +231,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .page-transition > *,
-  .rail-pill {
+  .page-transition > * {
     animation: none !important;
     transition: none !important;
   }
@@ -399,15 +258,15 @@
 
 .h1 {
   font-family: var(--font-serif);
-  font-size: clamp(1.6rem, 2.6vw, 2.15rem);
+  font-size: var(--text-page);
   font-weight: 500;
-  line-height: 1.2;
+  line-height: 1.25;
   letter-spacing: var(--track-tight);
   color: var(--ink);
 }
 
 .h2 {
-  font-size: var(--text-body);
+  font-size: var(--text-heading);
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: var(--track-head);

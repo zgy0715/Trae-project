@@ -1,12 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="KnowFlow">
-  <rect width="32" height="32" rx="8" fill="#141414"/>
-  <path
-    d="M10.5 8.8v14.4M10.5 16l7.2-7.2M10.5 16l8 7.2"
-    fill="none"
-    stroke="#ffffff"
-    stroke-width="2.7"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  />
-  <circle cx="24" cy="8.6" r="2.1" fill="#c96442"/>
+  <rect width="32" height="32" rx="9" fill="#1b1c1e"/>
+  <path d="M10 11.4v9.2c0 .9 1 1.4 1.7.9l6.2-4.6a1.1 1.1 0 0 0 0-1.8l-6.2-4.6a1.1 1.1 0 0 0-1.7.9Z" fill="#ffffff"/>
+  <rect x="21" y="11" width="4" height="2.2" rx="1.1" fill="#ffffff"/>
+  <rect x="21" y="14.9" width="3" height="2.2" rx="1.1" fill="#ffffff" opacity=".8"/>
+  <rect x="21" y="18.8" width="4.5" height="2.2" rx="1.1" fill="#ffffff" opacity=".6"/>
 </svg>
