@@ -268,7 +268,267 @@
   padding-bottom: 2.1rem;
 }
 
+/* ---------- 知识库：Bento 大小瓦片 ---------- */
+
+.bento {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 10.5rem;
+  grid-auto-flow: dense;
+  gap: 1rem;
+}
+
+.bento-card {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 0.75rem;
+  overflow: hidden;
+  padding: 1.05rem;
+  border-radius: var(--r-card);
+  background: var(--cover-bg, var(--surface-2));
+  color: var(--cover-ink, var(--ink));
+  transition: transform var(--dur-2) var(--ease);
+}
+
+.bento-card:hover {
+  transform: translateY(-2px);
+}
+
+.bento-card.is-hero {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+
+.bento-card.is-wide {
+  grid-column: span 2;
+}
+
+.bento-card.is-solo {
+  grid-column: span 2;
+  grid-row: span 1;
+}
+
+/* 骨架沿用卡片尺寸，但保留 shimmer 背景 */
+.bento-card.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--surface-2) 25%,
+    var(--surface-3) 37%,
+    var(--surface-2) 63%
+  );
+  background-size: 400% 100%;
+  animation: shimmer 1.4s var(--ease) infinite;
+}
+
+.bento-body {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  min-width: 0;
+  max-width: calc(100% - 3.25rem);
+}
+
+.bento-card.is-hero .bento-body {
+  align-self: center;
+  max-width: calc(100% - 4.5rem);
+}
+
+.bento-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: var(--track-head);
+}
+
+.bento-card.is-hero .bento-name {
+  font-size: clamp(1.4rem, 2vw, 1.85rem);
+}
+
+.bento-desc {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: 34rem;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  opacity: 0.75;
+}
+
+.bento-card.is-hero .bento-desc {
+  -webkit-line-clamp: 3;
+}
+
+.bento-meta {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.9rem;
+  font-size: var(--text-sm);
+  opacity: 0.8;
+}
+
+.bento-meta b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bento-open {
+  margin-left: auto;
+  font-weight: 560;
+}
+
+.bento-count {
+  position: absolute;
+  top: 50%;
+  right: 0.9rem;
+  transform: translateY(-50%);
+  font-family: var(--font-mono);
+  font-size: clamp(2.6rem, 4.2vw, 4rem);
+  font-weight: 600;
+  line-height: 1;
+  opacity: 0.12;
+  pointer-events: none;
+}
+
+/* ---------- 卡片库：瀑布流 ---------- */
+
+.masonry {
+  column-count: 3;
+  column-gap: 1.25rem;
+}
+
+.masonry > * {
+  break-inside: avoid;
+  margin-bottom: 1.25rem;
+}
+
+.note-card {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--note-accent, var(--line-2));
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.note-card:hover {
+  border-color: var(--accent-line);
+  border-top-color: var(--note-accent, var(--line-2));
+}
+
+.note-card.is-fact {
+  --note-accent: var(--ink-2);
+}
+
+.note-card.is-concept {
+  --note-accent: var(--accent);
+}
+
+.note-card.is-method {
+  --note-accent: var(--info);
+}
+
+.note-card.is-pitfall {
+  --note-accent: var(--warn);
+}
+
+.note-card.is-highlight {
+  --note-accent: var(--ok);
+}
+
+.note-card.is-quote {
+  --note-accent: var(--accent);
+}
+
+.note-card.is-opinion {
+  --note-accent: var(--warn);
+}
+
+.note-card.is-context {
+  --note-accent: var(--muted);
+}
+
+.note-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.note-title {
+  margin-top: 0.1rem;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: var(--track-head);
+}
+
+.note-text {
+  font-size: var(--text-body);
+  line-height: 1.75;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.note-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.15rem;
+}
+
+.note-source {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  color: var(--faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-source:hover {
+  color: var(--accent-ink);
+}
+
 /* ---------- 响应式 ---------- */
+
+@media (max-width: 68rem) {
+  .bento {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .masonry {
+    column-count: 2;
+  }
+}
+
+@media (max-width: 48rem) {
+  .bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 9rem;
+  }
+
+  .bento-card.is-hero,
+  .bento-card.is-wide,
+  .bento-card.is-solo {
+    grid-column: span 2;
+    grid-row: span 1;
+  }
+
+  .bento-card.is-hero .bento-name {
+    font-size: 1.35rem;
+  }
+}
 
 @media (max-width: 40rem) {
   .media-grid {
@@ -285,17 +545,33 @@
   .media-poster::before {
     background-size: 1.6rem 1.6rem;
   }
+
+  .bento {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bento-card.is-hero,
+  .bento-card.is-wide,
+  .bento-card.is-solo {
+    grid-column: span 1;
+  }
+
+  .masonry {
+    column-count: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .media-card,
   .media-poster,
   .media-poster::after,
-  .media-progress span {
+  .media-progress span,
+  .bento-card {
     transition: none;
   }
 
-  .media-card:hover {
+  .media-card:hover,
+  .bento-card:hover {
     transform: none;
   }
 }

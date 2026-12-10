@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 import type { KnowledgeBaseSummary } from "@knowflow/contracts";
 
@@ -6,9 +6,49 @@ import { createKnowledgeBase, listKnowledgeBases } from "../api";
 import { ErrorBar } from "../components/Bars";
 import { Dialog } from "../components/Dialog";
 import { PlusIcon } from "../components/icons";
-import { SkeletonBlock } from "../components/Skeleton";
+import { BentoGridSkeleton } from "../components/Skeleton";
+import { coverStyle } from "../lib/cover";
 import { errorMessage } from "../lib/format";
 import { Link, navigate } from "../router";
+
+interface TileProps {
+  kb: KnowledgeBaseSummary;
+  hero: boolean;
+  wide: boolean;
+  solo: boolean;
+}
+
+function KnowledgeTile({ kb, hero, wide, solo }: TileProps) {
+  const className = [
+    "bento-card",
+    hero ? "is-hero" : "",
+    wide ? "is-wide" : "",
+    solo ? "is-solo" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return (
+    <Link className={className} to={`/knowledge/${kb.id}`} style={coverStyle(kb.id)}>
+      <span className="bento-count" aria-hidden="true">
+        {kb.card_count}
+      </span>
+      <div className="bento-body">
+        <h2 className="bento-name">{kb.name}</h2>
+        <p className="bento-desc">{kb.description || "还没有描述。"}</p>
+      </div>
+      <div className="bento-meta">
+        <span>
+          <b>{kb.video_count}</b> 个视频
+        </span>
+        <span>
+          <b>{kb.card_count}</b> 张卡片
+        </span>
+        <span className="bento-open">打开 →</span>
+      </div>
+    </Link>
+  );
+}
 
 export function KnowledgePage() {
   const [items, setItems] = useState<KnowledgeBaseSummary[] | null>(null);
@@ -62,6 +102,10 @@ export function KnowledgePage() {
   };
 
   const list = items ?? [];
+  const sorted = useMemo(
+    () => [...list].sort((left, right) => right.updated_at.localeCompare(left.updated_at)),
+    [list],
+  );
   const totalVideos = list.reduce((sum, kb) => sum + kb.video_count, 0);
   const totalCards = list.reduce((sum, kb) => sum + kb.card_count, 0);
 
@@ -81,37 +125,22 @@ export function KnowledgePage() {
       </header>
 
       {items !== null && list.length > 0 && (
-        <div className="metrics" role="group" aria-label="知识库概览">
-          <div className="metric">
-            <span className="metric-value">{list.length}</span>
-            <span className="metric-label">知识库</span>
-          </div>
-          <div className="metric">
-            <span className="metric-value">{totalVideos}</span>
-            <span className="metric-label">成员视频</span>
-          </div>
-          <div className="metric is-accent">
-            <span className="metric-value">{totalCards}</span>
-            <span className="metric-label">要点卡片</span>
-          </div>
-        </div>
+        <p className="stat-strip" aria-label="知识库概览">
+          <span>
+            <b>{list.length}</b> 个知识库
+          </span>
+          <span>
+            <b>{totalVideos}</b> 个视频
+          </span>
+          <span>
+            <b>{totalCards}</b> 张卡片
+          </span>
+        </p>
       )}
 
       <ErrorBar message={error} onDismiss={() => setError(null)} />
 
-      {items === null && (
-        <div className="kblist" aria-busy="true">
-          {[0, 1, 2].map((index) => (
-            <div className="kbrow" key={index}>
-              <div>
-                <SkeletonBlock className="sk-line is-lg" />
-                <SkeletonBlock className="sk-line is-short" />
-              </div>
-              <SkeletonBlock className="sk-line is-sm" />
-            </div>
-          ))}
-        </div>
-      )}
+      {items === null && <BentoGridSkeleton />}
 
       {items !== null && list.length === 0 && (
         <div className="empty">
@@ -123,28 +152,16 @@ export function KnowledgePage() {
         </div>
       )}
 
-      {items !== null && list.length > 0 && (
-        <div className="kblist">
-          {list.map((kb) => (
-            <div className="kbrow" key={kb.id}>
-              <div>
-                <h2 className="kbrow-name">
-                  <Link to={`/knowledge/${kb.id}`}>{kb.name}</Link>
-                </h2>
-                <p className="kbrow-desc">{kb.description || "还没有描述。"}</p>
-              </div>
-              <div className="kbrow-stats">
-                <span>
-                  <b>{kb.video_count}</b> 个视频
-                </span>
-                <span>
-                  <b>{kb.card_count}</b> 张卡片
-                </span>
-                <Link className="btn btn-ghost btn-sm" to={`/knowledge/${kb.id}`}>
-                  打开
-                </Link>
-              </div>
-            </div>
+      {items !== null && sorted.length > 0 && (
+        <div className="bento">
+          {sorted.map((kb, index) => (
+            <KnowledgeTile
+              key={kb.id}
+              kb={kb}
+              hero={index === 0}
+              wide={index > 0 && index % 5 === 3}
+              solo={sorted.length === 1 && index === 0}
+            />
           ))}
         </div>
       )}

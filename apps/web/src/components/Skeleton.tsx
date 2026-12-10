@@ -18,6 +18,34 @@ export function PosterGridSkeleton() {
   );
 }
 
+export function BentoGridSkeleton() {
+  return (
+    <div className="bento" aria-busy="true">
+      {[0, 1, 2, 3, 4, 5].map((index) => (
+        <div
+          className={`skeleton ${index === 0 ? "bento-card is-hero" : "bento-card"}`}
+          key={index}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function MasonrySkeleton() {
+  return (
+    <div className="masonry" aria-busy="true">
+      {[0, 1, 2, 3, 4, 5].map((index) => (
+        <div className="note-card" key={index}>
+          <SkeletonBlock className="sk-line is-sm" />
+          <SkeletonBlock className="sk-line is-lg" />
+          <SkeletonBlock className="sk-line" />
+          <SkeletonBlock className="sk-line is-short" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function DetailSkeleton() {
   return (
     <div aria-busy="true">

@@ -6,6 +6,7 @@ import { getLearning, listVideos, patchCard } from "../api";
 import { ErrorBar } from "../components/Bars";
 import { Dialog } from "../components/Dialog";
 import { EvidenceDrawer } from "../components/EvidenceDrawer";
+import { MasonrySkeleton } from "../components/Skeleton";
 import {
   DownloadIcon,
   EditIcon,
@@ -218,23 +219,20 @@ export function CardsPage() {
       </header>
 
       {rows !== null && rows.length > 0 && (
-        <div className="metrics" role="group" aria-label="卡片库概览">
-          <div className="metric">
-            <span className="metric-value">{stats.total}</span>
-            <span className="metric-label">卡片</span>
-          </div>
-          <div className="metric">
-            <span className="metric-value">{stats.videos}</span>
-            <span className="metric-label">来自视频</span>
-          </div>
-          <div className="metric is-accent">
-            <span className="metric-value">{stats.starred}</span>
-            <span className="metric-label">已收藏</span>
-          </div>
-        </div>
+        <p className="stat-strip" aria-label="卡片库概览">
+          <span>
+            <b>{stats.total}</b> 张卡片
+          </span>
+          <span>
+            <b>{stats.videos}</b> 个来源视频
+          </span>
+          <span>
+            <b>{stats.starred}</b> 已收藏
+          </span>
+        </p>
       )}
 
-      <div className="page-head-row" style={{ marginBottom: "1rem" }}>
+      <div className="filter-bar">
         <div className="segmented" role="tablist" aria-label="按类型筛选">
           {[{ id: "all" as const, label: "全部" }, ...presentTypes.map((item) => ({
             id: item,
@@ -268,17 +266,7 @@ export function CardsPage() {
 
       <ErrorBar message={error} onDismiss={() => setError(null)} />
 
-      {rows === null && (
-        <div className="cards" aria-busy="true">
-          {[0, 1, 2, 3].map((index) => (
-            <div className="card" key={index}>
-              <div className="skeleton sk-line is-sm" />
-              <div className="skeleton sk-line is-lg" />
-              <div className="skeleton sk-line is-short" />
-            </div>
-          ))}
-        </div>
-      )}
+      {rows === null && <MasonrySkeleton />}
 
       {rows !== null && rows.length === 0 && (
         <div className="empty">
@@ -298,12 +286,12 @@ export function CardsPage() {
       )}
 
       {visible.length > 0 && (
-        <div className="cards">
+        <div className="masonry">
           {visible.map((row) => {
             const first = row.card.evidence[0];
             return (
-              <article className="card" key={row.card.id}>
-                <header className="card-head">
+              <article className={`note-card is-${row.card.type}`} key={row.card.id}>
+                <header className="note-head">
                   <span className={`card-type is-${row.card.type}`}>
                     {TYPE_LABELS[row.card.type]}
                   </span>
@@ -327,10 +315,10 @@ export function CardsPage() {
                   </button>
                 </header>
 
-                <h3 className="card-title">{row.card.user_title ?? row.card.title}</h3>
-                <p className="card-text">{row.card.user_explanation ?? row.card.explanation}</p>
+                <h3 className="note-title">{row.card.user_title ?? row.card.title}</h3>
+                <p className="note-text">{row.card.user_explanation ?? row.card.explanation}</p>
 
-                <footer className="card-foot">
+                <footer className="note-foot">
                   {first && (
                     <a
                       className="evidence-chip"
@@ -368,15 +356,11 @@ export function CardsPage() {
                     <DownloadIcon />
                     存为图片
                   </button>
-                  <span className="spacer" />
-                  <Link
-                    className="btn btn-quiet btn-sm card-video-link"
-                    to={`/videos/${row.video.id}`}
-                    title={row.video.title}
-                  >
-                    {row.video.title}
-                  </Link>
                 </footer>
+
+                <Link className="note-source" to={`/videos/${row.video.id}`} title={row.video.title}>
+                  {row.video.title}
+                </Link>
               </article>
             );
           })}
