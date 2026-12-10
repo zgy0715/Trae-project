@@ -1,6 +1,7 @@
 import type {
   AnalysisCreateResult,
   CardPatch,
+  ContinueListResult,
   CrossKbLink,
   CrossKbStatus,
   GraphResult,
@@ -16,6 +17,7 @@ import type {
   QaResponse,
   QaScope,
   VideoListResult,
+  VideoProgress,
 } from "@knowflow/contracts";
 
 export interface WebUser {
@@ -231,6 +233,17 @@ export function getVideo(videoId: string): Promise<VideoDetail> {
   videoDetailCache.set(videoId, pending);
   pending.catch(() => videoDetailCache.delete(videoId));
   return pending;
+}
+
+export function listContinue(limit = 5) {
+  return requestData<ContinueListResult>(`/api/v1/continue?limit=${limit}`);
+}
+
+/** 没有上报过进度时返回 null。 */
+export function getVideoProgress(videoId: string) {
+  return requestData<VideoProgress | null>(
+    `/api/v1/videos/${encodeURIComponent(videoId)}/progress`,
+  );
 }
 
 export function listTranscripts(videoId: string) {

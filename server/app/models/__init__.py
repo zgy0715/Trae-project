@@ -22,6 +22,7 @@ from .entities import (
     new_uuid,
     utcnow,
 )
+from .progress import VideoProgress
 
 __all__ = [
     "Analysis",
@@ -44,6 +45,7 @@ __all__ = [
     "User",
     "UserSession",
     "Video",
+    "VideoProgress",
     "new_uuid",
     "utcnow",
 ]

@@ -172,6 +172,84 @@
   color: var(--faint);
 }
 
+/* ---------- 继续看 ---------- */
+
+.continue-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-3);
+}
+
+.continue-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  transition:
+    border-color var(--dur-2) var(--ease),
+    background-color var(--dur-2) var(--ease);
+}
+
+.continue-card:hover {
+  border-color: var(--accent-line);
+  background: var(--accent-wash);
+}
+
+.continue-main {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.continue-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-weight: 560;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.continue-chapter {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.continue-progress {
+  overflow: hidden;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--line);
+}
+
+.continue-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left center;
+  transition: transform var(--dur-2) var(--ease);
+}
+
+.continue-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--faint);
+}
+
+.continue-meta a {
+  color: var(--accent-ink);
+}
+
 /* ---------- 证据栏里的一条引用 ---------- */
 
 .source {
@@ -201,6 +279,8 @@
 @media (prefers-reduced-motion: reduce) {
   .composer,
   .home-card,
+  .continue-card,
+  .continue-progress span,
   .home-row-title {
     transition: none;
   }

@@ -254,6 +254,7 @@ def main() -> int:
                 print(f"知识库「{name}」：{kb_ids[name]}")
 
             jobs: list[tuple[str, str]] = []
+            seeded_videos: list[tuple[str, dict]] = []
             for spec in DEMO_VIDEOS:
                 segments = build_segments(spec["segments"])
                 srt_text = write_srt(subtitles_dir / spec["file_name"], segments)
@@ -273,6 +274,7 @@ def main() -> int:
                 if response.status_code != 201:
                     raise SystemExit(f"建视频失败：{response.text}")
                 video_id = response.json()["data"]["video"]["video_id"]
+                seeded_videos.append((video_id, spec))
 
                 response = client.post(
                     f"/api/v1/videos/{video_id}/transcripts",
@@ -337,6 +339,40 @@ def main() -> int:
                     f"图谱「{name}」：{len(graph['nodes'])} 节点 / "
                     f"{len(graph['edges'])} 条边"
                 )
+
+            if args.analyze:
+                # 首页「继续看」演示：给前两个视频写入进度，位置落在第 2 章开头附近。
+                for video_id, spec in seeded_videos[:2]:
+                    learning = client.get(
+                        f"/api/v1/videos/{video_id}/learning"
+                    ).json()["data"]
+                    chapters = learning["detailed_summary"]["chapters"]
+                    if not chapters:
+                        continue
+                    chapter = chapters[min(1, len(chapters) - 1)]
+                    span = max(
+                        chapter["end_seconds"] - chapter["start_seconds"], 30.0
+                    )
+                    position = round(chapter["start_seconds"] + span * 0.2, 1)
+                    duration = round(
+                        max(item["end_seconds"] for item in chapters), 1
+                    )
+                    saved = client.put(
+                        f"/api/v1/videos/{video_id}/progress",
+                        json={
+                            "position_seconds": position,
+                            "duration_seconds": duration,
+                            "source": "web",
+                        },
+                        headers=headers,
+                    )
+                    if saved.status_code != 200:
+                        print(f"写入进度失败：{saved.status_code} {saved.text}")
+                    else:
+                        print(
+                            f"继续看「{spec['title']}」：{position:.0f}s · "
+                            f"{chapter['title']}"
+                        )
 
             if args.analyze:
                 response = client.post(

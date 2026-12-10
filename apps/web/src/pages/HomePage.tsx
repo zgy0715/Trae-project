@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 
 import type {
+  ContinueItem,
   KnowledgeBaseSummary,
   QaCitation,
   QaResponse,
   VideoListItem,
 } from "@knowflow/contracts";
 
-import { askQuestion, listKnowledgeBases, listVideos } from "../api";
+import {
+  askQuestion,
+  listContinue,
+  listKnowledgeBases,
+  listVideos,
+} from "../api";
 import { AnswerCard } from "../components/AnswerCard";
 import { ErrorBar } from "../components/Bars";
 import { Composer } from "../components/Composer";
@@ -32,6 +38,7 @@ export function HomePage() {
   const { openEvidence } = usePanels();
   const [kbs, setKbs] = useState<KnowledgeBaseSummary[] | null>(null);
   const [videos, setVideos] = useState<VideoListItem[] | null>(null);
+  const [continueItems, setContinueItems] = useState<ContinueItem[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [scopeId, setScopeId] = useState<string | null>(null);
   const [answer, setAnswer] = useState<QaResponse | null>(null);
@@ -49,6 +56,13 @@ export function HomePage() {
       ]);
       setKbs(kbList.items);
       setVideos(videoList.items);
+      // 继续看失败不影响首页其余内容（例如扩展还没上报过任何进度）。
+      try {
+        const continueList = await listContinue(3);
+        setContinueItems(continueList.items);
+      } catch {
+        setContinueItems([]);
+      }
     } catch (caught) {
       setLoadError(errorMessage(caught));
       setKbs([]);
@@ -143,6 +157,50 @@ export function HomePage() {
       </section>
 
       <ErrorBar message={loadError} onDismiss={() => setLoadError(null)} />
+
+      {continueItems.length > 0 && (
+        <section className="home-section">
+          <h2 className="h2">继续看</h2>
+          <div className="continue-grid">
+            {continueItems.map((item) => (
+              <article className="continue-card" key={item.video_id}>
+                <a
+                  className="continue-main"
+                  href={item.resume_url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <strong className="continue-title">{item.title}</strong>
+                  <span className="continue-chapter">
+                    {item.chapter
+                      ? `第 ${item.chapter.index ?? "—"} 章 · ${item.chapter.title}`
+                      : partLabel(item.part_number)}
+                  </span>
+                </a>
+                <div
+                  className="continue-progress"
+                  role="progressbar"
+                  aria-label="观看进度"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round((item.percent ?? 0) * 100)}
+                >
+                  <span style={{ transform: `scaleX(${item.percent ?? 0})` }} />
+                </div>
+                <div className="continue-meta">
+                  <span>
+                    看到 {formatClock(item.position_seconds)}
+                    {item.duration_seconds
+                      ? ` / ${formatClock(item.duration_seconds)}`
+                      : ""}
+                  </span>
+                  <Link to={`/videos/${item.video_id}`}>查看要点</Link>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="home-section">
         <h2 className="h2">最近工作区</h2>

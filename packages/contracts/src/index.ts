@@ -235,6 +235,41 @@ export interface VideoListResult {
   offset: number;
 }
 
+/** GET /videos/{video_id}/progress：用户看到哪了。 */
+export interface VideoProgress {
+  video_id: string;
+  position_seconds: number;
+  duration_seconds: number | null;
+  source: "extension" | "web" | string;
+  updated_at: string;
+}
+
+/** 继续看列表里“上次听到哪一章”。 */
+export interface ContinueChapter {
+  index: number | null;
+  title: string;
+  start_seconds: number;
+}
+
+/** GET /continue */
+export interface ContinueItem {
+  video_id: string;
+  title: string;
+  part_number: number | null;
+  original_url: string;
+  resume_url: string;
+  position_seconds: number;
+  duration_seconds: number | null;
+  percent: number | null;
+  chapter: ContinueChapter | null;
+  updated_at: string;
+}
+
+export interface ContinueListResult {
+  items: ContinueItem[];
+  total: number;
+}
+
 /** POST /videos/{video_id}/analyses 响应 */
 export interface AnalysisCreateResult {
   job_id: string;

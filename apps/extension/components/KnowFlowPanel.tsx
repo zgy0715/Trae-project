@@ -24,6 +24,7 @@ import {
   type SubtitleQualityStatus,
 } from "../lib/subtitles";
 import { readPageSubtitles } from "../lib/page-subtitles";
+import { readProgressSnapshot } from "../lib/progress-reporter";
 import {
   contextToPayload,
   trackToPayload,
@@ -885,6 +886,44 @@ export function KnowFlowPanel() {
       window.removeEventListener("popstate", tick);
       window.removeEventListener("hashchange", tick);
       titleObserver?.disconnect();
+    };
+  }, []);
+
+  // 播放进度：面板收起也照常上报（组件仍挂载），供 Web 首页“继续看”使用。
+  // 只读播放器位置，不 play/pause；未建档的视频由 Background 直接跳过。
+  useEffect(() => {
+    const report = () => {
+      const context = sessionRef.current?.currentContext;
+      const snapshot = readProgressSnapshot(
+        document.querySelector<HTMLVideoElement>("video"),
+      );
+      if (!context || !snapshot) {
+        return;
+      }
+      void browser.runtime
+        .sendMessage({
+          type: "REPORT_PROGRESS",
+          requestId: crypto.randomUUID(),
+          videoKey: context.pageVideoKey,
+          positionSeconds: snapshot.positionSeconds,
+          durationSeconds: snapshot.durationSeconds,
+        })
+        .catch(() => {
+          // 进度上报是尽力而为，失败不影响播放与面板。
+        });
+    };
+    const intervalId = window.setInterval(report, 15_000);
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        report();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", report);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", report);
     };
   }, []);
 

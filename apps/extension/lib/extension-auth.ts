@@ -81,7 +81,14 @@ export type ExtensionRequest =
     }
   | { type: "GET_JOB"; requestId: string; jobId: string }
   | { type: "GET_LEARNING"; requestId: string; videoId: string }
-  | { type: "GET_VIDEO_STATE"; requestId: string; videoKey: string };
+  | { type: "GET_VIDEO_STATE"; requestId: string; videoKey: string }
+  | {
+      type: "REPORT_PROGRESS";
+      requestId: string;
+      videoKey: string;
+      positionSeconds: number;
+      durationSeconds: number | null;
+    };
 
 export interface ExtensionResponse {
   ok: boolean;
@@ -336,6 +343,34 @@ export async function fetchLearning(
     auth.apiBaseUrl,
     `/videos/${videoId}/learning`,
     { method: "GET" },
+    auth.token,
+  );
+}
+
+export interface SavedProgress {
+  video_id: string;
+  position_seconds: number;
+  duration_seconds: number | null;
+}
+
+/** 播放器定期上报当前进度；只有已建档的视频才会被服务端接受。 */
+export async function reportProgress(
+  auth: StoredAuth,
+  videoId: string,
+  positionSeconds: number,
+  durationSeconds: number | null,
+): Promise<SavedProgress> {
+  return apiRequest<SavedProgress>(
+    auth.apiBaseUrl,
+    `/videos/${videoId}/progress`,
+    {
+      method: "PUT",
+      body: JSON.stringify({
+        position_seconds: positionSeconds,
+        duration_seconds: durationSeconds,
+        source: "extension",
+      }),
+    },
     auth.token,
   );
 }

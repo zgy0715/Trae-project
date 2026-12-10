@@ -8,6 +8,7 @@ import type {
   KnowledgeBaseSummary,
   LearningCard,
   LearningResult,
+  VideoProgress,
 } from "@knowflow/contracts";
 
 import {
@@ -17,6 +18,7 @@ import {
   createAnalysis,
   getJob,
   getLearning,
+  getVideoProgress,
   listKnowledgeBases,
   listTranscripts,
   listVideos,
@@ -280,6 +282,7 @@ interface VideoPageProps {
 export function VideoPage({ videoId }: VideoPageProps) {
   const [learning, setLearning] = useState<LearningResult | null>(null);
   const [tracks, setTracks] = useState<SubtitleTrackInfo[] | null>(null);
+  const [progress, setProgress] = useState<VideoProgress | null>(null);
   const [job, setJob] = useState<JobInfo | null>(null);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [listStatus, setListStatus] = useState<AnalysisStatus | null>(null);
@@ -319,6 +322,9 @@ export function VideoPage({ videoId }: VideoPageProps) {
       ]);
       setLearning(learningData);
       setTracks(trackList);
+      void getVideoProgress(videoId)
+        .then(setProgress)
+        .catch(() => setProgress(null));
 
       try {
         const list = await listVideos({ limit: 100 });
@@ -805,6 +811,17 @@ export function VideoPage({ videoId }: VideoPageProps) {
           <span className="tag">{partLabel(learning.video.part_number)}</span>
           <span className="tag">{segmentCount > 0 ? `${segmentCount} 段字幕` : "尚无字幕"}</span>
           {duration > 0 && <span className="tag">{formatClock(duration)}</span>}
+          {progress && progress.position_seconds >= 5 && (
+            <a
+              className="tag"
+              href={originalUrlAt(learning.video.original_url, progress.position_seconds)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              上次看到 {formatClock(progress.position_seconds)}
+              <ExternalIcon />
+            </a>
+          )}
           <a
             className="tag"
             href={learning.video.original_url}
