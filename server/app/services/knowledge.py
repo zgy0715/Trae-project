@@ -249,6 +249,7 @@ def kb_summary(db: Session, kb: KnowledgeBase) -> dict[str, Any]:
         "description": kb.description,
         "video_count": stats["video_count"],
         "card_count": stats["card_count"],
+        "archived_at": iso_utc(kb.archived_at),
         "created_at": iso_utc(kb.created_at),
         "updated_at": iso_utc(kb.updated_at),
     }
@@ -295,8 +296,18 @@ def kb_videos(db: Session, kb: KnowledgeBase) -> list[dict[str, Any]]:
     return items
 
 
-def list_kbs(db: Session, owner_id: str, video_id: str | None = None) -> list[dict[str, Any]]:
+def list_kbs(
+    db: Session,
+    owner_id: str,
+    video_id: str | None = None,
+    *,
+    status: str = "active",
+) -> list[dict[str, Any]]:
     query = select(KnowledgeBase).where(KnowledgeBase.owner_id == owner_id)
+    if status == "active":
+        query = query.where(KnowledgeBase.archived_at.is_(None))
+    elif status == "archived":
+        query = query.where(KnowledgeBase.archived_at.is_not(None))
     if video_id:
         query = query.where(
             KnowledgeBase.id.in_(
@@ -341,6 +352,7 @@ def update_kb(
     *,
     name: str | None = None,
     description: str | None = None,
+    archived: bool | None = None,
 ) -> KnowledgeBase:
     if name is not None:
         clean_name = " ".join(name.split())
@@ -358,15 +370,38 @@ def update_kb(
         kb.name = clean_name
     if description is not None:
         kb.description = description.strip() or None
+    content_changed = name is not None or description is not None
+    if archived is not None:
+        if archived and kb.archived_at is None:
+            kb.archived_at = utcnow()
+            add_audit(
+                db,
+                kb.owner_id,
+                "kb.archived",
+                "knowledge_base",
+                kb.id,
+                {"name": kb.name},
+            )
+        elif not archived and kb.archived_at is not None:
+            kb.archived_at = None
+            add_audit(
+                db,
+                kb.owner_id,
+                "kb.restored",
+                "knowledge_base",
+                kb.id,
+                {"name": kb.name},
+            )
     kb.updated_at = utcnow()
-    add_audit(
-        db,
-        kb.owner_id,
-        "kb.updated",
-        "knowledge_base",
-        kb.id,
-        {"name": kb.name},
-    )
+    if content_changed:
+        add_audit(
+            db,
+            kb.owner_id,
+            "kb.updated",
+            "knowledge_base",
+            kb.id,
+            {"name": kb.name},
+        )
     db.flush()
     return kb
 

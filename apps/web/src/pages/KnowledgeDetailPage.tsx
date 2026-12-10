@@ -61,6 +61,7 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
   const [renameError, setRenameError] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [archiveBusy, setArchiveBusy] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -121,6 +122,28 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
       setRenameError(errorMessage(caught));
     } finally {
       setRenameBusy(false);
+    }
+  };
+
+  const toggleArchive = async () => {
+    if (!kb) {
+      return;
+    }
+    setArchiveBusy(true);
+    setError(null);
+    try {
+      const archived = kb.archived_at === null;
+      await updateKnowledgeBase(kbId, { archived });
+      setNotice(
+        archived
+          ? "已归档；视频、卡片和对话都还在，可在「已归档」列表恢复。"
+          : "已恢复使用。",
+      );
+      await load();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setArchiveBusy(false);
     }
   };
 
@@ -302,6 +325,14 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
               <EditIcon />
               编辑
             </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => void toggleArchive()}
+              disabled={archiveBusy}
+            >
+              {archiveBusy ? "处理中" : kb.archived_at ? "恢复使用" : "归档"}
+            </button>
           </div>
           {deleteConfirm ? (
             <>
@@ -334,6 +365,11 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
         </div>
 
         <p className="lede">{kb.description || "还没有描述。"}</p>
+        {kb.archived_at && (
+          <p className="inline-note">
+            已归档 · 仅在「已归档」列表中出现；内容仍可查看，可随时恢复。
+          </p>
+        )}
       </header>
 
       <div className="metrics" role="group" aria-label="知识库概览">

@@ -322,9 +322,18 @@ export function getCardEvidence(cardId: string) {
   );
 }
 
-export function listKnowledgeBases(videoId?: string) {
-  const suffix = videoId ? `?video_id=${encodeURIComponent(videoId)}` : "";
-  return requestData<KnowledgeBaseListResult>(`/api/v1/knowledge-bases${suffix}`);
+export function listKnowledgeBases(
+  videoId?: string,
+  status: "active" | "archived" | "all" = "active",
+) {
+  const search = new URLSearchParams();
+  if (videoId) {
+    search.set("video_id", videoId);
+  }
+  search.set("status", status);
+  return requestData<KnowledgeBaseListResult>(
+    `/api/v1/knowledge-bases?${search.toString()}`,
+  );
 }
 
 export function createKnowledgeBase(input: KnowledgeBaseInput) {

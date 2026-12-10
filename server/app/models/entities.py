@@ -321,6 +321,8 @@ class KnowledgeBase(Base):
     )
     name: Mapped[str] = mapped_column(String(80))
     description: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # 归档只从默认列表隐藏，不删视频、卡片或对话；恢复后原样回到列表。
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 

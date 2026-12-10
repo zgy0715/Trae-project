@@ -13,6 +13,7 @@ import "./styles/transcript.css";
 import "./styles/shell.css";
 import "./styles/home.css";
 import "./styles/collections.css";
+import "./styles/knowledge.css";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {

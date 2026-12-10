@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
@@ -54,6 +55,7 @@ class KnowledgeBasePatch(BaseModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=80)
     description: str | None = Field(default=None, max_length=500)
+    archived: bool | None = None
 
 
 class KnowledgeBaseVideoAdd(BaseModel):
@@ -66,12 +68,15 @@ class KnowledgeBaseVideoAdd(BaseModel):
 def get_knowledge_bases(
     request: Request,
     video_id: str | None = None,
+    status: Literal["active", "archived", "all"] = "active",
     context: AuthContext = Depends(get_auth_context),
     db: Session = Depends(get_db_session),
 ) -> dict:
     if video_id:
         get_owned_video(db, context.user.id, video_id)
-    return envelope({"items": list_kbs(db, context.user.id, video_id)}, request)
+    return envelope(
+        {"items": list_kbs(db, context.user.id, video_id, status=status)}, request
+    )
 
 
 @router.post("/knowledge-bases", status_code=201)
@@ -109,7 +114,13 @@ def patch_knowledge_base(
     db: Session = Depends(get_db_session),
 ):
     kb = get_owned_kb(db, context.user.id, kb_id)
-    update_kb(db, kb, name=payload.name, description=payload.description)
+    update_kb(
+        db,
+        kb,
+        name=payload.name,
+        description=payload.description,
+        archived=payload.archived,
+    )
     db.commit()
     return json_response(kb_summary(db, kb), request)
 

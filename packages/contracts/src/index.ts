@@ -312,6 +312,8 @@ export interface KnowledgeBaseSummary {
   description: string | null;
   video_count: number;
   card_count: number;
+  /** 归档时间；null 表示在使用中。归档只隐藏，不删除任何内容。 */
+  archived_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -328,6 +330,8 @@ export interface KnowledgeBaseInput {
 export interface KnowledgeBasePatchInput {
   name?: string;
   description?: string | null;
+  /** true 归档，false 恢复。 */
+  archived?: boolean;
 }
 
 export interface ConceptSummary {

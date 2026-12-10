@@ -1,0 +1,108 @@
+/* 知识库列表：卡片菜单、归档状态与删除确认。 */
+
+.bento-item {
+  position: relative;
+  min-width: 0;
+}
+
+.bento-item.is-hero {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+
+.bento-item.is-wide {
+  grid-column: span 2;
+}
+
+.bento-item.is-solo {
+  grid-column: span 2;
+  grid-row: span 1;
+}
+
+.bento-item > .bento-card {
+  height: 100%;
+}
+
+.bento-item.is-archived .bento-card {
+  opacity: 0.78;
+  filter: saturate(0.55);
+}
+
+.bento-actions {
+  position: absolute;
+  top: 0.65rem;
+  right: 0.65rem;
+  z-index: 3;
+}
+
+.bento-menu-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(6px);
+  color: var(--ink-2);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.bento-menu-btn:hover {
+  background: #fff;
+}
+
+.bento-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  display: grid;
+  gap: 1px;
+  min-width: 8rem;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+
+.bento-menu button {
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.bento-menu button:hover {
+  background: var(--surface-2);
+}
+
+.bento-menu button.is-danger {
+  color: var(--danger);
+}
+
+.bento-archived {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  background: rgba(20, 20, 20, 0.1);
+  color: var(--ink-2);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.seg-count {
+  margin-left: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.delete-warning {
+  margin: 0;
+  color: var(--ink-2);
+  line-height: 1.75;
+}
