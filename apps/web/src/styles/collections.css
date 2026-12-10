@@ -879,6 +879,11 @@
   .masonry {
     column-count: 1;
   }
+
+  /* 手机端筛选 chip 已带数量，隐藏「显示 X / Y」避免单独占一行 */
+  .filter-bar .inline-note {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
