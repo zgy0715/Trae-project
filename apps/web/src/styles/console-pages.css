@@ -892,14 +892,6 @@ details.panel {
 }
 
 @media (max-width: 68rem) {
-  .qa-workbench {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .qa-rail-wrap {
-    position: static;
-  }
-
   .conversation-layout {
     grid-template-columns: minmax(0, 1fr);
   }

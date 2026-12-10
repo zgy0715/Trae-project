@@ -311,3 +311,14 @@
   color: #fff;
 }
 
+
+/* 手机与窄栏：回答和证据改为上下堆叠。必须放在基础规则之后。 */
+@media (max-width: 68rem) {
+  .qa-workbench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .qa-rail-wrap {
+    position: static;
+  }
+}
