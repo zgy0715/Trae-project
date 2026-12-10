@@ -153,7 +153,11 @@ export function LibraryPage() {
     return raw ?? "";
   });
   const [debouncedQuery, setDebouncedQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>(() =>
+    new URLSearchParams(window.location.search).get("filter") === "watchlist"
+      ? "watchlist"
+      : "all",
+  );
   const [watchlistIds, setWatchlistIds] = useState<Set<string> | null>(null);
   const sequence = useRef(0);
 
