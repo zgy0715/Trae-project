@@ -2,6 +2,7 @@ import type { ExtensionInfo } from "@knowflow/contracts";
 
 import {
   addVideoToKnowledgeBase,
+  askVideoQuestion,
   clearAuth,
   createVideo,
   ExtensionApiError,
@@ -184,6 +185,27 @@ async function handleRequest(message: ExtensionRequest): Promise<ExtensionRespon
         return notPaired();
       }
       return ok(await fetchKnowledgeBases(auth));
+    }
+    case "ASK_VIDEO_QA": {
+      const auth = await loadAuth();
+      if (!auth) {
+        return notPaired();
+      }
+      try {
+        return ok(
+          await askVideoQuestion(
+            auth,
+            message.videoId,
+            message.question,
+            message.threadId,
+          ),
+        );
+      } catch (error) {
+        if (error instanceof ExtensionApiError && error.status === 401) {
+          await clearAuth();
+        }
+        throw error;
+      }
     }
     case "ADD_TO_KB": {
       const auth = await loadAuth();

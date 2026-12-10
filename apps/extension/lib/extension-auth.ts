@@ -2,6 +2,8 @@ import type {
   JobInfo,
   KnowledgeBaseSummary,
   LearningResult,
+  QaResponse,
+  QaScope,
   VideoContext,
   VideoImportItem,
   VideoImportResult,
@@ -94,6 +96,13 @@ export type ExtensionRequest =
     }
   | { type: "GET_KNOWLEDGE_BASES"; requestId: string }
   | { type: "ADD_TO_KB"; requestId: string; kbId: string; videoId: string }
+  | {
+      type: "ASK_VIDEO_QA";
+      requestId: string;
+      videoId: string;
+      question: string;
+      threadId: string | null;
+    }
   | {
       type: "IMPORT_FAVORITES";
       requestId: string;
@@ -396,6 +405,29 @@ export async function fetchKnowledgeBases(
     auth.token,
   );
   return data.items;
+}
+
+/** 面板内问答：范围固定为当前视频，回答只引用该视频的字幕证据。 */
+export async function askVideoQuestion(
+  auth: StoredAuth,
+  videoId: string,
+  question: string,
+  threadId: string | null,
+): Promise<QaResponse> {
+  const scope: QaScope = { type: "video", ids: [videoId] };
+  return apiRequest<QaResponse>(
+    auth.apiBaseUrl,
+    "/qa",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        scope,
+        question,
+        thread_id: threadId,
+      }),
+    },
+    auth.token,
+  );
 }
 
 export async function addVideoToKnowledgeBase(

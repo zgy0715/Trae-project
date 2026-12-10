@@ -15,6 +15,7 @@ import {
 import type { VideoContextSession } from "../lib/video-context-session";
 import type { SubtitleDraftState } from "../lib/subtitles";
 import { formatClock } from "../lib/format";
+import { PanelQa } from "./PanelQa";
 import { styles } from "./panel-styles";
 
 const STAGE_ORDER: JobStage[] = [
@@ -70,7 +71,7 @@ export function AnalysisPanel({
   const [learning, setLearning] = useState<LearningResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<"quick" | "chapters" | "cards">("quick");
+  const [tab, setTab] = useState<"quick" | "chapters" | "cards" | "qa">("quick");
   const [kbs, setKbs] = useState<KnowledgeBaseSummary[] | null>(null);
   const [kbId, setKbId] = useState("");
   const [kbBusy, setKbBusy] = useState(false);
@@ -239,13 +240,15 @@ export function AnalysisPanel({
   }, [autoStartSignal, connected, draftState, runAnalysis]);
 
   const pollJob = async (jobId: string, targetVideoId: string) => {
+    // 自动连播切走后，旧页面的轮询必须停下，不能把结果回填到新页面。
+    const generation = session.generation;
     for (let attempt = 0; attempt < 120; attempt += 1) {
       const response = (await browser.runtime.sendMessage({
         type: "GET_JOB",
         requestId: crypto.randomUUID(),
         jobId,
       })) as ExtensionResponse;
-      if (!mountedRef.current) {
+      if (!mountedRef.current || session.generation !== generation) {
         return;
       }
       if (!response.ok) {
@@ -423,6 +426,7 @@ export function AnalysisPanel({
                 ["quick", "速览"],
                 ["chapters", "时间轴"],
                 ["cards", "卡片"],
+                ["qa", "问答"],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -515,6 +519,8 @@ export function AnalysisPanel({
               )}
             </div>
           )}
+
+          {tab === "qa" && <PanelQa videoId={videoId} onSeek={onSeek} />}
 
           <div style={styles.box}>
             <div style={styles.blockHead}>
