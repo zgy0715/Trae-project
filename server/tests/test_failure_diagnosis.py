@@ -9,11 +9,13 @@ import httpx
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 from app.core.config import Settings
 from app.db import Base, create_db_engine
+from app.models import LlmCall
 from app.services.analysis_service import (
+    PROMPTS,
     RETRYABLE_ERROR_CODES,
     schema_outdated_detail,
 )
@@ -201,6 +203,61 @@ def migrate(path: Path, monkeypatch: pytest.MonkeyPatch, revision: str) -> Confi
     config = Config(str(SERVER_DIR / "alembic.ini"))
     command.upgrade(config, revision)
     return config
+
+
+def test_finish_reason_length_is_explicit_and_not_retried(workspace, app) -> None:
+    job_id = submit(workspace["client"], workspace["csrf"], workspace["video_id"])
+    job_id = job_id.json()["data"]["job_id"]
+
+    claimed, ok = run_next(
+        app,
+        segment_ids=workspace["segment_ids"],
+        finish_reasons={"detailed": ["length"]},
+    )
+    assert claimed == job_id
+    assert ok is False
+
+    data = job_data(workspace["client"], job_id)
+    assert data["status"] == "failed"
+    assert data["error"]["code"] == "LLM_OUTPUT_TRUNCATED"
+    assert "max_tokens=6000" in data["error"]["message"]
+
+    # 视频列表也要带出失败原因，任务页不用回面板才能看到。
+    videos = workspace["client"].get("/api/v1/videos").json()["data"]["items"]
+    item = next(row for row in videos if row["id"] == workspace["video_id"])
+    assert item["last_error"]["code"] == "LLM_OUTPUT_TRUNCATED"
+
+    with app.state.session_factory() as db:
+        calls = list(
+            db.scalars(select(LlmCall).where(LlmCall.job_id == job_id)).all()
+        )
+    # 截断后不再发一次同样预算的 repair 请求。
+    assert [call.purpose for call in calls] == ["quick", "detailed"]
+    assert calls[-1].completion_tokens is not None
+
+
+def test_prompt_budgets_cover_long_videos() -> None:
+    # 471 段 / 20 分钟的课程曾因 2000 上限被截断；这里守住输出预算不回退。
+    assert PROMPTS["detailed"]["max_tokens"] >= 4000
+    assert PROMPTS["cards"]["max_tokens"] >= 4000
+
+
+def test_deepseek_client_returns_finish_reason() -> None:
+    response = httpx.Response(
+        200,
+        json={
+            "choices": [
+                {"message": {"content": "{}"}, "finish_reason": "length"}
+            ],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 6000},
+        },
+    )
+    client, _ = build_client([response])
+    result = client.chat_json(
+        system="system", user="user", purpose="quick", max_tokens=6000, temperature=0.0
+    )
+    assert result.finish_reason == "length"
+    assert result.completion_tokens == 6000
 
 
 def test_worker_refuses_when_database_is_behind_head(

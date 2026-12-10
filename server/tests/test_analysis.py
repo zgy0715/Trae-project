@@ -124,11 +124,15 @@ def run_next(
     segment_ids: list[str],
     responses: dict[str, list[str]] | None = None,
     errors: dict[str, list[str]] | None = None,
+    finish_reasons: dict[str, list[str]] | None = None,
 ) -> tuple[str, bool]:
     job_id = claim_job(app.state.session_factory)
     assert job_id is not None
     llm = FakeLlmClient(
-        segment_ids=segment_ids, responses=responses, errors=errors
+        segment_ids=segment_ids,
+        responses=responses,
+        errors=errors,
+        finish_reasons=finish_reasons,
     )
     from app.services.analysis_service import run_job
 

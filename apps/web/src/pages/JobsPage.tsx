@@ -170,6 +170,11 @@ export function JobsPage() {
                             : "尚无字幕"}
                         </span>
                       </div>
+                      {video.analysis_status === "failed" && video.last_error && (
+                        <p className="vrow-error">
+                          {video.last_error.code} · {video.last_error.message}
+                        </p>
+                      )}
                     </div>
 
                     <div className="vrow-side">

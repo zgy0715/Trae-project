@@ -39,6 +39,7 @@ const ERROR_LABELS: Record<string, string> = {
   LLM_TIMEOUT: "模型响应超时，可以再试一次。",
   LLM_HTTP_ERROR: "模型服务暂时不可用。",
   JSON_INVALID: "模型输出格式异常。",
+  LLM_OUTPUT_TRUNCATED: "模型输出被长度上限截断，结果不完整。",
   EVIDENCE_INVALID: "生成的章节或卡片证据不足，本次结果没有发布。",
   TRANSCRIPT_TOO_LONG: "字幕超过 5 万字，请换较短的视频。",
   SUBTITLE_NOT_FOUND: "这个视频还没有可用字幕。",

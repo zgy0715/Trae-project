@@ -90,8 +90,8 @@ PROMPTS: dict[str, dict[str, Any]] = {
         ),
     },
     "detailed": {
-        "version": "detailed-v1",
-        "max_tokens": 2000,
+        "version": "detailed-v2",
+        "max_tokens": 6000,
         "temperature": 0.2,
         "instruction": (
             "请生成详细总结，输出 JSON："
@@ -104,7 +104,7 @@ PROMPTS: dict[str, dict[str, Any]] = {
     },
     "cards": {
         "version": "cards-v2",
-        "max_tokens": 2500,
+        "max_tokens": 5000,
         "temperature": 0.2,
         "instruction": (
             "请生成 6 到 12 张要点卡片，输出 JSON："
@@ -246,6 +246,16 @@ def _chat_json(
         max_tokens=spec["max_tokens"],
         temperature=spec["temperature"],
     )
+
+    # 输出被 max_tokens 截断时，JSON 必然不完整；直接给出可诊断的错误，
+    # 不再走一次同样预算的修复请求。
+    if result.finish_reason == "length":
+        db.commit()
+        raise LlmError(
+            "LLM_OUTPUT_TRUNCATED",
+            f"模型输出达到长度上限（max_tokens={spec['max_tokens']}），"
+            f"{purpose} 结果被截断。请重试；如果反复出现，请拆成较短的分 P。",
+        )
 
     try:
         parsed = _parse_json_object(result.content)
@@ -730,5 +740,13 @@ def video_list_item(db: Session, video: Video) -> dict[str, Any]:
         "analysis_status": analysis_status,
         "active_job": active_job,
         "quick_summary": quick,
+        "last_error": (
+            {
+                "code": latest_job.error_code or "UNKNOWN_ERROR",
+                "message": latest_job.error_message or "解析失败，请重试。",
+            }
+            if analysis_status == "failed" and latest_job is not None
+            else None
+        ),
         "updated_at": iso_utc(max(timestamps)),
     }

@@ -68,6 +68,8 @@ class ChatResult:
     prompt_tokens: int | None
     completion_tokens: int | None
     raw: str
+    # OpenAI 兼容接口的结束原因；"length" 表示输出被 max_tokens 截断。
+    finish_reason: str | None = None
 
 
 class LlmClient(Protocol):
@@ -144,13 +146,18 @@ class DeepSeekClient:
                 if response.status_code >= 400:
                     raise _http_error(response)
                 body = response.json()
-                content = body["choices"][0]["message"]["content"]
+                choice = body["choices"][0]
+                content = choice["message"]["content"]
+                finish_reason = choice.get("finish_reason")
+                if not isinstance(finish_reason, str):
+                    finish_reason = None
                 usage = body.get("usage") or {}
                 return ChatResult(
                     content=content,
                     prompt_tokens=usage.get("prompt_tokens"),
                     completion_tokens=usage.get("completion_tokens"),
                     raw=response.text,
+                    finish_reason=finish_reason,
                 )
             except httpx.TimeoutException as exc:
                 last_error = LlmError("LLM_TIMEOUT", "模型请求超时")
@@ -179,6 +186,7 @@ class FakeLlmClient:
         *,
         responses: dict[str, list[str]] | None = None,
         errors: dict[str, list[str]] | None = None,
+        finish_reasons: dict[str, list[str]] | None = None,
         segment_ids: list[str] | None = None,
     ) -> None:
         self.fixtures_dir = fixtures_dir or (
@@ -186,6 +194,9 @@ class FakeLlmClient:
         )
         self.responses = {key: list(value) for key, value in (responses or {}).items()}
         self.errors = {key: list(value) for key, value in (errors or {}).items()}
+        self.finish_reasons = {
+            key: list(value) for key, value in (finish_reasons or {}).items()
+        }
         self.segment_ids = segment_ids or []
         self.calls: list[str] = []
 
@@ -218,11 +229,14 @@ class FakeLlmClient:
                 raise LlmError("FAKE_FIXTURE_MISSING", f"缺少 fake fixture: {purpose}")
             content = path.read_text(encoding="utf-8")
         content = self._render(content)
+        queued_reasons = self.finish_reasons.get(purpose) or []
+        finish_reason = queued_reasons.pop(0) if queued_reasons else None
         return ChatResult(
             content=content,
             prompt_tokens=len(user) // 4,
             completion_tokens=len(content) // 4,
             raw=content,
+            finish_reason=finish_reason,
         )
 
 

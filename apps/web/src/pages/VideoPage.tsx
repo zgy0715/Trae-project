@@ -95,6 +95,7 @@ const ERROR_LABELS: Record<string, string> = {
   LLM_INSUFFICIENT_BALANCE: "模型账户余额不足，请充值后再解析。",
   LLM_REQUEST_REJECTED: "模型服务拒绝了本次请求，请检查模型配置。",
   LLM_RESPONSE_INVALID: "模型返回的结构不合法，可以再试一次。",
+  LLM_OUTPUT_TRUNCATED: "模型输出被长度上限截断，结果不完整；请重试，或拆成较短的分 P。",
   JSON_INVALID: "模型输出格式异常。",
   EVIDENCE_INVALID: "生成的章节或卡片证据不足，本次结果没有发布。",
   TRANSCRIPT_TOO_LONG: "字幕超过 2 万字，请换较短的视频。",
