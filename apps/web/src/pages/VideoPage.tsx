@@ -819,7 +819,7 @@ export function VideoPage({ videoId }: VideoPageProps) {
           <h1 className="h1 is-clamp-2" title={learning.video.title}>
             {learning.video.title}
           </h1>
-          <div className="row">
+          <div className="row-wrap">
             <button
               type="button"
               className={`btn btn-sm ${watching ? "btn-ghost" : ""}`}

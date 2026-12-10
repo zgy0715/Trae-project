@@ -74,6 +74,18 @@ export function KnowledgeGraph({
     );
   }, [data]);
 
+  // 手机上节点面板在画布下方；选中后把它带到视口里，避免“点了没反应”。
+  useEffect(() => {
+    if (!selected || !window.matchMedia("(max-width: 68rem)").matches) {
+      return;
+    }
+    window.requestAnimationFrame(() => {
+      document
+        .querySelector(".graph-panel")
+        ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+  }, [selected]);
+
   const videoCount = data?.nodes.filter((node) => node.type === "video").length ?? 0;
 
   return (

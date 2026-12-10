@@ -1,0 +1,46 @@
+/* 手机端收口：触控命中区、图谱可读性、整页滚动与筛选条提示。 */
+
+@media (max-width: 48rem) {
+  .icon-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  /* 手机上筛选条改为换行，避免右边切掉半个字。 */
+  .filter-bar .segmented {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .transcript-lines {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .graph-node-type,
+  .graph-node-stat {
+    font-size: 10.5px;
+  }
+
+  .graph-node-title {
+    font-size: 13px;
+  }
+
+  .graph-node-meta {
+    display: none;
+  }
+
+  .graph-edge-label,
+  .graph-band text {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 30rem) {
+  .media-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+}

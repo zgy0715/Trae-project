@@ -223,7 +223,7 @@ export function TranscriptPage({ videoId }: TranscriptPageProps) {
         </nav>
         <div className="page-head-row">
           <h1 className="h1 is-clamp-2">{learning.video.title}</h1>
-          <div className="row">
+          <div className="row-wrap">
             <Link className="btn btn-ghost btn-sm" to={`/videos/${videoId}`}>
               返回视频
             </Link>
