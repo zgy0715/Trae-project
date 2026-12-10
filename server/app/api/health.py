@@ -1,6 +1,6 @@
 """健康检查路由。
 
-响应遵循 docs/06_API接口约定.md 的 data + request_id 包装。
+响应遵循统一的 data + request_id 包装。
 """
 
 from fastapi import APIRouter, Request

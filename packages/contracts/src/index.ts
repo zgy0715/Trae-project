@@ -13,7 +13,7 @@ export type PlatformId = "bilibili";
 export type PlayerState = "missing" | "loading" | "ready";
 
 /**
- * 视频上下文。字段与 docs/04_系统架构与数据流.md 5.2 对齐。
+ * 视频上下文。字段与后端 VideoContext 对齐。
  * 标题不是主键，pageVideoKey 才是同一分 P 的稳定身份。
  */
 export interface VideoContext {
@@ -49,7 +49,7 @@ export type AnalysisSubmitGuard =
  * 格式：`{platform}:{platform_video_id}:{part_key}`
  * 例：`bilibili:BV1xx411c7XX:2`
  *
- * CID 可靠时 part_key 使用 CID，否则使用规范化后的 p 参数（见 docs/04 5.1）。
+ * CID 可靠时 part_key 使用 CID，否则使用规范化后的 p 参数。
  * 本函数不做平台校验，调用方必须先确认平台已支持。
  */
 export function buildVideoKey(
@@ -60,7 +60,7 @@ export function buildVideoKey(
   return `${platform}:${platformVideoId}:${partKey}`;
 }
 
-/** 与 docs/06_API接口约定.md 第 11 节一致的标准错误码（本阶段使用的子集）。 */
+/** 与后端错误码一致的标准错误码（本阶段使用的子集）。 */
 export type ErrorCode =
   | "AUTH_REQUIRED"
   | "TOKEN_REVOKED"
@@ -96,7 +96,7 @@ export type JobStage =
   | "cards"
   | "validating";
 
-/** 视频列表中的分析状态（docs/06 5.5）。 */
+/** 视频列表中的分析状态。 */
 export type AnalysisStatus =
   | "none"
   | "queued"
@@ -252,7 +252,7 @@ export interface CardPatch {
   status?: CardStatus;
 }
 
-/** 知识库列表项（docs/06 第 6 节）。 */
+/** 知识库列表项。 */
 export interface KnowledgeBaseSummary {
   id: string;
   name: string;
@@ -393,7 +393,7 @@ export interface CrossKbLink {
   right: CrossKbSide;
 }
 
-/** 扩展与 Background 之间的最小消息集合（docs/04 4.3）。 */
+/** 扩展与 Background 之间的最小消息集合。 */
 export interface GetPageContextMessage {
   type: "GET_PAGE_CONTEXT";
   requestId: string;

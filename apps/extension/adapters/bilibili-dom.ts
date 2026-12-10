@@ -7,7 +7,7 @@ import type { PageObservation } from "./types";
  *
  * 说明：
  * - CID 暂未读取。B 站把 CID 放在页面上下文/播放器接口里，必须先在真实页面 Spike
- *   再决定可靠来源（docs/14 TV-02）；在确认前只用 p 参数作为 part_key。
+ *   再决定可靠来源；在确认前只用 p 参数作为 part_key。
  * - 选择器按当前 B 站桌面页结构编写，页面改版时这里最先失效，需要人工回归。
  */
 

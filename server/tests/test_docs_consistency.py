@@ -5,12 +5,10 @@ ROOT = Path(__file__).resolve().parents[2]
 LIVE_DOCS = [
     ROOT / "README.md",
     ROOT / "AGENTS.md",
-    ROOT / "docs/01_产品说明书.md",
-    ROOT / "docs/02_MVP范围与验收标准.md",
-    ROOT / "docs/07_前端页面与交互设计.md",
-    ROOT / "docs/11_本地运行与部署.md",
-    ROOT / "docs/12_演示答辩与提交清单.md",
-    ROOT / "docs/13_安全合规与开源许可.md",
+    ROOT / "docs/01_产品与人群.md",
+    ROOT / "docs/02_验收标准.md",
+    ROOT / "docs/03_本地运行.md",
+    ROOT / "docs/04_关键决策.md",
 ]
 
 BANNED_CLAIMS = [
@@ -44,7 +42,7 @@ def test_prompts_are_content_neutral() -> None:
 def test_readme_and_agents_state_video_scope_and_browser_matrix() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
-    acceptance = (ROOT / "docs/02_MVP范围与验收标准.md").read_text(encoding="utf-8")
+    acceptance = (ROOT / "docs/02_验收标准.md").read_text(encoding="utf-8")
 
     for text in (readme, agents, acceptance):
         assert "任意有字幕" in text

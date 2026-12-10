@@ -10,7 +10,7 @@ DeepSeek 通道，逐题记录是否拒答、引用与答案原文。
     uv run python -m scripts.qa_eval_real --limit 2   # 只跑前 2 题做冒烟
 
 脚本只做程序校验（引用必须属于当次证据包与声明库、题目是否被拒答），
-不判断答案质量；支持率需要另行逐条比对引用与答案后写入 docs/14。
+不判断答案质量；支持率需要另行逐条比对引用与答案后写入验收记录。
 """
 
 from __future__ import annotations

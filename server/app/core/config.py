@@ -1,6 +1,6 @@
 """应用配置。
 
-环境变量名与 docs/11_本地运行与部署.md 第 4 节一致：
+环境变量名与 docs/03_本地运行.md 一致：
 DATA_DIR、DATABASE_URL、WEB_ORIGINS、EXTENSION_ORIGINS 等。
 """
 
