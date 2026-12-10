@@ -16,7 +16,6 @@ describe("resolvePageIdentity", () => {
       urlPart: "2",
       statePart: 1,
       pages: PAGES,
-      videoDataCid: 101,
     });
     expect(result).toEqual({
       ok: true,
@@ -33,7 +32,6 @@ describe("resolvePageIdentity", () => {
       urlPart: null,
       statePart: 2,
       pages: PAGES,
-      videoDataCid: 101,
     });
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -49,7 +47,6 @@ describe("resolvePageIdentity", () => {
       urlPart: "1",
       statePart: 1,
       pages: PAGES,
-      videoDataCid: 101,
     });
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -64,7 +61,6 @@ describe("resolvePageIdentity", () => {
       urlPart: "9",
       statePart: 1,
       pages: PAGES,
-      videoDataCid: 101,
     });
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -72,31 +68,40 @@ describe("resolvePageIdentity", () => {
     }
   });
 
-  it("没有分 P 列表时回退到 videoData.cid", () => {
+  it("分 P 列表为空时不拿 videoData.cid 猜身份", () => {
+    // 自动连播时 videoData.cid 可能是上一个视频的 last_play_cid；
+    // 没有分 P 列表就拒绝，等权威分 P 信息刷新后再读。
     const result = resolvePageIdentity({
       urlBvid: "BV1GJ411x7h7",
       stateBvid: null,
       urlPart: null,
       statePart: undefined,
       pages: [],
-      videoDataCid: 909,
     });
-    expect(result).toEqual({
-      ok: true,
-      bvid: "BV1GJ411x7h7",
-      cid: 909,
-      part: null,
-    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe("STALE_STATE");
+    }
   });
 
-  it("没有 BV 或 CID 时返回 NO_STATE", () => {
+  it("分 P 的 cid 不是有限数字时拒绝", () => {
+    const result = resolvePageIdentity({
+      urlBvid: "BV1GJ411x7h7",
+      stateBvid: "BV1GJ411x7h7",
+      urlPart: "1",
+      statePart: 1,
+      pages: [{ page: 1, cid: Number.NaN }],
+    });
+    expect(result.ok).toBe(false);
+  });
+
+  it("没有 BV 时返回 NO_STATE", () => {
     const result = resolvePageIdentity({
       urlBvid: null,
       stateBvid: null,
       urlPart: null,
       statePart: undefined,
       pages: [],
-      videoDataCid: undefined,
     });
     expect(result.ok).toBe(false);
     if (!result.ok) {

@@ -21,12 +21,26 @@ interface BilibiliPlayerV2 {
   code?: number;
   message?: string;
   data?: {
+    aid?: number;
+    bvid?: string;
+    cid?: number;
     login_mid?: number;
     need_login_subtitle?: boolean;
     subtitle?: {
       subtitles?: BilibiliSubtitleItem[];
       list?: BilibiliSubtitleItem[];
     };
+  };
+}
+
+interface BilibiliView {
+  code?: number;
+  message?: string;
+  data?: {
+    bvid?: string;
+    aid?: number;
+    cid?: number;
+    pages?: { cid?: number; page?: number }[];
   };
 }
 
@@ -55,13 +69,18 @@ import {
   parseFavoriteVideos,
 } from "../lib/bilibili-favorites";
 import { resolvePageIdentity } from "../lib/subtitles/page-identity";
+import { mixinKey, signWbiQuery } from "../lib/wbi";
 
 const PANEL_SOURCE = "knowflow-panel";
 const BRIDGE_SOURCE = "knowflow-bridge";
 
 interface BilibiliNav {
   code?: number;
-  data?: { isLogin?: boolean; mid?: number };
+  data?: {
+    isLogin?: boolean;
+    mid?: number;
+    wbi_img?: { img_url?: string; sub_url?: string };
+  };
 }
 
 interface BilibiliFavorites {
@@ -145,16 +164,126 @@ function normalizeUrl(raw: string): string {
   return url;
 }
 
+function subtitlesOf(
+  data: BilibiliPlayerV2["data"],
+): BilibiliSubtitleItem[] {
+  return data?.subtitle?.subtitles ?? data?.subtitle?.list ?? [];
+}
+
+/** AI 字幕只在 wbi/v2 返回；签名失败就当没有，不阻塞手动字幕。 */
+async function fetchPlayerWbi(
+  aid: number,
+  cid: number,
+): Promise<BilibiliPlayerV2 | null> {
+  try {
+    const nav = (await fetchJson(
+      "https://api.bilibili.com/x/web-interface/nav",
+    )) as BilibiliNav;
+    const key = mixinKey(
+      nav?.data?.wbi_img?.img_url,
+      nav?.data?.wbi_img?.sub_url,
+    );
+    if (!key) {
+      return null;
+    }
+    const query = signWbiQuery({ aid, cid }, key);
+    return (await fetchJson(
+      `https://api.bilibili.com/x/player/wbi/v2?${query}`,
+    )) as BilibiliPlayerV2;
+  } catch {
+    return null;
+  }
+}
+
+function playerMatches(
+  data: BilibiliPlayerV2["data"] | undefined,
+  bvid: string,
+  cid: number,
+): boolean {
+  if (!data) {
+    return false;
+  }
+  if (data.cid !== undefined && String(data.cid) !== String(cid)) {
+    return false;
+  }
+  if (data.bvid && data.bvid !== bvid) {
+    return false;
+  }
+  return true;
+}
+
 async function readSubtitles(requestId: string): Promise<void> {
   const state = (window as unknown as { __INITIAL_STATE__?: PageState })
     .__INITIAL_STATE__;
+  const urlBvid = window.location.pathname.match(/BV[0-9A-Za-z]+/)?.[0] ?? null;
+  const stateBvid = state?.videoData?.bvid ?? state?.bvid ?? null;
+  if (stateBvid && urlBvid && stateBvid !== urlBvid) {
+    post({
+      requestId,
+      ok: false,
+      code: "STALE_STATE",
+      message: "页面已经切换，刷新后再读取字幕。",
+    });
+    return;
+  }
+  const bvid = urlBvid ?? stateBvid;
+  if (!bvid) {
+    post({
+      requestId,
+      ok: false,
+      code: "NO_STATE",
+      message: "页面还没有视频身份，等页面加载完再试。",
+    });
+    return;
+  }
+
+  // 按 BV 取权威分 P：自动连播后页面状态里的 videoData.cid 可能是
+  // 上一个视频的 last_play_cid，拿它请求字幕会串到别的视频。
+  let view: BilibiliView;
+  try {
+    view = (await fetchJson(
+      `https://api.bilibili.com/x/web-interface/view?bvid=${encodeURIComponent(bvid)}`,
+    )) as BilibiliView;
+  } catch {
+    post({
+      requestId,
+      ok: false,
+      code: "FETCH_FAILED",
+      message: "视频信息读取失败，可以重试或上传字幕。",
+    });
+    return;
+  }
+  if (view?.code !== 0 || !view?.data) {
+    post({
+      requestId,
+      ok: false,
+      code: "FETCH_FAILED",
+      message: `视频信息读取失败${view?.message ? `：${view.message}` : ""}，可以重试或上传字幕。`,
+    });
+    return;
+  }
+  if (view.data.bvid && view.data.bvid !== bvid) {
+    post({
+      requestId,
+      ok: false,
+      code: "STALE_STATE",
+      message: "页面已经切换，刷新后再读取字幕。",
+    });
+    return;
+  }
+
+  const pages =
+    view.data.pages && view.data.pages.length > 0
+      ? view.data.pages
+      : typeof view.data.cid === "number"
+        ? [{ page: 1, cid: view.data.cid }]
+        : [];
   const identity = resolvePageIdentity({
-    urlBvid: window.location.pathname.match(/BV[0-9A-Za-z]+/)?.[0] ?? null,
-    stateBvid: state?.videoData?.bvid ?? state?.bvid ?? null,
+    urlBvid: bvid,
+    stateBvid: bvid,
     urlPart: new URLSearchParams(window.location.search).get("p"),
     statePart: state?.p,
-    pages: state?.videoData?.pages ?? [],
-    videoDataCid: state?.videoData?.cid,
+    pages,
   });
   if (!identity.ok) {
     post({
@@ -165,18 +294,14 @@ async function readSubtitles(requestId: string): Promise<void> {
     });
     return;
   }
-  const { bvid, cid, part } = identity;
+  const { cid, part } = identity;
+  const aid = Number(view.data.aid);
 
   let payload: BilibiliPlayerV2;
   try {
-    const response = await fetch(
+    payload = (await fetchJson(
       `https://api.bilibili.com/x/player/v2?bvid=${encodeURIComponent(bvid)}&cid=${cid}`,
-      { credentials: "include" },
-    );
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-    payload = (await response.json()) as BilibiliPlayerV2;
+    )) as BilibiliPlayerV2;
   } catch {
     post({
       requestId,
@@ -186,27 +311,39 @@ async function readSubtitles(requestId: string): Promise<void> {
     });
     return;
   }
-
-  const data = payload?.data;
-  const tracks = data?.subtitle?.subtitles ?? data?.subtitle?.list ?? [];
-  if (data?.need_login_subtitle === true) {
+  if (!playerMatches(payload?.data, bvid, cid)) {
     post({
       requestId,
       ok: false,
-      code: "LOGIN_REQUIRED",
-      message: "登录 B 站后才能读取这个视频的字幕。",
+      code: "STALE_STATE",
+      message: "播放器还停在别的视频，刷新后再读取。",
     });
     return;
   }
+
+  let data = payload?.data;
+  let tracks = subtitlesOf(data);
+  if (tracks.length === 0 && Number.isFinite(aid)) {
+    const wbi = await fetchPlayerWbi(aid, cid);
+    if (wbi && playerMatches(wbi.data, bvid, cid)) {
+      const wbiTracks = subtitlesOf(wbi.data);
+      if (wbiTracks.length > 0) {
+        data = wbi.data;
+        tracks = wbiTracks;
+      }
+    }
+  }
+
   if (tracks.length === 0) {
+    const needLogin =
+      data?.need_login_subtitle === true || (data?.login_mid ?? 0) === 0;
     post({
       requestId,
       ok: false,
-      code: (data?.login_mid ?? 0) === 0 ? "LOGIN_REQUIRED" : "NO_SUBTITLE",
-      message:
-        (data?.login_mid ?? 0) === 0
-          ? "登录 B 站后才能读取这个视频的字幕。"
-          : "这个视频没有可读的字幕轨。",
+      code: needLogin ? "LOGIN_REQUIRED" : "NO_SUBTITLE",
+      message: needLogin
+        ? "登录 B 站后才能读取这个视频的字幕。"
+        : "这个视频没有可读的字幕轨。",
     });
     return;
   }
