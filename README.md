@@ -85,11 +85,11 @@ KnowFlow 面向 **B 站任意有字幕的视频**，不限于课程：美食、�
 
 ```text
 Trae/
-├─ apps/extension/   # WXT：B 站识别、侧边栏、播放器 seek、配对、分析面板
+├─ apps/extension/   # WXT：B 站识别、页面字幕、播放器 seek、配对、分析面板
 ├─ apps/web/         # React：落地页 + 控制台，桌面与手机共用
 ├─ packages/contracts/
 ├─ server/           # FastAPI 单体、Worker、Alembic、pytest
-└─ docs/             # 规范、验收、验证记录、ADR
+└─ docs/             # 四篇文档 + fixtures / screenshots
 ```
 
 ## 8. 本地启动
