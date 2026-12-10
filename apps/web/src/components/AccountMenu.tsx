@@ -1,6 +1,6 @@
 import type { WebUser } from "../api";
 import { navigate } from "../router";
-import { LogoutIcon, SettingsIcon } from "./icons";
+import { HomeIcon, LogoutIcon, SettingsIcon } from "./icons";
 
 interface AccountMenuProps {
   user: WebUser;
@@ -20,6 +20,17 @@ export function AccountMenu({ user, onLogout }: AccountMenuProps) {
         {user.username.slice(0, 1).toUpperCase()}
       </button>
       <div className="popnav-panel is-tight">
+        <button
+          type="button"
+          className="popnav-item"
+          onClick={() => navigate("/?landing=1")}
+        >
+          <span className="popnav-title">
+            <HomeIcon />
+            介绍页
+          </span>
+          <span className="popnav-body">KnowFlow 是怎么工作的</span>
+        </button>
         <button
           type="button"
           className="popnav-item"

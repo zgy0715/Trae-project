@@ -107,9 +107,11 @@ export function App() {
   }, []);
 
   const authed = auth.status === "authenticated";
+  // `?landing=1` 让登录用户也能打开落地页；登录后 `/` 默认仍是工作台首页。
+  const forceLanding = new URLSearchParams(window.location.search).get("landing") === "1";
 
   // `/` 按登录态分支：未登录是落地页，登录后是工作台首页（同一个路由）。
-  if (route.name === "landing" && !authed) {
+  if (route.name === "landing" && (!authed || forceLanding)) {
     if (auth.status === "loading") {
       return <Boot />;
     }
@@ -117,7 +119,7 @@ export function App() {
       <>
         <Backdrop />
         <div className="page-stack">
-          <LandingPage authed={false} />
+          <LandingPage authed={authed} />
         </div>
       </>
     );
