@@ -256,7 +256,7 @@ export function LandingPage({ authed }: LandingPageProps) {
   const progressRef = useScrollProgress();
   const [form, setForm] = useState(0);
   const [query, setQuery] = useState("");
-  const primaryTo = authed ? "/videos" : "/login";
+  const primaryTo = authed ? "/" : "/login";
   const current = FORMS[form] ?? FORMS[0]!;
 
   const submitSearch = () => {

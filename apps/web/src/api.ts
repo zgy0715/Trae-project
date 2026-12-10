@@ -210,6 +210,29 @@ export function listVideos(
   return requestData<VideoListResult>(`/api/v1/videos${suffix}`);
 }
 
+export interface VideoDetail {
+  video_id: string;
+  title: string;
+  part_number: number | null;
+  original_url: string;
+}
+
+const videoDetailCache = new Map<string, Promise<VideoDetail>>();
+
+/** 引用里没有原视频链接，需要时按 id 取一次并缓存。 */
+export function getVideo(videoId: string): Promise<VideoDetail> {
+  const cached = videoDetailCache.get(videoId);
+  if (cached) {
+    return cached;
+  }
+  const pending = requestData<VideoDetail>(
+    `/api/v1/videos/${encodeURIComponent(videoId)}`,
+  );
+  videoDetailCache.set(videoId, pending);
+  pending.catch(() => videoDetailCache.delete(videoId));
+  return pending;
+}
+
 export function listTranscripts(videoId: string) {
   return requestData<SubtitleTrackInfo[]>(
     `/api/v1/videos/${encodeURIComponent(videoId)}/transcripts`,

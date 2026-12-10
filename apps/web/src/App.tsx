@@ -12,6 +12,9 @@ import { CONSOLE_HOME, navigate, routeKey, useRoute } from "./router";
 const LibraryPage = lazy(() =>
   routeModules.library().then((m) => ({ default: m.LibraryPage })),
 );
+const HomePage = lazy(() =>
+  routeModules.home().then((m) => ({ default: m.HomePage })),
+);
 const VideoPage = lazy(() =>
   routeModules.video().then((m) => ({ default: m.VideoPage })),
 );
@@ -105,12 +108,16 @@ export function App() {
 
   const authed = auth.status === "authenticated";
 
-  if (route.name === "landing") {
+  // `/` 按登录态分支：未登录是落地页，登录后是工作台首页（同一个路由）。
+  if (route.name === "landing" && !authed) {
+    if (auth.status === "loading") {
+      return <Boot />;
+    }
     return (
       <>
         <Backdrop />
         <div className="page-stack">
-          <LandingPage authed={authed} />
+          <LandingPage authed={false} />
         </div>
       </>
     );
@@ -151,6 +158,7 @@ export function App() {
         }
       >
         <div className="page-transition" key={routeKey(route)}>
+          {route.name === "landing" && <HomePage />}
           {route.name === "library" && <LibraryPage />}
           {route.name === "video" && <VideoPage key={route.id} videoId={route.id} />}
           {route.name === "knowledge" && <KnowledgePage />}

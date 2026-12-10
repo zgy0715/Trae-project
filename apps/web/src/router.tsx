@@ -21,7 +21,7 @@ export type Route =
   | { name: "jobs" }
   | { name: "settings" };
 
-export const CONSOLE_HOME = "/videos";
+export const CONSOLE_HOME = "/";
 
 /** 路由实例键：详情页换 id 时也要重新播放页面进场动画。 */
 export function routeKey(route: Route): string {

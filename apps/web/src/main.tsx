@@ -8,6 +8,7 @@ import "./styles/landing.css";
 import "./styles/console.css";
 import "./styles/console-pages.css";
 import "./styles/shell.css";
+import "./styles/home.css";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {

@@ -5,6 +5,7 @@ import { AccountMenu } from "./AccountMenu";
 import { FlowMark } from "./Brand";
 import {
   CardIcon,
+  HomeIcon,
   LibraryIcon,
   SearchIcon,
   SettingsIcon,
@@ -13,6 +14,7 @@ import {
 } from "./icons";
 
 const NAV = [
+  { to: "/", name: "home", label: "首页", icon: HomeIcon },
   { to: "/videos", name: "library", label: "视频库", icon: VideoIcon },
   { to: "/knowledge", name: "knowledge", label: "知识库", icon: LibraryIcon },
   { to: "/cards", name: "cards", label: "卡片库", icon: CardIcon },
@@ -22,6 +24,9 @@ const NAV = [
 ] as const;
 
 function isActive(route: Route, name: string): boolean {
+  if (name === "home") {
+    return route.name === "landing";
+  }
   if (name === "library") {
     return route.name === "library" || route.name === "video";
   }
@@ -35,15 +40,17 @@ interface RailProps {
   route: Route;
   user: WebUser;
   onLogout: () => void;
+  expanded: boolean;
 }
 
-/** 左侧 64px 图标导航；窄屏时同一份导航渲染成底部 tab。 */
-export function Rail({ route, user, onLogout }: RailProps) {
+/** 左侧导航：默认 64px 图标，展开后带文字；窄屏时同一份导航渲染成底部 tab。 */
+export function Rail({ route, user, onLogout, expanded }: RailProps) {
   return (
     <>
       <aside className="app-rail">
         <Link to="/" className="rail-brand" aria-label="KnowFlow 首页" title="KnowFlow">
           <FlowMark size={24} decorative />
+          {expanded && <span className="brand-name">KnowFlow</span>}
         </Link>
 
         <nav className="rail-nav" aria-label="主导航">
@@ -56,17 +63,19 @@ export function Rail({ route, user, onLogout }: RailProps) {
                 to={item.to}
                 className={`rail-link${isActive(route, item.name) ? " is-active" : ""}`}
                 aria-label={item.label}
-                title={item.label}
+                title={expanded ? undefined : item.label}
                 onMouseEnter={preload}
                 onFocus={preload}
               >
                 <Icon />
+                {expanded && <span className="rail-label">{item.label}</span>}
               </Link>
             );
           })}
         </nav>
 
         <div className="rail-account">
+          {expanded && <span className="rail-account-name">{user.username}</span>}
           <AccountMenu user={user} onLogout={onLogout} />
         </div>
       </aside>

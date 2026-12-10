@@ -265,3 +265,34 @@ export function ReadingIcon({ className }: IconProps) {
     className,
   );
 }
+
+/** 侧栏展开/收起：左侧一栏的示意。 */
+export function SidebarIcon({ className }: IconProps) {
+  return base(
+    <>
+      <rect x="2.5" y="4" width="15" height="12" rx="2.5" />
+      <path d="M7.6 4v12" />
+    </>,
+    className,
+  );
+}
+
+/** 上下文栏开关：左侧一栏里带列表条目，和侧栏图标区分开。 */
+export function ContextIcon({ className }: IconProps) {
+  return base(
+    <>
+      <rect x="2.5" y="4" width="15" height="12" rx="2.5" />
+      <path d="M8.4 4v12" />
+      <path d="M4.6 7.6h1.8M4.6 10h1.8M4.6 12.4h1.8" />
+    </>,
+    className,
+  );
+}
+
+/** 首页：工作台入口。 */
+export function HomeIcon({ className }: IconProps) {
+  return base(
+    <path d="M3.4 9.6L10 4l6.6 5.6M5.2 8.6V16a.8.8 0 00.8.8h2.4v-4.2h3.2v4.2H14a.8.8 0 00.8-.8V8.6" />,
+    className,
+  );
+}

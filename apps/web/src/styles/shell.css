@@ -28,6 +28,13 @@
   --context-split: var(--split-w);
 }
 
+/* 首页才有的极淡背景：左下蓝 4%、右上绿 3%，不扩散到控制台其他页面 */
+.app-shell[data-route="landing"] {
+  background:
+    radial-gradient(60% 55% at 0% 100%, rgba(31, 75, 255, 0.04), transparent 70%),
+    radial-gradient(55% 50% at 100% 0%, rgba(15, 122, 85, 0.03), transparent 70%);
+}
+
 .app-shell[data-evidence="open"] {
   --evidence-col: var(--evidence-w);
   --evidence-split: var(--split-w);
@@ -89,6 +96,52 @@
 
 .rail-account {
   margin-top: auto;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+}
+
+.rail-label,
+.rail-account-name {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rail-account-name {
+  max-width: 100%;
+  color: var(--muted);
+}
+
+/* 展开态：图标 + 文字，左对齐铺满栏宽 */
+.app-shell[data-rail="expanded"] .app-rail {
+  align-items: stretch;
+  padding-inline: var(--space-3);
+}
+
+.app-shell[data-rail="expanded"] .rail-brand {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  padding-inline: var(--space-2);
+}
+
+.app-shell[data-rail="expanded"] .rail-link {
+  grid-auto-flow: column;
+  justify-content: start;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding-inline: var(--space-2);
+}
+
+.app-shell[data-rail="expanded"] .rail-account {
+  justify-items: start;
+  padding-inline: var(--space-2);
 }
 
 /* ---------- topbar ---------- */
@@ -130,6 +183,11 @@
   background: var(--bg);
 }
 
+.app-context[data-open="false"],
+.app-evidence[data-open="false"] {
+  display: none;
+}
+
 .app-context {
   grid-column: 2;
   border-right: 1px solid var(--line);
@@ -137,6 +195,9 @@
 
 .app-evidence {
   grid-column: 6;
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
   border-left: 1px solid var(--line);
 }
 
@@ -151,12 +212,6 @@
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--muted);
-}
-
-.ev {
-  display: grid;
-  gap: var(--space-3);
-  align-content: start;
 }
 
 .ev-head {
@@ -347,7 +402,7 @@ body.is-resizing {
     inset: auto 0 0;
     z-index: 40;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     height: 4rem;
     padding: var(--space-1) var(--space-2) calc(var(--space-1) + env(safe-area-inset-bottom));
     border-top: 1px solid var(--line);
@@ -368,6 +423,12 @@ body.is-resizing {
   .tabbar-link.is-active {
     color: var(--accent-ink);
     font-weight: 560;
+  }
+}
+
+@media (max-width: 400px) {
+  .tabbar-link {
+    font-size: 0.625rem;
   }
 }
 
