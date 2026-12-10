@@ -14,14 +14,21 @@ const TYPE_LABELS: Record<LearningCard["type"], string> = {
   concept: "概念",
   method: "方法",
   pitfall: "坑点",
+  highlight: "亮点",
+  quote: "原话",
+  opinion: "观点",
+  context: "背景",
 };
 
-const TYPES: { id: "all" | LearningCard["type"]; label: string }[] = [
-  { id: "all", label: "全部" },
-  { id: "fact", label: "事实" },
-  { id: "concept", label: "概念" },
-  { id: "method", label: "方法" },
-  { id: "pitfall", label: "坑点" },
+const TYPE_ORDER: LearningCard["type"][] = [
+  "fact",
+  "concept",
+  "method",
+  "pitfall",
+  "highlight",
+  "quote",
+  "opinion",
+  "context",
 ];
 
 interface CardRow {
@@ -92,6 +99,11 @@ export function CardsPage() {
     }
   };
 
+  const presentTypes = useMemo(() => {
+    const seen = new Set((rows ?? []).map((row) => row.card.type));
+    return TYPE_ORDER.filter((item) => seen.has(item));
+  }, [rows]);
+
   const visible = useMemo(() => {
     const keyword = query.trim().toLowerCase();
     return (rows ?? []).filter((row) => {
@@ -161,7 +173,10 @@ export function CardsPage() {
 
       <div className="page-head-row" style={{ marginBottom: "1rem" }}>
         <div className="segmented" role="tablist" aria-label="按类型筛选">
-          {TYPES.map((item) => (
+          {[{ id: "all" as const, label: "全部" }, ...presentTypes.map((item) => ({
+            id: item,
+            label: TYPE_LABELS[item],
+          }))].map((item) => (
             <button
               key={item.id}
               type="button"

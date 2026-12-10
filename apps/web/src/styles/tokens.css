@@ -43,6 +43,8 @@
   --ok-wash: rgba(15, 122, 85, 0.1);
   --warn: #9a6206;
   --warn-wash: rgba(154, 98, 6, 0.1);
+  --info: #5b53c9;
+  --info-wash: rgba(91, 83, 201, 0.1);
   --danger: #c0392b;
   --danger-wash: rgba(192, 57, 43, 0.09);
 

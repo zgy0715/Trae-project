@@ -10,7 +10,16 @@ from typing import Any, Iterable
 
 from ..models import TranscriptSegment
 
-CARD_TYPES = {"fact", "concept", "method", "pitfall"}
+CARD_TYPES = {
+    "fact",
+    "concept",
+    "method",
+    "pitfall",
+    "highlight",
+    "quote",
+    "opinion",
+    "context",
+}
 
 
 class EvidenceInvalid(Exception):

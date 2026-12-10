@@ -103,14 +103,19 @@ PROMPTS: dict[str, dict[str, Any]] = {
         ),
     },
     "cards": {
-        "version": "cards-v1",
+        "version": "cards-v2",
         "max_tokens": 2500,
         "temperature": 0.2,
         "instruction": (
-            "请生成 6 到 12 张知识卡片，输出 JSON："
-            '{"cards":[{"type":"fact|concept|method|pitfall","title":"不超过24字",'
-            '"explanation":"60到200字","key_points":["1到3条要点"],'
+            "请生成 6 到 12 张要点卡片，输出 JSON："
+            '{"cards":[{"type":"fact|concept|method|pitfall|highlight|quote|opinion|context",'
+            '"title":"不超过24字","explanation":"60到200字","key_points":["1到3条要点"],'
             '"segment_ids":["片段id"]}]}。'
+            "先判断视频类型再选 type：课程、知识类用 concept、method、fact、pitfall；"
+            "游戏、娱乐、生活类优先 highlight、quote、opinion、context；"
+            "访谈、评论类优先 quote、opinion、context、fact。"
+            "explanation 写给没看过的人：说清这张卡的价值和结论，不要写「字幕多次强调」"
+            "「本段提到」这类元叙述，也不要整句复述字幕。"
             "每张卡至少引用一个 segment_ids，且只能引用输入中出现的片段；不要输出时间数字。"
         ),
     },

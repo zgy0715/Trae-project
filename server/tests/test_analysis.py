@@ -212,7 +212,16 @@ def test_generation_success_has_evidence_and_server_times(workspace, app) -> Non
     cards = learning["cards"]
     assert len(cards) == 6
     for card in cards:
-        assert card["type"] in {"fact", "concept", "method", "pitfall"}
+        assert card["type"] in {
+            "fact",
+            "concept",
+            "method",
+            "pitfall",
+            "highlight",
+            "quote",
+            "opinion",
+            "context",
+        }
         assert card["status"] == "suggested"
         assert card["starred"] is False
         assert card["user_title"] is None
@@ -791,6 +800,40 @@ def test_not_configured_key_fails_without_analyses(tmp_path) -> None:
         assert retry.status_code == 200
         assert retry.json()["data"]["status"] == "queued"
     application.state.engine.dispose()
+
+
+def test_new_neutral_card_types_are_accepted(workspace) -> None:
+    segment_ids = workspace["segment_ids"]
+    quick = load_fixture("quick", segment_ids)
+    detailed = load_fixture("detailed", segment_ids)
+    cards = load_fixture("cards", segment_ids)
+    cards["cards"][0]["type"] = "highlight"
+    cards["cards"][1]["type"] = "quote"
+    cards["cards"][2]["type"] = "opinion"
+    cards["cards"][3]["type"] = "context"
+
+    with workspace["client"].app.state.session_factory() as db:
+        segments = list(
+            db.scalars(
+                select(TranscriptSegment)
+                .where(TranscriptSegment.track_id == workspace["track_id"])
+                .order_by(TranscriptSegment.segment_index.asc())
+            ).all()
+        )
+        clean, warnings = validate_analysis(
+            quick=quick,
+            detailed=detailed,
+            cards=cards,
+            allowed=segments,
+        )
+
+    assert [card["type"] for card in clean["cards"][:4]] == [
+        "highlight",
+        "quote",
+        "opinion",
+        "context",
+    ]
+    assert warnings == []
 
 
 def test_evidence_gate_drops_bad_chapters_directly(workspace) -> None:

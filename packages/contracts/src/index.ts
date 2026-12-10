@@ -133,7 +133,15 @@ export interface DetailedSummary {
   chapters: Chapter[];
 }
 
-export type CardType = "fact" | "concept" | "method" | "pitfall";
+export type CardType =
+  | "fact"
+  | "concept"
+  | "method"
+  | "pitfall"
+  | "highlight"
+  | "quote"
+  | "opinion"
+  | "context";
 export type CardStatus = "suggested" | "published" | "hidden";
 
 export interface LearningCard {

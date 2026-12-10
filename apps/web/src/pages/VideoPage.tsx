@@ -72,6 +72,10 @@ const CARD_TYPE_LABELS: Record<LearningCard["type"], string> = {
   concept: "概念",
   method: "方法",
   pitfall: "易错",
+  highlight: "亮点",
+  quote: "原话",
+  opinion: "观点",
+  context: "背景",
 };
 
 const ERROR_LABELS: Record<string, string> = {

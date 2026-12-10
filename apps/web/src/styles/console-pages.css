@@ -55,6 +55,26 @@
   color: var(--warn);
 }
 
+.card-type.is-highlight {
+  background: var(--ok-wash);
+  color: var(--ok);
+}
+
+.card-type.is-quote {
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+
+.card-type.is-opinion {
+  background: var(--warn-wash);
+  color: var(--warn);
+}
+
+.card-type.is-context {
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
 .card-title {
   margin-top: 0.45rem;
   font-size: var(--text-body);
