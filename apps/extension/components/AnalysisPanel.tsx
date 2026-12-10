@@ -34,7 +34,7 @@ const ERROR_LABELS: Record<string, string> = {
   LLM_HTTP_ERROR: "模型服务暂时不可用。",
   JSON_INVALID: "模型输出格式异常。",
   EVIDENCE_INVALID: "生成的章节或卡片证据不足，本次结果没有发布。",
-  TRANSCRIPT_TOO_LONG: "字幕超过 2 万字，请换较短的视频。",
+  TRANSCRIPT_TOO_LONG: "字幕超过 5 万字，请换较短的视频。",
   SUBTITLE_NOT_FOUND: "这个视频还没有可用字幕。",
 };
 
@@ -42,6 +42,8 @@ interface AnalysisPanelProps {
   session: VideoContextSession;
   draftState: SubtitleDraftState;
   connected: boolean;
+  /** 递增即代表「读取并解析」已完成，自动开始一次分析。 */
+  autoStartSignal?: number;
   onSeek: (seconds: number) => void;
   onGoSubtitle: () => void;
 }
@@ -54,6 +56,7 @@ export function AnalysisPanel({
   session,
   draftState,
   connected,
+  autoStartSignal = 0,
   onSeek,
   onGoSubtitle,
 }: AnalysisPanelProps) {
@@ -126,6 +129,18 @@ export function AnalysisPanel({
       }
     }
   }, [draftState, session, videoId]);
+
+  const autoStartHandled = useRef(0);
+  useEffect(() => {
+    if (!autoStartSignal || autoStartSignal === autoStartHandled.current) {
+      return;
+    }
+    if (draftState.status !== "ready" || !connected) {
+      return;
+    }
+    autoStartHandled.current = autoStartSignal;
+    void runAnalysis();
+  }, [autoStartSignal, connected, draftState, runAnalysis]);
 
   const pollJob = async (jobId: string, targetVideoId: string) => {
     for (let attempt = 0; attempt < 120; attempt += 1) {

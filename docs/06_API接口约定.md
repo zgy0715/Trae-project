@@ -746,7 +746,7 @@ X-KnowFlow-Client: extension/<version>
 | `SUBTITLE_NOT_FOUND` | 该视频没有可用字幕 |
 | `SUBTITLE_INVALID` | 片段序号/时间/正文不合法 |
 | `TRANSCRIPT_TOO_LARGE` | 片段数超过上限 |
-| `TRANSCRIPT_TOO_LONG` | 字幕总字数超过分析上限（当前 2 万字，`docs/17` 起 5 万字） |
+| `TRANSCRIPT_TOO_LONG` | 字幕总字数超过分析上限（5 万字） |
 | `RESOURCE_NOT_FOUND` / `NOT_FOUND` | 资源不存在 |
 | `VALIDATION_ERROR` | 请求体字段校验失败 |
 | `METHOD_NOT_ALLOWED` | 方法不允许 |

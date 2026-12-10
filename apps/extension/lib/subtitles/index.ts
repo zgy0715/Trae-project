@@ -7,3 +7,4 @@ export * from "./decode";
 export * from "./format";
 export * from "./file";
 export * from "./draft-controller";
+export * from "./page-track";

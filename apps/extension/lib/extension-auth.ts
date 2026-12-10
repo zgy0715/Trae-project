@@ -31,7 +31,7 @@ export interface PageContextPayload {
 }
 
 export interface SubtitleUploadPayload {
-  sourceType: "uploaded_srt" | "uploaded_vtt";
+  sourceType: "uploaded_srt" | "uploaded_vtt" | "page_visible";
   trackHash: string;
   fileName: string;
   pipelineVersion: string;

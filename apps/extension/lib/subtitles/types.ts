@@ -1,4 +1,4 @@
-export type SubtitleSourceType = "uploaded_srt" | "uploaded_vtt";
+export type SubtitleSourceType = "uploaded_srt" | "uploaded_vtt" | "page_visible";
 
 export type SubtitleQualityStatus = "usable" | "warning" | "unusable";
 

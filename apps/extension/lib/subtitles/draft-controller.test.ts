@@ -243,3 +243,38 @@ describe("SubtitleDraftController 同页 last-request-wins", () => {
     });
   });
 });
+
+describe("SubtitleDraftController.acceptTrack", () => {
+  it("接受页面轨道，重复读取标记为 duplicate", () => {
+    const controller = new SubtitleDraftController(vi.fn(), () => IDENTITY);
+    const track = makeTrack("p".repeat(64));
+
+    expect(controller.acceptTrack(track, "page-subtitle-ai-zh.json", IDENTITY)).toBe(true);
+    const first = controller.getState();
+    expect(first.status).toBe("ready");
+    if (first.status === "ready") {
+      expect(first.track).toBe(track);
+      expect(first.fileName).toBe("page-subtitle-ai-zh.json");
+      expect(first.duplicate).toBe(false);
+    }
+
+    expect(controller.acceptTrack(track, "page-subtitle-ai-zh.json", IDENTITY)).toBe(true);
+    const second = controller.getState();
+    expect(second.status).toBe("ready");
+    if (second.status === "ready") {
+      expect(second.duplicate).toBe(true);
+    }
+  });
+
+  it("没有页面身份时返回可读错误", () => {
+    const controller = new SubtitleDraftController(vi.fn(), () => null);
+    expect(
+      controller.acceptTrack(makeTrack("q".repeat(64)), "page.json", null),
+    ).toBe(false);
+    const state = controller.getState();
+    expect(state.status).toBe("error");
+    if (state.status === "error") {
+      expect(state.error.code).toBe("VIDEO_CONTEXT_MISMATCH");
+    }
+  });
+});

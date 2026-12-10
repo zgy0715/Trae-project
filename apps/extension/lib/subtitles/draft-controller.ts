@@ -145,6 +145,42 @@ export class SubtitleDraftController {
     });
   }
 
+  /**
+   * 直接接受一条已构建好的轨道（页面字幕读取用它）。
+   * 语义与 selectFile 成功一致：单轨替换、记录 hash 判重、保留页面身份。
+   */
+  acceptTrack(
+    track: SubtitleTrack,
+    fileName: string,
+    identity: DraftIdentity | null,
+  ): boolean {
+    const requestId = this.latestRequestId + 1;
+    this.latestRequestId = requestId;
+    if (!identity) {
+      this.setState({
+        status: "error",
+        requestId,
+        fileName,
+        error: {
+          code: "VIDEO_CONTEXT_MISMATCH",
+          message: "当前页面尚未识别视频身份，不能使用页面字幕。",
+        },
+      });
+      return false;
+    }
+    const duplicate = this.lastAcceptedTrackHash === track.trackHash;
+    this.lastAcceptedTrackHash = track.trackHash;
+    this.setState({
+      status: "ready",
+      requestId,
+      fileName,
+      identity,
+      track,
+      duplicate,
+    });
+    return true;
+  }
+
   private setState(state: SubtitleDraftState): void {
     this.state = state;
     for (const listener of this.listeners) {

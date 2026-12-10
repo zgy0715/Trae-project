@@ -16,12 +16,14 @@ import {
   type SeekablePlayer,
 } from "../lib/player-seek";
 import {
+  buildPageTrack,
   parseSubtitleFile,
   SubtitleDraftController,
   type DraftIdentity,
   type SubtitleDraftState,
   type SubtitleQualityStatus,
 } from "../lib/subtitles";
+import { readPageSubtitles } from "../lib/page-subtitles";
 import {
   contextToPayload,
   trackToPayload,
@@ -135,6 +137,10 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
   const [pairingCode, setPairingCode] = useState("");
   const [serverBusy, setServerBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [pageReadBusy, setPageReadBusy] = useState(false);
+  const [pageReadError, setPageReadError] = useState<string | null>(null);
+  // 读取并解析：读完后让 AnalysisPanel 自动开始一次，避免第二次点击。
+  const [autoStartSignal, setAutoStartSignal] = useState(0);
   const [uploadResult, setUploadResult] = useState<{
     videoId: string;
     segmentCount: number;
@@ -330,6 +336,56 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
     }
   };
 
+  const handleReadPageSubtitles = async (thenAnalyze: boolean) => {
+    if (!connected) {
+      setServerError("扩展还没配对，先在 Web 设置生成配对码。");
+      return;
+    }
+    const identity = captureIdentity(session);
+    if (!identity || !session.currentContext) {
+      setPageReadError("当前页面还没识别出视频身份，等页面加载完再试。");
+      return;
+    }
+    setPageReadBusy(true);
+    setPageReadError(null);
+    setServerError(null);
+    try {
+      const result = await readPageSubtitles();
+      if (!mountedRef.current) {
+        return;
+      }
+      if (!result.ok) {
+        setPageReadError(result.message);
+        return;
+      }
+      const track = await buildPageTrack(result);
+      if (!mountedRef.current) {
+        return;
+      }
+      const accepted = draftController.acceptTrack(
+        track,
+        `page-subtitle-${result.lang}.json`,
+        identity,
+      );
+      if (!accepted) {
+        return;
+      }
+      setSelectedFile(null);
+      seekController.invalidate();
+      setSeekResult(null);
+      setSeekPending(false);
+      setSeekHistory([]);
+      if (thenAnalyze) {
+        setTab("analysis");
+        setAutoStartSignal((value) => value + 1);
+      }
+    } finally {
+      if (mountedRef.current) {
+        setPageReadBusy(false);
+      }
+    }
+  };
+
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
@@ -375,6 +431,7 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
           session={session}
           draftState={draftState}
           connected={connected}
+          autoStartSignal={autoStartSignal}
           onSeek={(seconds) => void requestSeek(seconds)}
           onGoSubtitle={() => setTab("subtitle")}
         />
@@ -382,6 +439,34 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
 
       {tab === "subtitle" && (
         <div style={styles.body}>
+          <div style={styles.block}>
+            <div style={styles.blockHead}>
+              <span style={styles.blockTitle}>页面字幕</span>
+              <span style={styles.spacer} />
+              <span style={styles.pill}>登录态读取</span>
+            </div>
+            <p style={styles.note}>
+              用你的 B 站登录状态读取当前页字幕，只存进本地知识库；没有字幕或读取失败时仍可上传。
+            </p>
+            <button
+              type="button"
+              style={{ ...styles.primary, opacity: pageReadBusy || !connected ? 0.6 : 1 }}
+              onClick={() => void handleReadPageSubtitles(true)}
+              disabled={pageReadBusy || !connected}
+            >
+              {pageReadBusy ? "正在读取…" : "读取并解析"}
+            </button>
+            <button
+              type="button"
+              style={styles.secondary}
+              onClick={() => void handleReadPageSubtitles(false)}
+              disabled={pageReadBusy || !connected}
+            >
+              只读取，稍后解析
+            </button>
+            {pageReadError && <p style={styles.errorText}>{pageReadError}</p>}
+          </div>
+
           <div style={styles.block}>
             <div style={styles.blockHead}>
               <span style={styles.blockTitle}>字幕文件</span>

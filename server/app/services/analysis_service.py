@@ -44,7 +44,7 @@ from .llm import LlmClient, LlmError, build_llm_client
 
 logger = logging.getLogger("knowflow.analysis")
 
-TRANSCRIPT_CHAR_LIMIT = 20_000
+TRANSCRIPT_CHAR_LIMIT = 50_000
 RETRY_DELAY_SECONDS = 3
 # 只有暂时性失败才重新排队；密钥、余额、请求被拒重试也不会成功。
 RETRYABLE_ERROR_CODES = {
@@ -405,7 +405,7 @@ def _run(
     if total_chars > TRANSCRIPT_CHAR_LIMIT:
         raise JobFailure(
             "TRANSCRIPT_TOO_LONG",
-            "首版仅支持 2 万字以内字幕，请拆分视频或使用较短分 P。",
+            "首版仅支持 5 万字以内字幕，请拆分视频或使用较短分 P。",
         )
 
     client = llm or build_llm_client(

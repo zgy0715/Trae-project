@@ -477,6 +477,44 @@ def test_new_key_after_success_creates_new_job(workspace, app) -> None:
     assert second.json()["data"]["job_id"] != first_id
 
 
+def test_transcript_over_50k_chars_fails_readably(workspace, app) -> None:
+    client = workspace["client"]
+    long_text = "长" * 20_000
+    payload = {
+        **TRACK,
+        "track_hash": "d" * 64,
+        "segments": [
+            {
+                "segment_index": index,
+                "source_block_index": index,
+                "start_seconds": float(index * 10),
+                "end_seconds": float(index * 10 + 9),
+                "raw_text": long_text,
+                "normalized_text": long_text,
+            }
+            for index in range(3)
+        ],
+    }
+    response = client.post(
+        f"/api/v1/videos/{workspace['video_id']}/transcripts",
+        json=payload,
+        headers=web_headers(workspace["csrf"]),
+    )
+    assert response.status_code == 201, response.text
+    segment_ids = [
+        item["segment_id"] for item in response.json()["data"]["segments"]
+    ]
+
+    created = submit(client, workspace["csrf"], workspace["video_id"], key="too-long")
+    job_id = created.json()["data"]["job_id"]
+    _, ok = run_next(app, segment_ids=segment_ids)
+    assert ok is False
+    job = job_data(client, job_id)
+    assert job["status"] == "failed"
+    assert job["error"]["code"] == "TRANSCRIPT_TOO_LONG"
+    assert "5 万字" in job["error"]["message"]
+
+
 def test_worker_restart_requeues_interrupted_job_without_duplicate(workspace, app) -> None:
     client = workspace["client"]
     created = submit(client, workspace["csrf"], workspace["video_id"], key="restart")

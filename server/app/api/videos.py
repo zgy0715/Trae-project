@@ -45,7 +45,7 @@ class SegmentIn(BaseModel):
 
 
 class TranscriptCreate(BaseModel):
-    source_type: Literal["uploaded_srt", "uploaded_vtt"]
+    source_type: Literal["uploaded_srt", "uploaded_vtt", "page_visible"]
     track_hash: str = Field(pattern=HASH_PATTERN)
     file_name: str = Field(min_length=1, max_length=255)
     pipeline_version: str = Field(default="local-v1", min_length=1, max_length=64)

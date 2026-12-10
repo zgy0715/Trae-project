@@ -110,6 +110,30 @@ def test_transcript_upload_is_idempotent_and_uuid_based(client, make_user):
     assert segments.json()["data"][1]["start_seconds"] == 4.0
 
 
+def test_page_visible_track_is_accepted(client, make_user):
+    make_user("alice")
+    csrf = login(client, "alice")
+    video_id = create_video(client, csrf)
+
+    payload = {
+        **TRACK,
+        "source_type": "page_visible",
+        "track_hash": "c" * 64,
+        "file_name": "bilibili-ai-zh.json",
+        "quality": {"status": "usable", "source": "page_visible"},
+    }
+    response = client.post(
+        f"/api/v1/videos/{video_id}/transcripts",
+        json=payload,
+        headers=web_headers(csrf),
+    )
+    assert response.status_code == 201, response.text
+    data = response.json()["data"]
+    assert data["track"]["source_type"] == "page_visible"
+    assert data["track"]["segment_count"] == 2
+    assert data["is_new"] is True
+
+
 def test_invalid_segment_batch_is_rejected_without_writes(client, make_user):
     make_user("alice")
     csrf = login(client, "alice")
