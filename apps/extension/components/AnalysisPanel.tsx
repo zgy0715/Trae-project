@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { JobInfo, JobStage, LearningResult } from "@knowflow/contracts";
+import type {
+  JobInfo,
+  JobStage,
+  KnowledgeBaseSummary,
+  LearningResult,
+} from "@knowflow/contracts";
 
 import {
   contextToPayload,
@@ -66,6 +71,11 @@ export function AnalysisPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"quick" | "chapters" | "cards">("quick");
+  const [kbs, setKbs] = useState<KnowledgeBaseSummary[] | null>(null);
+  const [kbId, setKbId] = useState("");
+  const [kbBusy, setKbBusy] = useState(false);
+  const [kbError, setKbError] = useState<string | null>(null);
+  const [kbNotice, setKbNotice] = useState<string | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -75,8 +85,87 @@ export function AnalysisPanel({
     };
   }, []);
 
+  // 有结果后才需要“存到知识库”，此时再读库列表，避免面板一打开就多打一次请求。
+  useEffect(() => {
+    if (!connected || !learning) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = (await browser.runtime.sendMessage({
+          type: "GET_KNOWLEDGE_BASES",
+          requestId: crypto.randomUUID(),
+        })) as ExtensionResponse;
+        if (cancelled || !mountedRef.current) {
+          return;
+        }
+        if (!response.ok) {
+          setKbs([]);
+          setKbError(
+            `${response.error?.code ?? "KB_LIST_FAILED"}：${
+              response.error?.message ?? "读取知识库失败"
+            }`,
+          );
+          return;
+        }
+        const list = response.data as KnowledgeBaseSummary[];
+        setKbs(list);
+        setKbId((current) =>
+          current && list.some((kb) => kb.id === current) ? current : list[0]?.id ?? "",
+        );
+      } catch {
+        if (!cancelled && mountedRef.current) {
+          setKbs([]);
+          setKbError("读取知识库失败，请稍后重试。");
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [connected, learning]);
+
   const track = draftState.status === "ready" ? draftState.track : null;
   const unusable = track?.quality.status === "unusable";
+
+  const addToKnowledgeBase = async () => {
+    if (!videoId || !kbId) {
+      return;
+    }
+    setKbBusy(true);
+    setKbError(null);
+    setKbNotice(null);
+    try {
+      const response = (await browser.runtime.sendMessage({
+        type: "ADD_TO_KB",
+        requestId: crypto.randomUUID(),
+        kbId,
+        videoId,
+      })) as ExtensionResponse;
+      if (!response.ok) {
+        setKbError(
+          `${response.error?.code ?? "KB_ADD_FAILED"}：${
+            response.error?.message ?? "加入知识库失败"
+          }`,
+        );
+        return;
+      }
+      const data = response.data as { already_member: boolean; video_count: number };
+      const name = kbs?.find((kb) => kb.id === kbId)?.name ?? "知识库";
+      setKbNotice(
+        data.already_member
+          ? `这个视频原本就在「${name}」里。`
+          : `已加入「${name}」，库里共 ${data.video_count} 个视频。`,
+      );
+    } catch (error) {
+      setKbError(error instanceof Error ? error.message : "加入知识库失败");
+    } finally {
+      if (mountedRef.current) {
+        setKbBusy(false);
+      }
+    }
+  };
 
   const runAnalysis = useCallback(async () => {
     const context = session.currentContext;
@@ -426,6 +515,44 @@ export function AnalysisPanel({
               )}
             </div>
           )}
+
+          <div style={styles.box}>
+            <div style={styles.blockHead}>
+              <span style={styles.blockTitle}>存到知识库</span>
+              <span style={styles.spacer} />
+              {kbs !== null && <span style={styles.pill}>{kbs.length} 个</span>}
+            </div>
+            {kbs === null && <p style={styles.note}>正在读取知识库…</p>}
+            {kbs !== null && kbs.length === 0 && (
+              <p style={styles.note}>还没有知识库，先去 Web「知识库」新建一个。</p>
+            )}
+            {kbs !== null && kbs.length > 0 && (
+              <>
+                <select
+                  value={kbId}
+                  onChange={(event) => setKbId(event.currentTarget.value)}
+                  style={styles.input}
+                  aria-label="选择要加入的知识库"
+                >
+                  {kbs.map((kb) => (
+                    <option key={kb.id} value={kb.id}>
+                      {kb.name}（{kb.video_count} 个视频）
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  style={{ ...styles.secondary, opacity: kbBusy ? 0.6 : 1 }}
+                  onClick={() => void addToKnowledgeBase()}
+                  disabled={kbBusy || !kbId}
+                >
+                  {kbBusy ? "正在加入…" : "加入这个知识库"}
+                </button>
+              </>
+            )}
+            {kbError && <p style={styles.errorText}>{kbError}</p>}
+            {kbNotice && <p style={styles.okText}>{kbNotice}</p>}
+          </div>
 
           <button
             type="button"

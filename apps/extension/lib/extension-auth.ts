@@ -93,6 +93,7 @@ export type ExtensionRequest =
       durationSeconds: number | null;
     }
   | { type: "GET_KNOWLEDGE_BASES"; requestId: string }
+  | { type: "ADD_TO_KB"; requestId: string; kbId: string; videoId: string }
   | {
       type: "IMPORT_FAVORITES";
       requestId: string;
@@ -395,6 +396,19 @@ export async function fetchKnowledgeBases(
     auth.token,
   );
   return data.items;
+}
+
+export async function addVideoToKnowledgeBase(
+  auth: StoredAuth,
+  kbId: string,
+  videoId: string,
+): Promise<{ already_member: boolean; video_count: number }> {
+  return apiRequest<{ already_member: boolean; video_count: number }>(
+    auth.apiBaseUrl,
+    `/knowledge-bases/${kbId}/videos`,
+    { method: "POST", body: JSON.stringify({ video_id: videoId }) },
+    auth.token,
+  );
 }
 
 export async function importVideos(
