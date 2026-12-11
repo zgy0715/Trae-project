@@ -35,10 +35,12 @@ import { EvidenceDrawer } from "../components/EvidenceDrawer";
 import { QaWorkbench } from "../components/QaWorkbench";
 import { DetailSkeleton } from "../components/Skeleton";
 import {
+  ChatIcon,
   ChevronIcon,
   DownloadIcon,
   EditIcon,
   ExternalIcon,
+  PlayIcon,
   PlusIcon,
   RefreshIcon,
   StarIcon,
@@ -355,6 +357,9 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
     { id: string; title: string; kbName: string; partNumber: number | null }[]
   >([]);
   const [chapter, setChapter] = useState(0);
+  const [analysisTab, setAnalysisTab] = useState<"quick" | "chapters" | "cards" | "qa">(
+    "quick",
+  );
   const [searchTick, setSearchTick] = useState(0);
   const closeTimer = useRef<number | null>(null);
   const handledTickRef = useRef<number | null>(null);
@@ -1015,17 +1020,42 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
             </div>
           </nav>
 
-          <div className="detail-main">
+          <div className="detail-main" data-mobile-tab={analysisTab}>
+            <div className="mobile-analysis-tabs" role="tablist" aria-label="AI 解析">
+              {(
+                [
+                  ["quick", "速览"],
+                  ["chapters", "章节"],
+                  ["cards", "卡片"],
+                  ["qa", "问答"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={analysisTab === id}
+                  className={`mobile-analysis-tab${analysisTab === id ? " is-active" : ""}`}
+                  onClick={() => setAnalysisTab(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
             {quick && (
-              <section className="lead" id="quick">
+              <section className="lead analysis-section is-quick" id="quick">
                 <h2 className="h2">速览</h2>
                 <p className="lead-headline">{quick.headline}</p>
                 {quick.bullets.length > 0 && (
-                  <ul className="lead-bullets">
-                    {quick.bullets.map((bullet) => (
-                      <li key={bullet}>{bullet}</li>
-                    ))}
-                  </ul>
+                  <div className="quick-card">
+                    <p className="quick-card-title">核心观点速览</p>
+                    <ul className="lead-bullets">
+                      {quick.bullets.map((bullet) => (
+                        <li key={bullet}>{bullet}</li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
                 {quick.key_terms.length > 0 && (
                   <div className="row-wrap">
@@ -1040,11 +1070,17 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
                     ))}
                   </div>
                 )}
+                {detailed.overview && (
+                  <div className="quick-overview">
+                    <p className="quick-overview-title">完整解析</p>
+                    <p>{detailed.overview}</p>
+                  </div>
+                )}
               </section>
             )}
 
             {chapters.length > 0 && (
-              <section className="block" id="chapters">
+              <section className="block analysis-section is-chapters" id="chapters">
                 <div className="block-head">
                   <h2 className="h2">章节</h2>
                   <span className="block-count">{chapters.length} 节</span>
@@ -1100,10 +1136,36 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
                     <p className="chapter-summary">{activeChapter.summary}</p>
                   </div>
                 )}
+
+                <div className="chapter-list">
+                  {chapters.map((item) => (
+                    <a
+                      className="chapter-item"
+                      key={item.index}
+                      href={originalUrlAt(
+                        learning.video.original_url,
+                        item.start_seconds,
+                      )}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="在 B 站打开这一段"
+                    >
+                      <span className="chapter-item-time mono">
+                        <PlayIcon />
+                        {formatClock(item.start_seconds)}
+                      </span>
+                      <span className="chapter-item-body">
+                        <strong>{item.title}</strong>
+                        <span>{item.summary}</span>
+                      </span>
+                      <ExternalIcon />
+                    </a>
+                  ))}
+                </div>
               </section>
             )}
 
-            <section className="block" id="cards">
+            <section className="block analysis-section is-cards" id="cards">
               <div className="block-head">
                 <h2 className="h2">要点卡片</h2>
                 <span className="block-count">{cards.length} 张</span>
@@ -1129,7 +1191,7 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
             </section>
 
             {learning.warnings.length > 0 && (
-              <details className="block">
+              <details className="block analysis-section is-quick">
                 <summary className="inline-note" style={{ cursor: "pointer" }}>
                   有 {learning.warnings.length} 条内容因证据不足被忽略
                 </summary>
@@ -1144,7 +1206,7 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
             )}
 
             {(learning.saved_cards?.length ?? 0) > 0 && (
-              <section className="block" id="saved-cards">
+              <section className="block analysis-section is-cards" id="saved-cards">
                 <div className="block-head">
                   <h2 className="h2">之前保存的整理</h2>
                   <span className="block-count">{learning.saved_cards?.length} 张</span>
@@ -1162,13 +1224,17 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
               </section>
             )}
 
-            <section className="block" id="qa">
+            <section className="block analysis-section is-qa" id="qa">
               <QaWorkbench
                 scope={{ type: "video", ids: [videoId] }}
                 title="问这个视频"
                 layout="stacked"
               />
             </section>
+
+            <p className="analysis-disclaimer">
+              内容由 AI 生成，请以引用字幕为准。
+            </p>
           </div>
 
           <aside className="detail-side">
@@ -1276,6 +1342,25 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
               </dl>
             </details>
           </aside>
+
+          <div className="mobile-ask-bar">
+            <button
+              type="button"
+              className="mobile-ask-pill"
+              onClick={() => {
+                setAnalysisTab("qa");
+                window.requestAnimationFrame(() => {
+                  scrollToId("qa");
+                  document
+                    .querySelector<HTMLInputElement>(".qa-workbench .qa-form input")
+                    ?.focus({ preventScroll: true });
+                });
+              }}
+            >
+              <ChatIcon />
+              <span>问这个视频…</span>
+            </button>
+          </div>
         </div>
       )}
 

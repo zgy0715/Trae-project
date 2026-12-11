@@ -16,6 +16,7 @@ import "./styles/collections.css";
 import "./styles/knowledge.css";
 import "./styles/cards.css";
 import "./styles/search.css";
+import "./styles/analysis.css";
 import "./styles/mobile.css";
 import "./styles/interactions.css";
 
