@@ -59,7 +59,12 @@ def check_database(engine: Engine) -> bool:
 def owned_stmt(
     model: type[T], owner_id: str, *criteria: ColumnElement[bool]
 ) -> Select[tuple[T]]:
-    """构造按 owner_id 隔离的统一查询语句。"""
+    """构造按 owner_id 隔离的单表查询语句。
+
+    只适用于"取实体"的单表查询。多表 join、聚合计数、或带子查询的检索
+    （search / qa / watchlist 那类）仍要显式写 owner 条件，别硬套这里，
+    否则容易为了统一而丢掉知识库范围或 join 上的隔离。
+    """
     return select(model).where(model.owner_id == owner_id, *criteria)  # type: ignore[attr-defined]
 
 

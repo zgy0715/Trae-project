@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from ..api.deps import AuthContext, get_auth_context, get_db_session, require_csrf
 from ..api.responses import envelope, json_response
 from ..core.errors import ApiError, not_found
+from ..db import get_owned_one, get_owned_or_404
 from ..models import Analysis, AnalysisJob, SubtitleTrack, Video, utcnow
 from ..services.analysis_service import (
     PIPELINE_VERSION,
@@ -90,11 +91,9 @@ def create_analysis(
             },
         )
 
-    existing = db.scalar(
-        select(AnalysisJob).where(
-            AnalysisJob.owner_id == context.user.id,
-            AnalysisJob.idempotency_key == payload.idempotency_key,
-        )
+    existing = get_owned_one(
+        db, AnalysisJob, context.user.id,
+        AnalysisJob.idempotency_key == payload.idempotency_key,
     )
     if existing is not None:
         if existing.video_id != video.id or (
@@ -166,11 +165,9 @@ def create_analysis(
     except IntegrityError:
         # 并发提交同一幂等键：返回先创建的任务。
         db.rollback()
-        existing = db.scalar(
-            select(AnalysisJob).where(
-                AnalysisJob.owner_id == context.user.id,
-                AnalysisJob.idempotency_key == payload.idempotency_key,
-            )
+        existing = get_owned_one(
+            db, AnalysisJob, context.user.id,
+            AnalysisJob.idempotency_key == payload.idempotency_key,
         )
         if existing is None:
             raise
@@ -188,14 +185,9 @@ def get_job(
     context: AuthContext = Depends(get_auth_context),
     db: Session = Depends(get_db_session),
 ) -> dict:
-    job = db.scalar(
-        select(AnalysisJob).where(
-            AnalysisJob.id == job_id,
-            AnalysisJob.owner_id == context.user.id,
-        )
+    job = get_owned_or_404(
+        db, AnalysisJob, context.user.id, job_id, message="任务不存在。"
     )
-    if job is None:
-        raise not_found("任务不存在。")
     return envelope(job_out(db, job), request)
 
 
@@ -206,14 +198,9 @@ def retry_job(
     context: AuthContext = Depends(require_csrf),
     db: Session = Depends(get_db_session),
 ):
-    job = db.scalar(
-        select(AnalysisJob).where(
-            AnalysisJob.id == job_id,
-            AnalysisJob.owner_id == context.user.id,
-        )
+    job = get_owned_or_404(
+        db, AnalysisJob, context.user.id, job_id, message="任务不存在。"
     )
-    if job is None:
-        raise not_found("任务不存在。")
     if job.status != "failed" or job.attempts >= job.max_attempts:
         raise ApiError(409, "JOB_NOT_RETRYABLE", "该任务当前不可重试。")
 
