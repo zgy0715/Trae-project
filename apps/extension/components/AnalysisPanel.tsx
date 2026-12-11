@@ -351,15 +351,23 @@ export function AnalysisPanel({
             <div style={styles.block}>
               {learning.quick_summary ? (
                 <>
+                  {learning.detailed_summary.overview && (
+                    <p style={styles.overview}>
+                      {learning.detailed_summary.overview}
+                    </p>
+                  )}
                   <p style={styles.headline}>{learning.quick_summary.headline}</p>
-                  <ul style={styles.bullets}>
-                    {learning.quick_summary.bullets.map((bullet) => (
-                      <li key={bullet} style={styles.bullet}>
-                        <span style={styles.bulletDot} />
-                        <span>{bullet}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <div style={styles.summaryCard}>
+                    <p style={styles.summaryTitle}>核心观点速览</p>
+                    <ul style={styles.bullets}>
+                      {learning.quick_summary.bullets.map((bullet) => (
+                        <li key={bullet} style={styles.bullet}>
+                          <span style={styles.bulletDot} />
+                          <span>{bullet}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                   <div style={styles.chips}>
                     {learning.quick_summary.key_terms.map((term) => (
                       <span key={term} style={styles.chip}>
@@ -379,20 +387,25 @@ export function AnalysisPanel({
               {learning.detailed_summary.chapters.length === 0 ? (
                 <p style={styles.note}>这次解析没有生成章节。</p>
               ) : (
-                learning.detailed_summary.chapters.map((chapter) => (
-                  <button
-                    key={chapter.index}
-                    type="button"
-                    style={{ ...styles.row, textAlign: "left" }}
-                    onClick={() => onSeek(chapter.start_seconds)}
-                  >
-                    <span style={styles.rowHead}>
-                      <span style={styles.time}>{formatClock(chapter.start_seconds)}</span>
-                      <span style={styles.rowTitle}>{chapter.title}</span>
-                    </span>
-                    <span style={styles.rowText}>{chapter.summary}</span>
-                  </button>
-                ))
+                <>
+                  <p style={styles.note}>点任意时间，播放器会跳到对应位置。</p>
+                  {learning.detailed_summary.chapters.map((chapter) => (
+                    <button
+                      key={chapter.index}
+                      type="button"
+                      style={{ ...styles.row, textAlign: "left" }}
+                      onClick={() => onSeek(chapter.start_seconds)}
+                    >
+                      <span style={styles.rowHead}>
+                        <span style={styles.time}>
+                          {formatClock(chapter.start_seconds)}
+                        </span>
+                        <span style={styles.rowTitle}>{chapter.title}</span>
+                      </span>
+                      <span style={styles.rowText}>{chapter.summary}</span>
+                    </button>
+                  ))}
+                </>
               )}
             </div>
           )}
@@ -428,6 +441,8 @@ export function AnalysisPanel({
           )}
 
           {tab === "qa" && <PanelQa videoId={videoId} onSeek={onSeek} />}
+
+          <p style={styles.disclaimer}>内容由 AI 生成，请以引用字幕为准。</p>
 
           {videoId && <SaveToKnowledgeBase key={videoId} videoId={videoId} />}
 

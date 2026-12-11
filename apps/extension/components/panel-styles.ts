@@ -252,6 +252,17 @@ export const styles: Record<string, CSSProperties> = {
     background: BG_2,
   },
   headline: { fontSize: "13.5px", fontWeight: 600, lineHeight: 1.55 },
+  overview: { fontSize: "13px", color: INK_2, lineHeight: 1.65 },
+  summaryCard: {
+    display: "grid",
+    gap: "6px",
+    padding: "10px",
+    borderRadius: "12px",
+    border: `1px solid ${LINE}`,
+    background: BG_2,
+  },
+  summaryTitle: { fontSize: "12.5px", fontWeight: 600, color: INK },
+  disclaimer: { fontSize: "11.5px", color: FAINT, lineHeight: 1.5 },
   bullets: { display: "grid", gap: "4px", fontSize: "12.5px", color: INK_2 },
   bullet: { display: "grid", gridTemplateColumns: "auto 1fr", gap: "6px" },
   bulletDot: {
