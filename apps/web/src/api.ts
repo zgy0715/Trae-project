@@ -202,6 +202,7 @@ export async function fetchHealth(): Promise<HealthSnapshot> {
 
 export function listVideos(
   params: { limit?: number; offset?: number; q?: string; status?: string; filter?: string } = {},
+  signal?: AbortSignal,
 ) {
   const search = new URLSearchParams();
   if (params.limit !== undefined) {
@@ -218,7 +219,7 @@ export function listVideos(
   }
   if (params.filter) search.set("filter", params.filter);
   const suffix = search.toString() ? `?${search.toString()}` : "";
-  return requestData<VideoListResult>(`/api/v1/videos${suffix}`);
+  return requestData<VideoListResult>(`/api/v1/videos${suffix}`, { signal });
 }
 
 export interface LibraryOverview {
@@ -354,13 +355,13 @@ export function listHiddenCards(offset = 0) {
   );
 }
 
-export function listCards(params: { limit?: number; offset?: number; q?: string; starred?: boolean; videoId?: string }) {
+export function listCards(params: { limit?: number; offset?: number; q?: string; starred?: boolean; videoId?: string }, signal?: AbortSignal) {
   const query = new URLSearchParams({ limit: String(params.limit ?? 30), offset: String(params.offset ?? 0) });
   if (params.q) query.set("q", params.q);
   if (params.starred) query.set("starred", "true");
   if (params.videoId) query.set("video_id", params.videoId);
   return requestData<{ items: { card: LearningCard; video: LearningVideo }[]; total: number; limit: number; offset: number }>(
-    `/api/v1/cards?${query}`,
+    `/api/v1/cards?${query}`, { signal },
   );
 }
 

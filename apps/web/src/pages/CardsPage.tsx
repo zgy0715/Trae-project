@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { LearningCard, LearningVideo } from "@knowflow/contracts";
 
 import { listCards, patchCard } from "../api";
 import { ErrorBar } from "../components/Bars";
+import { EmptyState } from "../components/EmptyState";
 import { CardEditorDialog } from "../components/CardEditorDialog";
 import { EvidenceDrawer } from "../components/EvidenceDrawer";
 import { Pagination } from "../components/Pagination";
@@ -18,6 +19,7 @@ import {
 import { downloadCardImage, type CardImageInput } from "../lib/card-image";
 import { errorMessage, formatRange, originalUrlAt, partLabel } from "../lib/format";
 import { Link } from "../router";
+import { useCatalogPage } from "../lib/use-catalog-page";
 
 // 首屏只渲染前 3 组、每组最多 6 张，把初始 DOM 压在 20 张卡片以内；
 // 剩余视频组用「加载更多」逐批展开，避免一次渲染整库卡片。
@@ -58,7 +60,6 @@ function imageInput(row: CardRow): CardImageInput {
 }
 
 export function CardsPage() {
-  const [rows, setRows] = useState<CardRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [selectedVideo, setSelectedVideo] = useState<string>("all");
@@ -71,34 +72,28 @@ export function CardsPage() {
   const [editing, setEditing] = useState<CardRow | null>(null);
 
   const [offset, setOffset] = useState(0);
-  const [total, setTotal] = useState(0);
   const [debouncedQuery, setDebouncedQuery] = useState("");
-  const sequence = useRef(0);
+  const starRequests = useRef(new Set<string>());
+  const [starBusy, setStarBusy] = useState<Set<string>>(new Set());
   const PAGE_SIZE = 30;
   useEffect(() => {
+    if (query.trim() === debouncedQuery) return;
     const timer = window.setTimeout(() => { setDebouncedQuery(query.trim()); setOffset(0); }, 250);
     return () => window.clearTimeout(timer);
-  }, [query]);
-  const load = useCallback(async () => {
-    const id = ++sequence.current;
-    setError(null);
-    setRows(null);
-    try {
-      const page = await listCards({ limit: PAGE_SIZE, offset, q: debouncedQuery,
-        starred: starredOnly, videoId: selectedVideo === "all" ? undefined : selectedVideo });
-      if (sequence.current !== id) return;
-      setRows(page.items);
-      setTotal(page.total);
-    } catch (caught) {
-      if (sequence.current !== id) return;
-      setRows([]);
-      setError(errorMessage(caught));
-    }
-  }, [offset, debouncedQuery, starredOnly, selectedVideo]);
+  }, [query, debouncedQuery]);
+  const catalog = useCatalogPage(JSON.stringify([debouncedQuery, starredOnly, selectedVideo, offset]), (signal) =>
+    listCards({ limit: PAGE_SIZE, offset, q: debouncedQuery,
+      starred: starredOnly, videoId: selectedVideo === "all" ? undefined : selectedVideo }, signal));
+  const queryPending = query.trim() !== debouncedQuery;
+  const rows = queryPending ? null : catalog.data?.items ?? null;
+  const total = catalog.data?.total ?? 0;
   useEffect(() => {
-    void load();
-    return () => { sequence.current += 1; };
-  }, [load]);
+    if (catalog.data && offset > 0 && offset >= catalog.data.total) {
+      setOffset(Math.max(0, Math.ceil(catalog.data.total / PAGE_SIZE) - 1) * PAGE_SIZE);
+    }
+  }, [catalog.data, offset]);
+  const setRows = (transform: (rows: CardRow[]) => CardRow[]) =>
+    catalog.update((page) => ({ ...page, items: transform(page.items) }));
 
   // 换筛选条件后回到第一屏，避免「加载更多」的旧状态把首屏重新撑大。
   useEffect(() => {
@@ -106,49 +101,30 @@ export function CardsPage() {
   }, [query, selectedVideo, starredOnly]);
 
   const toggleStar = async (row: CardRow) => {
+    if (starRequests.current.has(row.card.id)) return;
+    starRequests.current.add(row.card.id);
+    setStarBusy(new Set(starRequests.current));
+    setError(null);
     const next = !row.card.starred;
-    setRows((previous) =>
-      previous
-        ? previous.map((item) =>
-            item.card.id === row.card.id
-              ? { ...item, card: { ...item.card, starred: next } }
-              : item,
-          )
-        : previous,
-    );
+    const patch = (starred: boolean) => setRows((previous) => previous.map((item) =>
+      item.card.id === row.card.id ? { ...item, card: { ...item.card, starred } } : item));
+    patch(next);
     try {
       const updated = await patchCard(row.card.id, { starred: next });
-      setRows((previous) =>
-        previous
-          ? previous.map((item) =>
-              item.card.id === row.card.id ? { ...item, card: updated } : item,
-            )
-          : previous,
-      );
+      patch(updated.starred);
+      catalog.refresh(true);
     } catch (caught) {
+      patch(row.card.starred);
       setError(errorMessage(caught));
-      void load();
+    } finally {
+      starRequests.current.delete(row.card.id);
+      setStarBusy(new Set(starRequests.current));
     }
   };
 
   const openEdit = (row: CardRow) => setEditing(row);
-
-  const filteredRows = useMemo(() => {
-    const keyword = query.trim().toLowerCase();
-    return (rows ?? []).filter((row) => {
-      if (starredOnly && !row.card.starred) {
-        return false;
-      }
-      if (selectedVideo !== "all" && row.video.id !== selectedVideo) {
-        return false;
-      }
-      if (!keyword) {
-        return true;
-      }
-      const text = `${row.card.user_title ?? row.card.title} ${row.card.user_explanation ?? row.card.explanation} ${row.card.user_note ?? ""} ${row.video.title}`.toLowerCase();
-      return text.includes(keyword);
-    });
-  }, [rows, starredOnly, selectedVideo, query]);
+  // 接口会同时检索生成原文与个人改写；页面不能再按当前显示文字二次过滤。
+  const filteredRows = rows ?? [];
 
   const videoTabs = useMemo(() => {
     const map = new Map<
@@ -243,6 +219,7 @@ export function CardsPage() {
             className={`icon-btn${row.card.starred ? " is-on" : ""}`}
             aria-label={row.card.starred ? "取消收藏" : "收藏"}
             aria-pressed={row.card.starred}
+            disabled={starBusy.has(row.card.id)}
             onClick={() => void toggleStar(row)}
           >
             <StarIcon filled={row.card.starred} />
@@ -251,6 +228,10 @@ export function CardsPage() {
 
         <h3 className="note-title">{row.card.user_title ?? row.card.title}</h3>
         <p className="note-text">{row.card.user_explanation ?? row.card.explanation}</p>
+        {debouncedQuery && (row.card.user_title !== null || row.card.user_explanation !== null) && (
+          row.card.title.toLowerCase().includes(debouncedQuery.toLowerCase())
+          || row.card.explanation.toLowerCase().includes(debouncedQuery.toLowerCase())
+        ) && <p className="inline-note">原内容也匹配“{debouncedQuery}” · 可打开视频查看</p>}
         {row.card.user_note && <p className="card-note">我的笔记：{row.card.user_note}</p>}
         {row.card.previous_analysis && <p className="inline-note">之前保存的整理 · 原字幕证据保留</p>}
 
@@ -311,6 +292,7 @@ export function CardsPage() {
               onChange={(event) => setQuery(event.currentTarget.value)}
               placeholder="搜索标题、说明或自己的笔记"
               autoComplete="off"
+              maxLength={200}
             />
           </label>
         </div>
@@ -370,29 +352,27 @@ export function CardsPage() {
         </button>
         <span className="spacer" />
         <span className="inline-note">
-          显示 {filteredRows.length} / {rows?.length ?? 0}
+          当前页 {rows?.length ?? 0} 张 / 共 {total} 张
         </span>
       </div>
 
       <ErrorBar message={error} onDismiss={() => setError(null)} />
 
-      {rows === null && <CardGroupsSkeleton />}
+      {(queryPending || catalog.loading) && <CardGroupsSkeleton />}
+      {!queryPending && catalog.error && <EmptyState
+        title={catalog.data ? "更新暂时失败，仍显示上次结果" : "暂时没能加载卡片"}
+        body={catalog.error}
+        actions={<button type="button" className="btn btn-ghost" onClick={catalog.reload}>重新加载</button>} />}
 
-      {rows !== null && rows.length === 0 && (
-        <div className="empty">
-          <h2>还没有卡片</h2>
-          <p>视频解析完成后，要点卡片会自动出现在这里。</p>
-          <Link className="btn btn-ghost" to="/videos">
-            去视频库
-          </Link>
-        </div>
-      )}
-
-      {rows !== null && rows.length > 0 && filteredRows.length === 0 && (
-        <div className="empty">
-          <h2>没有匹配的卡片</h2>
-          <p>换一个关键词，或者取消筛选条件。</p>
-        </div>
+      {!catalog.error && rows !== null && rows.length === 0 && (
+        <EmptyState title={debouncedQuery || starredOnly || selectedVideo !== "all" ? "没有匹配的卡片" : "还没有卡片"}
+          body={debouncedQuery || starredOnly || selectedVideo !== "all"
+            ? "换一个关键词，或清除筛选查看全部卡片。" : "视频整理完成后，要点卡片会出现在这里。"}
+          actions={debouncedQuery || starredOnly || selectedVideo !== "all"
+            ? <button type="button" className="btn btn-ghost" onClick={() => {
+                setQuery(""); setDebouncedQuery(""); setSelectedVideo("all"); setStarredOnly(false); setOffset(0);
+              }}>清除筛选</button>
+            : <Link className="btn btn-ghost" to="/videos">去视频库</Link>} />
       )}
 
       {groups.slice(0, visibleGroups).map((group) => {
@@ -449,7 +429,7 @@ export function CardsPage() {
         </div>
       )}
 
-      <Pagination total={total} offset={offset} limit={PAGE_SIZE} busy={rows === null} onChange={setOffset} />
+      <Pagination total={total} offset={offset} limit={PAGE_SIZE} busy={catalog.pending || queryPending} onChange={setOffset} />
 
       <EvidenceDrawer
         card={drawerCard}
@@ -459,9 +439,11 @@ export function CardsPage() {
       />
 
       {editing && <CardEditorDialog key={editing.card.id} card={editing.card}
-        onSaved={(updated) => setRows((previous) => previous?.map((item) =>
-          item.card.id === updated.id ? { ...item, card: { ...item.card, ...updated } } : item,
-        ) ?? previous)}
+        onSaved={(updated) => {
+          setRows((previous) => previous.map((item) =>
+            item.card.id === updated.id ? { ...item, card: { ...item.card, ...updated } } : item));
+          catalog.refresh(true);
+        }}
         onClose={() => setEditing(null)} />}
     </div>
   );

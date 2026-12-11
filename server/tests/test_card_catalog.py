@@ -32,3 +32,14 @@ def test_hidden_cards_and_other_users_not_in_catalog(qa_workspace, make_user):
     make_user("bob")
     login(ctx["client"], "bob")
     assert ctx["client"].get("/api/v1/cards").json()["data"]["items"] == []
+
+
+def test_renamed_card_keeps_original_search_hits(qa_workspace):
+    ctx = qa_workspace
+    card_id = ctx["dataset"]["tcp"]["card_ids"][1]
+    response = ctx["client"].patch(f"/api/v1/cards/{card_id}", headers=web_headers(ctx["csrf"]),
+        json={"user_title": "下次再看", "user_explanation": "自己的理解", "user_note": "期末复习"})
+    assert response.status_code == 200
+    for keyword in ("拥塞窗口 cwnd", "下次再看", "期末复习"):
+        result = ctx["client"].get("/api/v1/cards", params={"q": keyword}).json()["data"]
+        assert card_id in {item["card"]["id"] for item in result["items"]}

@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { VideoListItem } from "@knowflow/contracts";
 
 import { createAnalysis, listVideos } from "../api";
 import { ErrorBar } from "../components/Bars";
+import { EmptyState } from "../components/EmptyState";
 import { SearchIcon } from "../components/icons";
 import { PosterGridSkeleton } from "../components/Skeleton";
 import { Pagination } from "../components/Pagination";
 import { ImportVideosDialog } from "../components/ImportVideosDialog";
 import { coverStyle } from "../lib/cover";
 import { errorMessage, formatClock, newIdempotencyKey, partLabel } from "../lib/format";
+import { useCatalogPage } from "../lib/use-catalog-page";
 import { useVisibleInterval } from "../lib/use-visible-interval";
 import { Link, navigate } from "../router";
 
@@ -23,21 +25,6 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "failed", label: "失败" },
   { id: "no_subtitle", label: "无字幕" },
 ];
-
-function matches(video: VideoListItem, filter: Filter): boolean {
-  switch (filter) {
-    case "done":
-      return video.analysis_status === "succeeded";
-    case "running":
-      return video.analysis_status === "queued" || video.analysis_status === "processing";
-    case "failed":
-      return video.analysis_status === "failed";
-    case "no_subtitle":
-      return video.subtitle_status !== "ready" || video.segment_count === 0;
-    default:
-      return true;
-  }
-}
 
 function statusOf(video: VideoListItem): { label: string; tone: string } {
   switch (video.analysis_status) {
@@ -142,67 +129,39 @@ function VideoCard({ video, busy, onStart }: CardProps) {
 
 export function LibraryPage() {
   const [importOpen, setImportOpen] = useState(false);
-  const [videos, setVideos] = useState<VideoListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [query, setQuery] = useState(() => {
     const raw = new URLSearchParams(window.location.search).get("q");
     return raw ?? "";
   });
-  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState(query.trim());
   const [filter, setFilter] = useState<Filter>(() =>
     new URLSearchParams(window.location.search).get("filter") === "watchlist"
       ? "watchlist"
       : "all",
   );
   const [offset, setOffset] = useState(0);
-  const [total, setTotal] = useState(0);
-  const [serverCounts, setServerCounts] = useState<Record<string, number>>({});
   const PAGE_SIZE = 24;
-  const sequence = useRef(0);
-
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 250);
+    if (query.trim() === debouncedQuery) return;
+    const timer = window.setTimeout(() => { setDebouncedQuery(query.trim()); setOffset(0); }, 250);
     return () => window.clearTimeout(timer);
-  }, [query]);
-
+  }, [query, debouncedQuery]);
+  const catalog = useCatalogPage(JSON.stringify([debouncedQuery, filter, offset]), (signal) =>
+    listVideos({ limit: PAGE_SIZE, offset, q: debouncedQuery, filter }, signal));
+  const queryPending = query.trim() !== debouncedQuery;
+  const videos = queryPending ? null : catalog.data?.items ?? null;
+  const total = catalog.data?.total ?? 0;
   useEffect(() => {
-    const id = sequence.current + 1;
-    sequence.current = id;
-    setVideos(null);
-    setError(null);
-    listVideos({ limit: PAGE_SIZE, offset, q: debouncedQuery, filter })
-      .then((result) => {
-        if (sequence.current === id) {
-          setVideos(result.items);
-          setTotal(result.total);
-          setServerCounts(result.counts ?? {});
-        }
-      })
-      .catch((caught: unknown) => {
-        if (sequence.current === id) {
-          setVideos([]);
-          setError(errorMessage(caught));
-        }
-      });
-    return () => { sequence.current += 1; };
-  }, [debouncedQuery, filter, offset]);
-
-  const refresh = useCallback(async () => {
-    const requestId = sequence.current;
-    try {
-      const result = await listVideos({ limit: PAGE_SIZE, offset, q: debouncedQuery, filter });
-      if (requestId !== sequence.current) return;
-      setVideos(result.items);
-      setTotal(result.total);
-      setServerCounts(result.counts ?? {});
-    } catch {
-      // 轮询失败保留当前列表，下一次继续尝试。
+    if (catalog.data && offset > 0 && offset >= catalog.data.total) {
+      setOffset(Math.max(0, Math.ceil(catalog.data.total / PAGE_SIZE) - 1) * PAGE_SIZE);
     }
-  }, [debouncedQuery, filter, offset]);
-
-  const hasActiveJob = (videos ?? []).some((video) => video.active_job !== null);
-  useVisibleInterval(() => void refresh(), 2500, hasActiveJob);
+  }, [catalog.data, offset]);
+  const serverCounts = catalog.data?.counts ?? {};
+  const hasActiveJob = !queryPending && (videos ?? []).some((video) => video.active_job !== null);
+  useVisibleInterval(catalog.refresh, 2500, hasActiveJob);
+  const refresh = catalog.refresh;
 
   const handleStart = async (video: VideoListItem) => {
     setBusyId(video.id);
@@ -236,7 +195,8 @@ export function LibraryPage() {
             <input
               type="search"
               value={query}
-              onChange={(event) => { setQuery(event.currentTarget.value); setOffset(0); }}
+              onChange={(event) => setQuery(event.currentTarget.value)}
+              maxLength={200}
               placeholder="搜索视频标题"
               autoComplete="off"
             />
@@ -264,7 +224,7 @@ export function LibraryPage() {
         </p>
       )}
 
-      {videos !== null && (serverCounts.all ?? 0) > 0 && (
+      {(videos !== null || filter !== "all") && (
         <div className="filter-bar">
           <div className="segmented" role="tablist" aria-label="按状态筛选">
             {FILTERS.map((item) => (
@@ -277,7 +237,7 @@ export function LibraryPage() {
                 onClick={() => { setFilter(item.id); setOffset(0); }}
               >
                 {item.label}
-                <span className="n">{counts[item.id]}</span>
+                <span className="n">{counts[item.id] ?? "—"}</span>
               </button>
             ))}
           </div>
@@ -290,9 +250,13 @@ export function LibraryPage() {
 
       <ErrorBar message={error} onDismiss={() => setError(null)} />
 
-      {videos === null && <PosterGridSkeleton />}
+      {(queryPending || catalog.loading) && <PosterGridSkeleton />}
+      {!queryPending && catalog.error && <EmptyState
+        title={catalog.data ? "更新暂时失败，仍显示上次结果" : "暂时没能加载视频"}
+        body={catalog.error}
+        actions={<button type="button" className="btn btn-ghost" onClick={catalog.reload}>重新加载</button>} />}
 
-      {videos !== null && all.length === 0 && (
+      {!catalog.error && videos !== null && all.length === 0 && (
         <div className="empty">
           <h2>{searching ? "没有匹配的视频" : filter !== "all" ? "这个筛选下没有视频" : "视频库还是空的"}</h2>
           <p>
@@ -310,16 +274,6 @@ export function LibraryPage() {
         </div>
       )}
 
-      {videos !== null && all.length > 0 && visible.length === 0 && (
-        <div className="empty">
-          <h2>这个筛选下没有视频</h2>
-          <p>切换到「全部」查看所有视频。</p>
-          <button type="button" className="btn btn-ghost" onClick={() => { setFilter("all"); setOffset(0); }}>
-            查看全部
-          </button>
-        </div>
-      )}
-
       {videos !== null && visible.length > 0 && (
         <div className="media-grid">
           {visible.map((video) => (
@@ -332,8 +286,8 @@ export function LibraryPage() {
           ))}
         </div>
       )}
-      <Pagination total={total} offset={offset} limit={PAGE_SIZE} onChange={setOffset} />
-      <ImportVideosDialog open={importOpen} onClose={() => setImportOpen(false)} onImported={() => void refresh()} />
+      <Pagination total={total} offset={offset} limit={PAGE_SIZE} busy={catalog.pending || queryPending} onChange={setOffset} />
+      <ImportVideosDialog open={importOpen} onClose={() => setImportOpen(false)} onImported={() => refresh(true)} />
     </div>
   );
 }
