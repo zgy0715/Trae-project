@@ -24,6 +24,7 @@ from .entities import (
 )
 from .progress import VideoProgress
 from .watchlist import WatchlistItem
+from .worker import WorkerHeartbeat
 
 __all__ = [
     "Analysis",
@@ -48,6 +49,7 @@ __all__ = [
     "Video",
     "VideoProgress",
     "WatchlistItem",
+    "WorkerHeartbeat",
     "new_uuid",
     "utcnow",
 ]

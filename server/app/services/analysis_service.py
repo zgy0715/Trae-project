@@ -42,6 +42,7 @@ from .evidence import (
 )
 from .llm import LlmClient, LlmError, build_llm_client
 from .personal_cards import visible_cards
+from .worker_health import queue_diagnosis
 
 logger = logging.getLogger("knowflow.analysis")
 
@@ -530,6 +531,9 @@ def job_out(db: Session, job: AnalysisJob) -> dict[str, Any]:
         "attempts": job.attempts,
         "max_attempts": job.max_attempts,
         "error": error,
+        "queue_diagnosis": (
+            queue_diagnosis(db, job.created_at) if job.status == "queued" else None
+        ),
         "result": {"analysis_id": analysis.id} if analysis else None,
         "created_at": iso_utc(job.created_at),
         "started_at": iso_utc(job.started_at),
@@ -750,6 +754,11 @@ def video_list_item(db: Session, video: Video) -> dict[str, Any]:
             "status": "queued" if active.status == "queued" else "processing",
             "stage": active.stage,
             "progress": active.progress,
+            "queue_diagnosis": (
+                queue_diagnosis(db, active.created_at)
+                if active.status == "queued"
+                else None
+            ),
         }
 
     timestamps = [video.created_at]

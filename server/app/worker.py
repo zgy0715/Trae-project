@@ -6,7 +6,10 @@
 from __future__ import annotations
 
 import logging
+import os
 import signal
+import socket
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,11 +24,13 @@ from .core.config import Settings
 from .db import create_db_engine, create_session_factory
 from .models import AnalysisJob, utcnow
 from .services.analysis_service import run_job
+from .services.worker_health import clear_worker_heartbeat, record_worker_heartbeat
 
 logger = logging.getLogger("knowflow.worker")
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 UPGRADE_COMMAND = "uv run --project server alembic upgrade head"
+HEARTBEAT_INTERVAL_SECONDS = 5.0
 
 _stop_requested = False
 
@@ -185,6 +190,32 @@ def run_pending(session_factory, settings: Settings) -> str | None:
     return job_id
 
 
+class HeartbeatThread(threading.Thread):
+    """独立线程写心跳：任务本身可能跑几分钟到几十分钟，不能夹在任务循环里。"""
+
+    def __init__(self, session_factory, worker_id: str, started_at) -> None:  # type: ignore[no-untyped-def]
+        super().__init__(name="worker-heartbeat", daemon=True)
+        self._session_factory = session_factory
+        self._worker_id = worker_id
+        self._started_at = started_at
+        self._stop_event = threading.Event()
+
+    def run(self) -> None:
+        while not self._stop_event.wait(HEARTBEAT_INTERVAL_SECONDS):
+            try:
+                with self._session_factory() as db:
+                    record_worker_heartbeat(
+                        db, self._worker_id, os.getpid(), self._started_at
+                    )
+            except SQLAlchemyError:
+                # 任务正在写库时可能短暂拿不到锁，下个周期重试即可。
+                logger.warning("worker heartbeat failed", exc_info=True)
+
+    def stop(self) -> None:
+        self._stop_event.set()
+        self.join(timeout=HEARTBEAT_INTERVAL_SECONDS)
+
+
 def run_forever(settings: Settings) -> None:
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     engine = create_db_engine(settings.resolved_database_url)
@@ -200,13 +231,25 @@ def run_forever(settings: Settings) -> None:
 
     session_factory = create_session_factory(engine)
     recover_interrupted_jobs(session_factory)
-    logger.info("worker started, exit with Ctrl+C")
+    worker_id = f"{socket.gethostname()}:{os.getpid()}"
+    started_at = utcnow()
+    with session_factory() as db:
+        record_worker_heartbeat(db, worker_id, os.getpid(), started_at)
+    heartbeat = HeartbeatThread(session_factory, worker_id, started_at)
+    heartbeat.start()
+    logger.info("worker started, worker_id=%s, exit with Ctrl+C", worker_id)
     try:
         while not _stop_requested:
             job_id = run_pending(session_factory, settings)
             if job_id is None and not _stop_requested:
                 time.sleep(1)
     finally:
+        heartbeat.stop()
+        try:
+            with session_factory() as db:
+                clear_worker_heartbeat(db, worker_id)
+        except SQLAlchemyError:
+            logger.warning("failed to clear worker heartbeat", exc_info=True)
         engine.dispose()
         logger.info("worker stopped")
 
