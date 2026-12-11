@@ -2,7 +2,7 @@
 
 ```text
 验收日期：2026-12-11
-Git commit / Tag：39b5c6a（体验收口最后一笔）；真实设备验收尚未冻结
+Git commit / Tag：ac3bd7e（体验收口最后一笔）；真实设备验收尚未冻结
 浏览器与扩展版本：真实 Edge（B 站登录态、扩展已配对，版本未记录）；
                   Web 视口另用 headless Edge（Chromium）390×844 与 360×800
 模型配置：deepseek-chat（provider=deepseek，server/.env）
@@ -61,6 +61,7 @@ seek：成功 4 / 20（章节 00:00、01:06；卡片 00:00、00:13），误差�
 | 对话工作区双栏（Trae） | `c20e966` | 列表/聊天/composer；引用送全局证据栏；390 列表变抽屉 |
 | 路由 View Transition、控制台环境光、背景漂移 | `5d2d1af` | 1440 切页 `vt-running` 正确加/删；reduce 下 `ambient=none`、不启动 |
 | 对话无引用隐藏证据栏、移动端补「会话列表」入口 | `39b5c6a` | 无引用会话 `display:none`；有引用显示 7 条；390 抽屉 18–322、8 条会话 |
+| 窄屏切页自动收起证据栏，修 768–1024 会话列表按钮被 veil 遮住 | `ac3bd7e` | 1024 有引用会话 `evidence display:none`、无 veil；768–1024 可信鼠标点击均能打开抽屉；390 进会话直接显示聊天 |
 
 自动化：后端 **162 passed**（含新增搜索 4 项）；`pnpm test` 126 passed；
 `pnpm typecheck`、`pnpm build` 通过。
