@@ -26,6 +26,7 @@ seek：未执行 / 20
 | 前端单测 | `pnpm test` | 126 passed |
 | 类型与构建 | `pnpm typecheck`、`pnpm build` | 通过 |
 | P0-QA | `scripts.qa_eval_real` 全量 30 题 | 资料内 19/20 有引用回答，资料外 10/10 拒答，越界引用 0；报告 `qa-eval-2026-12-11.json` |
+| P0-QA 人工复核 | 逐条比对 19 条回答与引用原文 | 19 条均有引用原文支撑，未发现引用外断言；第 4、15 题在回答中明确声明证据不足，属保守回答；目标支持率不等同于本次结果 |
 | P0-EXPORT | 演示库「计算机网络」Markdown / JSON 实际导出 | 16,166 B / 35,518 B；扫描 `api key/secret/password/bearer/authorization/cookie/csrf/session/token/sk-` 无命中；JSON 无 owner_id、无会话字段；字幕来源、章节、要点、证据齐全 |
 | 手机视口 | headless Edge 390×844、360×800 | 首页、视频详情、字幕阅读器、卡片库、知识库列表/详情 `scrollWidth == innerWidth`；卡片库首屏 17 张卡片 / 3 组 |
 | P1 排版 | 390×844 实测 | 字幕时间 13px、章节时间轴与证据 chip 命中区 40px；正文 tabular-nums；中文标题不再回落 SimSun |
