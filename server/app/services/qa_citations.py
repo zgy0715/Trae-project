@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy.orm import Session
@@ -11,6 +12,18 @@ from ..models import SubtitleTrack, TranscriptSegment
 
 if TYPE_CHECKING:
     from .qa import EvidenceItem
+
+MARKER = re.compile(r"\[([0-9]+)\]")
+# 按句号/问号/分号/换行切句，逗号不切：同一句里的断言要整体判断。
+SENTENCE = re.compile(r"[^。！？!?；;\n]+[。！？!?；;\n]?")
+
+
+@dataclass(frozen=True)
+class CitedAnswer:
+    """通过校验的回答正文与引用；citations 为空表示应拒答。"""
+
+    answer: str
+    citations: list[dict[str, Any]]
 
 
 def validate_answer_citations(
@@ -22,11 +35,16 @@ def validate_answer_citations(
     raw_citations: list[Any],
     scope_video_ids: set[str],
     scope_kb_ids: set[str],
-) -> list[dict[str, Any]]:
-    """任何正文编号无合法证据时整条拒答；返回实际使用的引用。"""
-    markers = re.findall(r"\[([0-9]+)\]", answer)
+) -> CitedAnswer:
+    """校验正文编号，并只保留能从数据库逐项核对的引用。
+
+    无效编号只丢弃它所在的整句，其余已取证内容继续保留；一条有效引用都不剩时
+    才拒答。返回的引用按正文首次出现顺序连续编号 1..N，正文同步改写，避免
+    [1][2][3][5] 这种跳号。
+    """
+    markers = MARKER.findall(answer)
     if not markers or any(len(marker) > 8 for marker in markers):
-        return []
+        return CitedAnswer("", [])
     used = list(dict.fromkeys(int(marker) for marker in markers))
     by_index = {item.index: item for item in pack}
     validated: dict[int, dict[str, Any]] = {}
@@ -85,6 +103,28 @@ def validate_answer_citations(
             "end_seconds": segment.end_seconds,
             "text": segment.normalized_text,
         }
-    if any(index not in validated for index in used):
-        return []
-    return [validated[index] for index in used]
+    if not validated:
+        return CitedAnswer("", [])
+
+    kept = "".join(
+        sentence
+        for sentence in SENTENCE.findall(answer)
+        if all(int(marker) in validated for marker in MARKER.findall(sentence))
+    )
+    order: dict[int, int] = {}
+
+    def renumber(match: re.Match[str]) -> str:
+        old = int(match.group(1))
+        if old not in order:
+            order[old] = len(order) + 1
+        return f"[{order[old]}]"
+
+    cleaned = MARKER.sub(renumber, kept)
+    if not order:
+        return CitedAnswer("", [])
+    citations = []
+    for old, new in order.items():
+        citation = dict(validated[old])
+        citation["index"] = new
+        citations.append(citation)
+    return CitedAnswer(cleaned, citations)

@@ -32,7 +32,7 @@ def test_untraceable_answer_is_not_published(qa_workspace, answer, citations):
     assert history[-1]["citations"] == []
 
 
-def test_valid_answer_keeps_only_used_references_in_body_order(qa_workspace):
+def test_valid_answer_renumbers_references_in_body_order(qa_workspace):
     result = run_direct(
         qa_workspace,
         "什么是拥塞窗口 cwnd？",
@@ -43,7 +43,38 @@ def test_valid_answer_keeps_only_used_references_in_body_order(qa_workspace):
         ),
     )
     assert result["refused"] is False
-    assert [item["index"] for item in result["citations"]] == [2, 1]
+    assert [item["index"] for item in result["citations"]] == [1, 2]
+    assert result["answer"] == "先解释第二条 [1]，再补充第一条 [2]，第二条仍适用 [1]。"
+    assert result["answer"].count("[3]") == 0
+
+
+def test_invalid_reference_drops_only_its_sentence(qa_workspace):
+    result = run_direct(
+        qa_workspace,
+        "什么是拥塞窗口 cwnd？",
+        override=QaAnswer(
+            answer="拥塞窗口由发送端维护 [1]。这句没有依据 [99]。慢启动每 RTT 翻倍 [2]。",
+            citations=[{"index": 1}, {"index": 2}],
+            model="fake",
+        ),
+    )
+    assert result["refused"] is False
+    assert result["answer"] == "拥塞窗口由发送端维护 [1]。慢启动每 RTT 翻倍 [2]。"
+    assert [item["index"] for item in result["citations"]] == [1, 2]
+
+
+def test_sentence_mixing_valid_and_invalid_reference_is_dropped(qa_workspace):
+    result = run_direct(
+        qa_workspace,
+        "什么是拥塞窗口 cwnd？",
+        override=QaAnswer(
+            answer="同一句里混了无效编号 [1][99]。",
+            citations=[{"index": 1}],
+            model="fake",
+        ),
+    )
+    assert result["refused"] is True
+    assert result["citations"] == []
 
 
 def test_unused_invalid_reference_cannot_invalidate_supported_body(qa_workspace):

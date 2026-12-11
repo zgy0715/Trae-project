@@ -299,7 +299,7 @@ def run_qa(
                 },
                 evidence_count=len(pack),
             )
-        citations = validate_answer_citations(
+        validated = validate_answer_citations(
             db,
             answer=generated.answer,
             owner_id=owner_id,
@@ -308,8 +308,9 @@ def run_qa(
             scope_video_ids=set(video_ids),
             scope_kb_ids={kb.id for kb in kbs},
         )
-        if citations:
-            answer_text = generated.answer
+        if validated.citations:
+            citations = validated.citations
+            answer_text = validated.answer
         else:
             refused = True
             answer_text = _refusal_answer(topics)
