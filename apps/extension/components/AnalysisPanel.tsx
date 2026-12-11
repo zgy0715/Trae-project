@@ -444,6 +444,16 @@ export function AnalysisPanel({
 
           <p style={styles.disclaimer}>内容由 AI 生成，请以引用字幕为准。</p>
 
+          {tab !== "qa" && videoId && (
+            <button
+              type="button"
+              style={styles.qaCta}
+              onClick={() => setTab("qa")}
+            >
+              继续问这个视频
+            </button>
+          )}
+
           {videoId && <SaveToKnowledgeBase key={videoId} videoId={videoId} />}
 
           <button
