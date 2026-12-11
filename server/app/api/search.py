@@ -24,11 +24,13 @@ def search_transcripts(
     request: Request,
     q: str = "",
     limit: int = 20,
+    offset: int = 0,
     context: AuthContext = Depends(get_auth_context),
     db: Session = Depends(get_db_session),
 ) -> dict:
     query = q.strip()[:MAX_QUERY_LENGTH]
     limit = max(1, min(limit, MAX_LIMIT))
+    offset = max(0, offset)
     if not query:
         return envelope(
             {"items": [], "total": 0, "query": "", "limit": limit}, request
@@ -64,7 +66,7 @@ def search_transcripts(
     total = int(db.scalar(select(func.count()).select_from(base.subquery())) or 0)
     rows = db.execute(
         base.order_by(Video.created_at.desc(), TranscriptSegment.segment_index.asc())
-        .limit(limit)
+        .limit(limit).offset(offset)
     ).all()
     items = [
         {

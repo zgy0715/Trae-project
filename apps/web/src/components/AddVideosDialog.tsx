@@ -5,6 +5,7 @@ import type { VideoListItem } from "@knowflow/contracts";
 import { addVideoToKnowledgeBase, listVideos } from "../api";
 import { ErrorBar } from "./Bars";
 import { Dialog } from "./Dialog";
+import { Pagination } from "./Pagination";
 import { errorMessage, partLabel } from "../lib/format";
 
 interface AddVideosDialogProps {
@@ -27,6 +28,17 @@ export function AddVideosDialog({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    if (open) {
+      setOffset(0);
+      setSelected(new Set());
+      setQuery("");
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!open) {
@@ -34,13 +46,13 @@ export function AddVideosDialog({
     }
     let cancelled = false;
     setCandidates(null);
-    setSelected(new Set());
     setError(null);
     const members = new Set(memberIds);
-    void listVideos({ limit: 100 })
+    void listVideos({ limit: 20, offset, q: query })
       .then((result) => {
         if (!cancelled) {
           setCandidates(result.items.filter((item) => !members.has(item.id)));
+          setTotal(result.total);
         }
       })
       .catch((caught) => {
@@ -52,7 +64,7 @@ export function AddVideosDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, memberIds]);
+  }, [open, memberIds, offset, query]);
 
   const toggle = (videoId: string) => {
     setSelected((previous) => {
@@ -68,28 +80,35 @@ export function AddVideosDialog({
 
   const save = async () => {
     const ids = [...selected];
-    if (ids.length === 0) {
+    if (ids.length === 0 || busy) {
       return;
     }
     setBusy(true);
     setError(null);
+    let completed = 0;
     try {
       for (const videoId of ids) {
         await addVideoToKnowledgeBase(kbId, videoId);
+        completed += 1;
+        setSelected((current) => new Set([...current].filter((id) => id !== videoId)));
+        setCandidates((current) => current?.filter((item) => item.id !== videoId) ?? null);
       }
       onAdded(ids.length);
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(`已加入 ${completed} 个，剩余选择保留。${errorMessage(caught)}`);
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Dialog open={open} title="加入视频" onClose={onClose}>
+    <Dialog open={open} title="加入视频" onClose={() => { if (!busy) onClose(); }}>
+      <label className="field"><span>搜索视频标题或 BV 号</span>
+        <input className="input" value={query} disabled={busy} onChange={(event) => { setQuery(event.currentTarget.value); setOffset(0); }} />
+      </label>
       {candidates === null && <p className="inline-note">正在读取视频库…</p>}
       {candidates !== null && candidates.length === 0 && (
-        <p className="inline-note">视频库里的视频都已在当前知识库；新视频可以先在插件里保存。</p>
+        <p className="inline-note">这一页没有可加入的视频。可以搜索、翻页，或先用插件保存新视频。</p>
       )}
       {candidates !== null && candidates.length > 0 && (
         <div className="check-list">
@@ -97,6 +116,7 @@ export function AddVideosDialog({
             <label className="check-row" key={video.id}>
               <input
                 type="checkbox"
+                disabled={busy}
                 checked={selected.has(video.id)}
                 onChange={() => toggle(video.id)}
               />
@@ -113,9 +133,10 @@ export function AddVideosDialog({
           ))}
         </div>
       )}
+      <Pagination total={total} offset={offset} limit={20} busy={busy || candidates === null} onChange={setOffset} />
       <ErrorBar message={error} onDismiss={() => setError(null)} />
       <div className="row" style={{ justifyContent: "flex-end" }}>
-        <button type="button" className="btn btn-ghost" onClick={onClose}>
+        <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
           取消
         </button>
         <button

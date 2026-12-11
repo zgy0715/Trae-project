@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { LearningCard, LearningVideo, VideoListItem } from "@knowflow/contracts";
+import type { LearningCard, LearningVideo } from "@knowflow/contracts";
 
-import { getLearning, listVideos, patchCard } from "../api";
+import { listCards, patchCard } from "../api";
 import { ErrorBar } from "../components/Bars";
 import { Dialog } from "../components/Dialog";
 import { EvidenceDrawer } from "../components/EvidenceDrawer";
+import { Pagination } from "../components/Pagination";
 import { CardGroupsSkeleton } from "../components/Skeleton";
 import {
   DownloadIcon,
@@ -73,31 +74,34 @@ export function CardsPage() {
   const [editNote, setEditNote] = useState("");
   const [editBusy, setEditBusy] = useState(false);
 
+  const [offset, setOffset] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const sequence = useRef(0);
+  const PAGE_SIZE = 30;
+  useEffect(() => {
+    const timer = window.setTimeout(() => { setDebouncedQuery(query.trim()); setOffset(0); }, 250);
+    return () => window.clearTimeout(timer);
+  }, [query]);
   const load = useCallback(async () => {
+    const id = ++sequence.current;
     setError(null);
+    setRows(null);
     try {
-      const list = await listVideos({ limit: 100 });
-      const parsed = list.items.filter(
-        (item: VideoListItem) => item.analysis_status === "succeeded",
-      );
-      const results = await Promise.all(
-        parsed.map((item) =>
-          getLearning(item.id)
-            .then((learning) =>
-              [...learning.cards, ...(learning.saved_cards ?? [])].map((card) => ({ card, video: learning.video })),
-            )
-            .catch(() => [] as CardRow[]),
-        ),
-      );
-      setRows(results.flat());
+      const page = await listCards({ limit: PAGE_SIZE, offset, q: debouncedQuery,
+        starred: starredOnly, videoId: selectedVideo === "all" ? undefined : selectedVideo });
+      if (sequence.current !== id) return;
+      setRows(page.items);
+      setTotal(page.total);
     } catch (caught) {
+      if (sequence.current !== id) return;
       setRows([]);
       setError(errorMessage(caught));
     }
-  }, []);
-
+  }, [offset, debouncedQuery, starredOnly, selectedVideo]);
   useEffect(() => {
     void load();
+    return () => { sequence.current += 1; };
   }, [load]);
 
   // 换筛选条件后回到第一屏，避免「加载更多」的旧状态把首屏重新撑大。
@@ -176,9 +180,7 @@ export function CardsPage() {
       if (!keyword) {
         return true;
       }
-      const text = `${row.card.user_title ?? row.card.title} ${
-        row.card.user_explanation ?? row.card.explanation
-      }`.toLowerCase();
+      const text = `${row.card.user_title ?? row.card.title} ${row.card.user_explanation ?? row.card.explanation} ${row.card.user_note ?? ""} ${row.video.title}`.toLowerCase();
       return text.includes(keyword);
     });
   }, [rows, starredOnly, selectedVideo, query]);
@@ -342,7 +344,7 @@ export function CardsPage() {
               type="search"
               value={query}
               onChange={(event) => setQuery(event.currentTarget.value)}
-              placeholder="搜索卡片标题或说明"
+              placeholder="搜索标题、说明或自己的笔记"
               autoComplete="off"
             />
           </label>
@@ -355,13 +357,13 @@ export function CardsPage() {
       {rows !== null && rows.length > 0 && (
         <p className="stat-strip" aria-label="卡片库概览">
           <span>
-            <b>{stats.total}</b> 张卡片
+            <b>{total}</b> 张匹配卡片
           </span>
           <span>
-            <b>{stats.videos}</b> 个来源视频
+            <b>{stats.videos}</b> 个当前页来源视频
           </span>
           <span>
-            <b>{stats.starred}</b> 已收藏
+            <b>{stats.starred}</b> 张当前页收藏
           </span>
         </p>
       )}
@@ -373,7 +375,7 @@ export function CardsPage() {
             role="tab"
             aria-selected={selectedVideo === "all"}
             className={selectedVideo === "all" ? "is-active" : undefined}
-            onClick={() => setSelectedVideo("all")}
+            onClick={() => { setSelectedVideo("all"); setOffset(0); }}
           >
             全部视频
             <span className="n">{rows?.length ?? 0}</span>
@@ -386,7 +388,7 @@ export function CardsPage() {
               aria-selected={selectedVideo === video.id}
               className={selectedVideo === video.id ? "is-active" : undefined}
               title={video.title}
-              onClick={() => setSelectedVideo(video.id)}
+              onClick={() => { setSelectedVideo(video.id); setOffset(0); }}
             >
               <span className="chip-label">{chipText(video)}</span>
               <span className="n">{video.count}</span>
@@ -397,7 +399,7 @@ export function CardsPage() {
           type="button"
           className={`tag${starredOnly ? " is-active" : ""}`}
           aria-pressed={starredOnly}
-          onClick={() => setStarredOnly((value) => !value)}
+          onClick={() => { setStarredOnly((value) => !value); setOffset(0); }}
         >
           只看收藏
         </button>
@@ -481,6 +483,8 @@ export function CardsPage() {
           </button>
         </div>
       )}
+
+      <Pagination total={total} offset={offset} limit={PAGE_SIZE} busy={rows === null} onChange={setOffset} />
 
       <EvidenceDrawer
         card={drawerCard}

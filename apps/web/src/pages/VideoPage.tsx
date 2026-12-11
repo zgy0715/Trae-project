@@ -24,7 +24,7 @@ import {
   removeFromWatchlist,
   listKnowledgeBases,
   listTranscripts,
-  listVideos,
+  getVideoState,
   patchCard,
   retryJob,
   type SubtitleTrackInfo,
@@ -381,8 +381,7 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
         .catch(() => setWatching(false));
 
       try {
-        const list = await listVideos({ limit: 100 });
-        const item = list.items.find((entry) => entry.id === videoId);
+        const item = await getVideoState(videoId);
         setListStatus(item?.analysis_status ?? null);
         if (item?.active_job) {
           setActiveJobId(item.active_job.id);
@@ -507,11 +506,10 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
 
     if (listStatus === "queued" || listStatus === "processing") {
       try {
-        const [list, learningData] = await Promise.all([
-          listVideos({ limit: 100 }),
+        const [item, learningData] = await Promise.all([
+          getVideoState(videoId),
           getLearning(videoId),
         ]);
-        const item = list.items.find((entry) => entry.id === videoId);
         setListStatus(item?.analysis_status ?? null);
         setLearning(learningData);
         if (item?.active_job) {

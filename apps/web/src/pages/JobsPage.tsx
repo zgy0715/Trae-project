@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import type { VideoListItem } from "@knowflow/contracts";
 
 import { createAnalysis, listVideos } from "../api";
 import { ErrorBar } from "../components/Bars";
+import { Pagination } from "../components/Pagination";
 import { RefreshIcon } from "../components/icons";
 import { errorMessage, newIdempotencyKey, partLabel } from "../lib/format";
 import { useVisibleInterval } from "../lib/use-visible-interval";
@@ -123,21 +124,32 @@ export function JobsPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
+  const [offsets, setOffsets] = useState<Record<string, number>>({});
+  const [totals, setTotals] = useState<Record<string, number>>({});
+  const sequence = useRef(0);
+  const PAGE_SIZE = 12;
   const load = useCallback(async () => {
+    const requestId = ++sequence.current;
     try {
-      const list = await listVideos({ limit: 100 });
-      setVideos(list.items);
+      const pages = await Promise.all(GROUPS.map((group) =>
+        listVideos({ limit: PAGE_SIZE, offset: offsets[group.id] ?? 0, filter: group.id })));
+      if (requestId !== sequence.current) return;
+      setVideos(pages.flatMap((page) => page.items));
+      setTotals(Object.fromEntries(GROUPS.map((group, index) => [group.id, pages[index]?.total ?? 0])));
+      setError(null);
     } catch (caught) {
-      setVideos([]);
+      if (requestId !== sequence.current) return;
+      setVideos((current) => current ?? []);
       setError(errorMessage(caught));
     }
-  }, []);
+  }, [offsets]);
 
   useEffect(() => {
     void load();
+    return () => { sequence.current += 1; };
   }, [load]);
 
-  const hasActive = (videos ?? []).some((video) => video.active_job !== null);
+  const hasActive = (totals.running ?? 0) > 0;
   useVisibleInterval(() => void load(), 2500, hasActive);
 
   const start = async (video: VideoListItem) => {
@@ -194,7 +206,7 @@ export function JobsPage() {
                 onClick={() => setStatusFilter(active ? "all" : group.id)}
               >
                 <span className="jobs-stat-dot" aria-hidden="true" />
-                <b>{group.items.length}</b>
+                <b>{totals[group.id] ?? 0}</b>
                 {group.label}
               </button>
             );
@@ -235,7 +247,7 @@ export function JobsPage() {
                 <span className="jobs-col-title" id={`jobs-col-${group.id}`}>
                   {group.label}
                 </span>
-                <span className="jobs-col-count">{group.items.length}</span>
+                <span className="jobs-col-count">{totals[group.id] ?? 0}</span>
               </header>
               <div className="jobs-col-body">
                 {group.items.length === 0 ? (
@@ -252,6 +264,8 @@ export function JobsPage() {
                   ))
                 )}
               </div>
+              <Pagination total={totals[group.id] ?? 0} offset={offsets[group.id] ?? 0}
+                limit={PAGE_SIZE} onChange={(offset) => setOffsets((current) => ({ ...current, [group.id]: offset }))} />
             </section>
           ))}
         </div>

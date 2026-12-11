@@ -13,6 +13,7 @@ import { useMediaQuery } from "../lib/use-media-query";
 import { errorMessage, formatClock, partLabel } from "../lib/format";
 import { navigate } from "../router";
 import { CloseIcon, SearchIcon } from "./icons";
+import { Pagination } from "./Pagination";
 
 function highlight(text: string, rawQuery: string): ReactNode[] {
   const needle = rawQuery.trim();
@@ -110,6 +111,7 @@ export function GlobalSearch() {
   const [result, setResult] = useState<SearchResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [offset, setOffset] = useState(0);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -161,18 +163,22 @@ export function GlobalSearch() {
   }, [open, compact]);
 
   useEffect(() => {
+    setOffset(0);
+  }, [query]);
+
+  useEffect(() => {
     const clean = query.trim();
+    const seq = ++requestSeq.current;
     if (!open || !clean) {
       setResult(null);
       setError(null);
       setLoading(false);
       return;
     }
-    const seq = ++requestSeq.current;
     setLoading(true);
     setError(null);
     const timer = window.setTimeout(() => {
-      searchTranscripts(clean, 30)
+      searchTranscripts(clean, 30, offset)
         .then((data) => {
           if (seq !== requestSeq.current) {
             return;
@@ -189,8 +195,8 @@ export function GlobalSearch() {
           setLoading(false);
         });
     }, 220);
-    return () => window.clearTimeout(timer);
-  }, [query, open]);
+    return () => { window.clearTimeout(timer); requestSeq.current += 1; };
+  }, [query, open, offset]);
 
   const groups = useMemo(() => {
     const map = new Map<string, Group>();
@@ -224,14 +230,14 @@ export function GlobalSearch() {
       setOpen(false);
       return;
     }
-    if (event.key === "Enter" && result?.items[0]) {
+    if (event.key === "Enter" && !loading && result?.query === query.trim() && result.items[0]) {
       event.preventDefault();
       pick(result.items[0]);
     }
   };
 
   const results = (
-    <Results
+    <><Results
       query={query}
       result={result}
       loading={loading}
@@ -239,6 +245,7 @@ export function GlobalSearch() {
       groups={groups}
       onPick={pick}
     />
+    {result && <Pagination total={result.total} offset={offset} limit={30} busy={loading} onChange={setOffset} />}</>
   );
 
   return (

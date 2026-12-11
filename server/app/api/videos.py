@@ -24,6 +24,7 @@ from ..models import (
 
 from ..services.analysis_service import video_list_item
 from ..services.auth import add_audit
+from ..services.video_catalog import page_videos, overview
 
 router = APIRouter(tags=["videos"])
 
@@ -295,38 +296,21 @@ def list_videos(
     offset: int = 0,
     q: str = "",
     status: str = "",
+    filter: str = "all",
     context: AuthContext = Depends(get_auth_context),
     db: Session = Depends(get_db_session),
 ) -> dict:
     limit = max(1, min(limit, 100))
     offset = max(0, offset)
 
-    videos = db.scalars(
-        owned_stmt(Video, context.user.id).order_by(Video.created_at.desc())
-    ).all()
-    items = [video_list_item(db, video) for video in videos]
+    return envelope(page_videos(db, context.user.id, limit=limit, offset=offset,
+        q=q, status=status, filter_name=filter), request)
 
-    keyword = q.strip().casefold()
-    if keyword:
-        items = [
-            item
-            for item in items
-            if keyword in item["title"].casefold()
-            or keyword in item["video_key"].casefold()
-        ]
-    if status:
-        items = [item for item in items if item["analysis_status"] == status]
 
-    total = len(items)
-    return {
-        "data": {
-            "items": items[offset : offset + limit],
-            "total": total,
-            "limit": limit,
-            "offset": offset,
-        },
-        "request_id": request.state.request_id,
-    }
+@router.get("/library/overview")
+def get_overview(request: Request, context: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db_session)):
+    return envelope(overview(db, context.user.id), request)
 
 
 @router.get("/videos/{video_id}")
@@ -337,7 +321,7 @@ def get_video(
     db: Session = Depends(get_db_session),
 ) -> dict:
     video = get_owned_video(db, context.user.id, video_id)
-    return envelope(video_out(video), request)
+    return envelope({**video_out(video), "state": video_list_item(db, video)}, request)
 
 
 @router.post("/videos/{video_id}/transcripts")

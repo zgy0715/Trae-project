@@ -27,6 +27,9 @@ interface ChatListProps {
   onNew: () => void;
   onNavigate: () => void;
   onClose: () => void;
+  total?: number;
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
 }
 
 /** 左栏：按今天/昨天/更早分组的会话列表，窄屏时变成抽屉。 */
@@ -38,6 +41,9 @@ export function ChatList({
   onNew,
   onNavigate,
   onClose,
+  total = 0,
+  loadingMore = false,
+  onLoadMore,
 }: ChatListProps) {
   const ordered = [...(threads ?? [])].sort((left, right) =>
     right.last_message_at.localeCompare(left.last_message_at),
@@ -111,6 +117,11 @@ export function ChatList({
           </div>
         </section>
       ))}
+      {threads && threads.length < total && onLoadMore && (
+        <button type="button" className="btn btn-ghost btn-sm" disabled={loadingMore} onClick={onLoadMore}>
+          {loadingMore ? "正在读取…" : `更早的对话（还有 ${total - threads.length} 条）`}
+        </button>
+      )}
     </aside>
   );
 }

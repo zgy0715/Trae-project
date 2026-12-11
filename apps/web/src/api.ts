@@ -19,6 +19,7 @@ import type {
   QaThreadDetail,
   QaThreadListResult,
   VideoListResult,
+  VideoListItem,
   VideoProgress,
   WatchlistResult,
   WatchlistStatus,
@@ -111,6 +112,7 @@ function readCookie(name: string): string | null {
 }
 
 function notifyUnauthorized(code: string | undefined): void {
+  videoDetailCache.clear();
   if (code === "AUTH_REQUIRED" || code === "TOKEN_REVOKED") {
     window.dispatchEvent(new Event("knowflow:unauthorized"));
   }
@@ -171,6 +173,7 @@ async function requestData<T>(path: string, options: RequestInit = {}): Promise<
 }
 
 export function login(username: string, password: string) {
+  videoDetailCache.clear();
   return request<{ user: WebUser; csrf_token: string }>("/api/v1/auth/login", {
     method: "POST",
     body: JSON.stringify({ username, password }),
@@ -182,6 +185,7 @@ export function fetchMe() {
 }
 
 export function logout() {
+  videoDetailCache.clear();
   return request<void>("/api/v1/auth/logout", { method: "POST" });
 }
 
@@ -197,7 +201,7 @@ export async function fetchHealth(): Promise<HealthSnapshot> {
 }
 
 export function listVideos(
-  params: { limit?: number; offset?: number; q?: string; status?: string } = {},
+  params: { limit?: number; offset?: number; q?: string; status?: string; filter?: string } = {},
 ) {
   const search = new URLSearchParams();
   if (params.limit !== undefined) {
@@ -212,8 +216,17 @@ export function listVideos(
   if (params.status) {
     search.set("status", params.status);
   }
+  if (params.filter) search.set("filter", params.filter);
   const suffix = search.toString() ? `?${search.toString()}` : "";
   return requestData<VideoListResult>(`/api/v1/videos${suffix}`);
+}
+
+export interface LibraryOverview {
+  videos: number; parsed: number; segments: number; kbs: number; threads: number; watchlist: number;
+}
+
+export function getLibraryOverview() {
+  return requestData<LibraryOverview>("/api/v1/library/overview");
 }
 
 export interface VideoDetail {
@@ -221,6 +234,11 @@ export interface VideoDetail {
   title: string;
   part_number: number | null;
   original_url: string;
+  state: VideoListItem;
+}
+
+export function getVideoState(videoId: string) {
+  return requestData<VideoDetail>(`/api/v1/videos/${encodeURIComponent(videoId)}`).then((data) => data.state);
 }
 
 const videoDetailCache = new Map<string, Promise<VideoDetail>>();
@@ -333,6 +351,16 @@ export interface HiddenCardItem {
 export function listHiddenCards(offset = 0) {
   return requestData<{ items: HiddenCardItem[]; total: number; limit: number; offset: number }>(
     `/api/v1/cards/hidden?limit=20&offset=${offset}`,
+  );
+}
+
+export function listCards(params: { limit?: number; offset?: number; q?: string; starred?: boolean; videoId?: string }) {
+  const query = new URLSearchParams({ limit: String(params.limit ?? 30), offset: String(params.offset ?? 0) });
+  if (params.q) query.set("q", params.q);
+  if (params.starred) query.set("starred", "true");
+  if (params.videoId) query.set("video_id", params.videoId);
+  return requestData<{ items: { card: LearningCard; video: LearningVideo }[]; total: number; limit: number; offset: number }>(
+    `/api/v1/cards?${query}`,
   );
 }
 
@@ -599,7 +627,7 @@ export interface SearchResult {
   limit: number;
 }
 
-export function searchTranscripts(query: string, limit = 30) {
-  const params = new URLSearchParams({ q: query, limit: String(limit) });
+export function searchTranscripts(query: string, limit = 30, offset = 0) {
+  const params = new URLSearchParams({ q: query, limit: String(limit), offset: String(offset) });
   return requestData<SearchResult>(`/api/v1/search?${params.toString()}`);
 }

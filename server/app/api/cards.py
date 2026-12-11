@@ -20,6 +20,7 @@ from ..services.analysis_service import (
     video_brief,
 )
 from ..services.personal_cards import hidden_cards
+from ..services.card_catalog import page_cards
 
 router = APIRouter(tags=["cards"])
 
@@ -32,6 +33,14 @@ class CardPatch(BaseModel):
     user_note: str | None = Field(default=None, max_length=20_000)
     starred: bool | None = None
     status: Literal["suggested", "published", "hidden"] | None = None
+
+
+@router.get("/cards")
+def list_cards(request: Request, limit: int = 30, offset: int = 0, q: str = "",
+    starred: bool = False, video_id: str | None = None,
+    context: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db_session)):
+    return envelope(page_cards(db, context.user.id, limit=max(1, min(limit, 100)),
+        offset=max(0, offset), q=q, starred=starred, video_id=video_id), request)
 
 
 @router.get("/cards/hidden")

@@ -76,3 +76,22 @@ def test_search_requires_authentication(app) -> None:
     with TestClient(app) as anonymous:
         response = anonymous.get("/api/v1/search", params={"q": "进程"})
     assert response.status_code == 401
+
+
+def test_search_pagination_keeps_later_results(client, make_user, app):
+    from app.models import TranscriptSegment
+
+    user = make_user("alice")
+    login(client, "alice")
+    data = seed_dataset(app, user.id)
+    with app.state.session_factory() as db:
+        for index in range(8, 63):
+            db.add(TranscriptSegment(owner_id=user.id, track_id=data["tcp"]["track_id"],
+                segment_index=index, source_block_index=index, start_seconds=index * 10.,
+                end_seconds=index * 10. + 10., raw_text="分页检索专用句子", normalized_text="分页检索专用句子"))
+        db.commit()
+    first = client.get("/api/v1/search?q=分页检索&limit=30").json()["data"]
+    second = client.get("/api/v1/search?q=分页检索&limit=30&offset=30").json()["data"]
+    assert first["total"] == second["total"] == 55
+    assert len(second["items"]) == 25
+    assert not ({item["segment_id"] for item in first["items"]} & {item["segment_id"] for item in second["items"]})

@@ -17,6 +17,8 @@ import {
   listKnowledgeBases,
   listQaThreads,
   listVideos,
+  getLibraryOverview,
+  type LibraryOverview,
 } from "../api";
 import { AnswerCard } from "../components/AnswerCard";
 import { ErrorBar } from "../components/Bars";
@@ -56,16 +58,19 @@ export function HomePage() {
   const [askError, setAskError] = useState<string | null>(null);
   const [citation, setCitation] = useState<QaCitation | null>(null);
   const [importText, setImportText] = useState<string | null>(null);
+  const [overview, setOverview] = useState<LibraryOverview | null>(null);
 
   const load = useCallback(async () => {
     setLoadError(null);
     try {
-      const [kbList, videoList] = await Promise.all([
+      const [kbList, videoList, totals] = await Promise.all([
         listKnowledgeBases(),
-        listVideos({ limit: 100 }),
+        listVideos({ limit: 6 }),
+        getLibraryOverview(),
       ]);
       setKbs(kbList.items);
       setVideos(videoList.items);
+      setOverview(totals);
       // 侧栏数据失败不影响首页主体（例如扩展还没上报过任何进度）。
       const [continueResult, threadResult, watchResult] = await Promise.allSettled([
         listContinue(3),
@@ -141,6 +146,7 @@ export function HomePage() {
   };
 
   const stats = useMemo(() => {
+    if (overview) return overview;
     const all = videos ?? [];
     return {
       videos: all.length,
@@ -150,7 +156,7 @@ export function HomePage() {
       threads: threadTotal,
       watchlist: watchlistTotal,
     };
-  }, [videos, kbs, threadTotal, watchlistTotal]);
+  }, [overview, videos, kbs, threadTotal, watchlistTotal]);
 
   const progress = stats.videos > 0 ? Math.round((stats.parsed / stats.videos) * 100) : 0;
   const loading = kbs === null || videos === null;

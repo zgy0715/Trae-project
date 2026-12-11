@@ -30,6 +30,9 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
 
   const [threads, setThreads] = useState<QaThreadSummary[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
+  const [threadTotal, setThreadTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const morePending = useRef(false);
   const [detail, setDetail] = useState<QaThreadDetail | null>(null);
   const [loading, setLoading] = useState(threadId !== null);
   const [error, setError] = useState<string | null>(null);
@@ -46,12 +49,34 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
     try {
       const data = await listQaThreads({ limit: 50 });
       setThreads(data.items);
+      setThreadTotal(data.total);
       setListError(null);
     } catch (caught) {
       setThreads([]);
       setListError(errorMessage(caught));
     }
   }, []);
+
+  const loadMore = async () => {
+    if (morePending.current || !threads) return;
+    morePending.current = true;
+    setLoadingMore(true);
+    try {
+      const data = await listQaThreads({ limit: 50, offset: threads.length });
+      setThreads((current) => {
+        const byId = new Map((current ?? []).map((item) => [item.id, item]));
+        data.items.forEach((item) => byId.set(item.id, item));
+        return [...byId.values()];
+      });
+      setThreadTotal(data.total);
+      setListError(null);
+    } catch (caught) {
+      setListError(errorMessage(caught));
+    } finally {
+      morePending.current = false;
+      setLoadingMore(false);
+    }
+  };
 
   const loadDetail = useCallback(async (id: string) => {
     setLoading(true);
@@ -183,6 +208,9 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
         onNew={() => navigate("/")}
         onNavigate={() => setListOpen(false)}
         onClose={() => setListOpen(false)}
+        total={threadTotal}
+        loadingMore={loadingMore}
+        onLoadMore={() => void loadMore()}
       />
 
       {listOpen && (

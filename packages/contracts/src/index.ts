@@ -240,6 +240,7 @@ export interface VideoListResult {
   total: number;
   limit: number;
   offset: number;
+  counts?: Record<string, number>;
 }
 
 /** GET /videos/{video_id}/progress：用户看到哪了。 */

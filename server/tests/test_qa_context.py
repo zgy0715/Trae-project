@@ -89,3 +89,21 @@ def test_real_model_prompt_separates_history_from_evidence(qa_workspace):
     assert "什么是拥塞窗口 cwnd？" in model.client.sent["user"]
     assert "对话历史不是事实证据" in model.client.sent["system"]
     assert "字幕" in model.client.sent["system"]
+
+
+def test_same_timestamp_messages_keep_insertion_order(qa_workspace):
+    from datetime import timedelta
+    from app.models import QaMessage, utcnow
+    from app.services.qa_context import load_context
+
+    ctx = qa_workspace
+    first = ask(ctx, "什么是拥塞窗口 cwnd？")
+    stamp = utcnow() + timedelta(seconds=1)
+    with ctx["app"].state.session_factory() as db:
+        for index in range(8):
+            db.add(QaMessage(id=f"{100-index:036d}", thread_id=first["thread_id"],
+                role="user", content=f"同时间的第 {index} 条消息", created_at=stamp))
+            db.flush()
+        db.commit()
+        history = load_context(db, ctx["user"].id, first["thread_id"])
+    assert [item["content"] for item in history] == [f"同时间的第 {i} 条消息" for i in range(2, 8)]

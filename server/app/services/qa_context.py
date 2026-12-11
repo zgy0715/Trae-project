@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from sqlalchemy import select
+from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
 from ..models import QaMessage, QaThread
@@ -18,7 +18,7 @@ def load_context(db: Session, owner_id: str, thread_id: str) -> list[dict[str, s
         select(QaMessage).join(QaThread, QaThread.id == QaMessage.thread_id)
         .where(QaThread.owner_id == owner_id, QaThread.id == thread_id,
             QaMessage.role.in_(("user", "assistant")))
-        .order_by(QaMessage.created_at.desc(), QaMessage.id.desc())
+        .order_by(QaMessage.created_at.desc(), literal_column("qa_messages.rowid").desc())
         .limit(HISTORY_LIMIT)
     ).all()
     remaining = HISTORY_CHARS

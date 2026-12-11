@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
 from ..core.errors import not_found
@@ -94,56 +94,26 @@ def thread_summary(
 def list_threads(
     db: Session, *, owner_id: str, limit: int = 20, offset: int = 0
 ) -> list[dict[str, Any]]:
-    threads = list(
-        db.scalars(
-            select(QaThread).where(QaThread.owner_id == owner_id)
-        ).all()
+    stats = (
+        select(QaMessage.thread_id.label("thread_id"), func.count().label("message_count"),
+            func.max(QaMessage.created_at).label("last_at"))
+        .group_by(QaMessage.thread_id).subquery()
     )
-    if not threads:
-        return []
-    thread_ids = [thread.id for thread in threads]
-
-    stats = {
-        row.thread_id: row
-        for row in db.execute(
-            select(
-                QaMessage.thread_id,
-                func.count().label("message_count"),
-                func.max(QaMessage.created_at).label("last_at"),
-            )
-            .where(QaMessage.thread_id.in_(thread_ids))
-            .group_by(QaMessage.thread_id)
-        ).all()
-    }
-    # 请求过于频繁时会话可能只有用户问题（模型失败），仍按问题展示。
-    first_questions: dict[str, str] = {}
-    for message in db.scalars(
-        select(QaMessage)
-        .where(QaMessage.thread_id.in_(thread_ids), QaMessage.role == "user")
-        .order_by(QaMessage.created_at.asc())
-    ).all():
-        first_questions.setdefault(message.thread_id, message.content)
-
-    rows: list[tuple[Any, dict[str, Any]]] = []
-    for thread in threads:
-        stat = stats.get(thread.id)
-        if stat is None:
-            continue
-        rows.append(
-            (
-                stat.last_at,
-                thread_summary(
-                    db,
-                    owner_id,
-                    thread,
-                    first_question=first_questions.get(thread.id),
-                    message_count=stat.message_count,
-                    last_message_at=stat.last_at,
-                ),
-            )
-        )
-    rows.sort(key=lambda item: item[0], reverse=True)
-    return [summary for _last_at, summary in rows[offset : offset + limit]]
+    first_question = (
+        select(QaMessage.content)
+        .where(QaMessage.thread_id == QaThread.id, QaMessage.role == "user")
+        .order_by(QaMessage.created_at.asc(), literal_column("qa_messages.rowid").asc())
+        .limit(1).correlate(QaThread).scalar_subquery()
+    )
+    page = db.execute(
+        select(QaThread, stats.c.message_count, stats.c.last_at, first_question.label("first_question"))
+        .join(stats, stats.c.thread_id == QaThread.id)
+        .where(QaThread.owner_id == owner_id)
+        .order_by(stats.c.last_at.desc(), QaThread.id.desc()).limit(limit).offset(offset)
+    ).all()
+    return [thread_summary(db, owner_id, thread, first_question=question,
+        message_count=int(count), last_message_at=last_at)
+        for thread, count, last_at, question in page]
 
 
 def _citations(raw: str) -> list[dict[str, Any]]:
@@ -170,7 +140,7 @@ def thread_detail(
         db.scalars(
             select(QaMessage)
             .where(QaMessage.thread_id == thread.id)
-            .order_by(QaMessage.created_at.asc())
+            .order_by(QaMessage.created_at.asc(), literal_column("qa_messages.rowid").asc())
         ).all()
     )
     first_question = next(
