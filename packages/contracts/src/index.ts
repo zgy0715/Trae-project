@@ -193,6 +193,13 @@ export interface JobError {
   message: string;
 }
 
+/** 排队过久的可执行诊断；正常领取速度下为 null。 */
+export interface QueueDiagnosis {
+  waiting_seconds: number;
+  worker_online: boolean;
+  message: string;
+}
+
 /** GET /jobs/{job_id} */
 export interface JobInfo {
   id: string;
@@ -203,6 +210,7 @@ export interface JobInfo {
   attempts: number;
   max_attempts: number;
   error: JobError | null;
+  queue_diagnosis: QueueDiagnosis | null;
   result: { analysis_id: string } | null;
   created_at: string;
   started_at: string | null;
@@ -214,6 +222,7 @@ export interface ActiveJob {
   status: "queued" | "processing";
   stage: JobStage | null;
   progress: number | null;
+  queue_diagnosis: QueueDiagnosis | null;
 }
 
 /** GET /videos 列表项：只带快速总结，不带章节与卡片正文。 */

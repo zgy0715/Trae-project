@@ -74,6 +74,16 @@ function JobCard({ video, index, busy, onStart }: CardProps) {
         </div>
       )}
 
+      {video.analysis_status === "queued" && video.active_job?.queue_diagnosis && (
+        <p
+          className={`job-card-hint${
+            video.active_job.queue_diagnosis.worker_online ? "" : " is-offline"
+          }`}
+        >
+          {video.active_job.queue_diagnosis.message}
+        </p>
+      )}
+
       <div className="job-card-foot">
         {canStart ? (
           <button

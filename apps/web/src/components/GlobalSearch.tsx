@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -130,6 +131,14 @@ export function GlobalSearch() {
   const id = useId();
   const resultsId = `${id}-results`;
 
+  // 关闭即清空：重开（Esc、点外部、取消、Ctrl+K）从空输入开始，不回填上次关键词。
+  const closeSearch = useCallback(() => {
+    if (composing.current) return;
+    setOpen(false);
+    setSelection(null);
+    setQuery("");
+  }, []);
+
   useEffect(() => {
     if (!open || compact) {
       return;
@@ -137,13 +146,13 @@ export function GlobalSearch() {
     const closeOnOutside = (event: PointerEvent) => {
       const target = event.target as Node;
       if (!rootRef.current?.contains(target)) {
-        setOpen(false);
+        closeSearch();
       }
     };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (searchKeyAction({ key: event.key, keyCode: event.keyCode,
         isComposing: event.isComposing || composing.current }, 0, -1, false).type === "close") {
-        setOpen(false);
+        closeSearch();
       }
     };
     document.addEventListener("pointerdown", closeOnOutside);
@@ -152,7 +161,7 @@ export function GlobalSearch() {
       document.removeEventListener("pointerdown", closeOnOutside);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [open, compact]);
+  }, [open, compact, closeSearch]);
 
   useEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
@@ -213,9 +222,6 @@ export function GlobalSearch() {
   useEffect(() => {
     if (activeId) document.getElementById(`${resultsId}-${activeId}`)?.scrollIntoView({ block: "nearest" });
   }, [activeId, resultsId]);
-  const closeSearch = () => {
-    if (!composing.current) { setOpen(false); setSelection(null); }
-  };
   const onInputKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     const action = searchKeyAction({ key: event.key, keyCode: event.nativeEvent.keyCode,
       isComposing: event.nativeEvent.isComposing || composing.current,

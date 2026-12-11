@@ -248,6 +248,18 @@
   overflow-wrap: anywhere;
 }
 
+.job-card-hint {
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--warn);
+  overflow-wrap: anywhere;
+}
+
+/* 没有 Worker 领取时是故障，不只是等待。 */
+.job-card-hint.is-offline {
+  color: var(--danger);
+}
+
 .job-card-progress {
   height: 3px;
 }
