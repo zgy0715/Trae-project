@@ -32,7 +32,8 @@ const LOOKUP_FOUND_TTL_MS = 5 * 60_000;
 const LOOKUP_MISSING_TTL_MS = 60_000;
 
 async function resolveTrackedVideo(auth: StoredAuth, videoKey: string): Promise<string | null> {
-  const cached = videoLookup.get(videoKey);
+  const cacheKey = `${auth.tokenId}:${videoKey}`;
+  const cached = videoLookup.get(cacheKey);
   const now = Date.now();
   if (cached) {
     const ttl = cached.videoId ? LOOKUP_FOUND_TTL_MS : LOOKUP_MISSING_TTL_MS;
@@ -41,7 +42,7 @@ async function resolveTrackedVideo(auth: StoredAuth, videoKey: string): Promise<
     }
   }
   const state = await findVideoState(auth, videoKey);
-  videoLookup.set(videoKey, { videoId: state.videoId, checkedAt: now });
+  videoLookup.set(cacheKey, { videoId: state.videoId, checkedAt: now });
   return state.videoId;
 }
 
@@ -88,10 +89,12 @@ async function handleRequest(message: ExtensionRequest): Promise<ExtensionRespon
         message.clientName,
         message.extensionVersion,
       );
+      videoLookup.clear();
       return ok(publicAuth(auth));
     }
     case "DISCONNECT_EXTENSION": {
       await clearAuth();
+      videoLookup.clear();
       return ok({ connected: false });
     }
     case "UPLOAD_SUBTITLE": {
@@ -105,27 +108,19 @@ async function handleRequest(message: ExtensionRequest): Promise<ExtensionRespon
           },
         };
       }
-      try {
-        const video = await createVideo(auth, message.context);
-        videoLookup.set(message.context.pageVideoKey, {
-          videoId: video.videoId,
-          checkedAt: Date.now(),
-        });
-        const track = await uploadTranscript(auth, video.videoId, message.track);
-        return ok({
-          videoId: video.videoId,
-          videoIsNew: video.isNew,
-          trackId: track.trackId,
-          segmentCount: track.segmentCount,
-          trackIsNew: track.isNew,
-        });
-      } catch (error) {
-        // D-14：令牌被撤销后本地不能继续显示“已配对”。
-        if (error instanceof ExtensionApiError && error.status === 401) {
-          await clearAuth();
-        }
-        throw error;
-      }
+      const video = await createVideo(auth, message.context);
+      videoLookup.set(`${auth.tokenId}:${message.context.pageVideoKey}`, {
+        videoId: video.videoId,
+        checkedAt: Date.now(),
+      });
+      const track = await uploadTranscript(auth, video.videoId, message.track);
+      return ok({
+        videoId: video.videoId,
+        videoIsNew: video.isNew,
+        trackId: track.trackId,
+        segmentCount: track.segmentCount,
+        trackIsNew: track.isNew,
+      });
     }
     case "START_ANALYSIS": {
       const auth = await loadAuth();
@@ -166,20 +161,13 @@ async function handleRequest(message: ExtensionRequest): Promise<ExtensionRespon
         // 没建档的视频不为了记进度而新建档案。
         return ok({ saved: false, reason: "VIDEO_NOT_TRACKED" });
       }
-      try {
-        const saved = await reportProgress(
-          auth,
-          videoId,
-          message.positionSeconds,
-          message.durationSeconds,
-        );
-        return ok({ saved: true, positionSeconds: saved.position_seconds });
-      } catch (error) {
-        if (error instanceof ExtensionApiError && error.status === 401) {
-          await clearAuth();
-        }
-        throw error;
-      }
+      const saved = await reportProgress(
+        auth,
+        videoId,
+        message.positionSeconds,
+        message.durationSeconds,
+      );
+      return ok({ saved: true, positionSeconds: saved.position_seconds });
     }
     case "CREATE_KB": {
       const auth = await loadAuth();
@@ -198,51 +186,30 @@ async function handleRequest(message: ExtensionRequest): Promise<ExtensionRespon
       if (!auth) {
         return notPaired();
       }
-      try {
-        return ok(
-          await askVideoQuestion(
-            auth,
-            message.videoId,
-            message.question,
-            message.threadId,
-          ),
-        );
-      } catch (error) {
-        if (error instanceof ExtensionApiError && error.status === 401) {
-          await clearAuth();
-        }
-        throw error;
-      }
+      return ok(
+        await askVideoQuestion(
+          auth,
+          message.videoId,
+          message.question,
+          message.threadId,
+        ),
+      );
     }
     case "ADD_TO_KB": {
       const auth = await loadAuth();
       if (!auth) {
         return notPaired();
       }
-      try {
-        return ok(
-          await addVideoToKnowledgeBase(auth, message.kbId, message.videoId),
-        );
-      } catch (error) {
-        if (error instanceof ExtensionApiError && error.status === 401) {
-          await clearAuth();
-        }
-        throw error;
-      }
+      return ok(
+        await addVideoToKnowledgeBase(auth, message.kbId, message.videoId),
+      );
     }
     case "IMPORT_FAVORITES": {
       const auth = await loadAuth();
       if (!auth) {
         return notPaired();
       }
-      try {
-        return ok(await importVideos(auth, message.kbId, message.videos));
-      } catch (error) {
-        if (error instanceof ExtensionApiError && error.status === 401) {
-          await clearAuth();
-        }
-        throw error;
-      }
+      return ok(await importVideos(auth, message.kbId, message.videos));
     }
     default:
       return {

@@ -161,6 +161,10 @@ async function apiRequest<T>(
   }
   const response = await fetch(`${baseUrl}${path}`, { ...init, headers });
   if (!response.ok) {
+    if (response.status === 401 && token) {
+      const current = await loadAuth();
+      if (current?.token === token) await clearAuth();
+    }
     throw await readApiError(response);
   }
   const body = (await response.json()) as { data: T };

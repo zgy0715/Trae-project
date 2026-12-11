@@ -186,22 +186,42 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
 
   const hasIdentity = Boolean(session.currentContext);
   const connected = Boolean(authInfo && "connected" in authInfo && authInfo.connected);
+  const authSessionKey = authInfo?.connected ? authInfo.tokenId : "unpaired";
+  const previousAuthSession = useRef(authSessionKey);
   const pairingKnown = authInfo !== null;
+  const authStatusRequest = useRef(0);
+
+  useEffect(() => {
+    if (previousAuthSession.current !== "unpaired" && previousAuthSession.current !== authSessionKey) {
+      draftController.invalidate();
+      setSelectedFile(null);
+      setUploadResult(null);
+      setAutoStartSignal(0);
+    }
+    previousAuthSession.current = authSessionKey;
+  }, [authSessionKey, draftController]);
 
   const refreshAuthStatus = useCallback(async () => {
+    const requestId = ++authStatusRequest.current;
     try {
       const response = (await browser.runtime.sendMessage({
         type: "GET_AUTH_STATUS",
         requestId: crypto.randomUUID(),
       })) as ExtensionResponse;
+      if (!mountedRef.current || requestId !== authStatusRequest.current) return;
       setAuthInfo(response?.ok ? (response.data as PublicAuth | { connected: false }) : { connected: false });
     } catch {
-      setAuthInfo({ connected: false });
+      if (mountedRef.current && requestId === authStatusRequest.current) setAuthInfo({ connected: false });
     }
   }, []);
 
   useEffect(() => {
     void refreshAuthStatus();
+    const changed = (_changes: unknown, area: string) => {
+      if (area === "local") void refreshAuthStatus();
+    };
+    browser.storage.onChanged.addListener(changed);
+    return () => browser.storage.onChanged.removeListener(changed);
   }, [refreshAuthStatus]);
 
   const requestSeek = useCallback(
@@ -441,6 +461,7 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
 
       {tab === "analysis" && (
         <AnalysisPanel
+          key={authSessionKey}
           session={session}
           draftState={draftState}
           connected={connected}
@@ -641,7 +662,7 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
         </div>
       )}
 
-      {tab === "favorites" && <FavoritesPanel connected={connected} />}
+      {tab === "favorites" && <FavoritesPanel key={authSessionKey} connected={connected} />}
 
       {tab === "diagnostics" && (
         <div style={styles.body}>

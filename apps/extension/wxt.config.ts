@@ -4,7 +4,7 @@ export default defineConfig({
   modules: ["@wxt-dev/module-react"],
   manifest: {
     name: "KnowFlow",
-    description: "KnowFlow — B 站视频学习插件（阶段 2：字幕、seek 与账号事实层）",
+    description: "整理 B 站视频的总结、章节和要点，点击原话回到视频，把有用的内容存进知识库。",
     version: "0.1.0",
     // ADR-013：仅新增 storage 保存配对令牌与 API 地址；不新增 tabs/scripting/cookies/all_urls。
     permissions: ["storage"],
