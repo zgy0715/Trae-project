@@ -40,6 +40,11 @@ html { scrollbar-gutter: stable; }
 .modal-surface .dialog-head h2 { font-size: 1.25rem; letter-spacing: -.02em; line-height: 1.4; }
 .modal-surface .dialog-head > .icon-btn { flex: none; margin-top: -.15rem; }
 .modal-surface .dialog-body { gap: 1rem; }
+.card-editor-form { display: grid; gap: 1rem; min-width: 0; }
+.card-editor-discard { padding: 1rem; border: 1px solid var(--accent-line); border-radius: var(--r-md); background: var(--accent-wash); }
+.card-editor-discard p { margin-bottom: .75rem; line-height: 1.6; }
+.card-editor-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem; }
+.card-editor-actions > .inline-note { margin-right: auto; }
 .modal-surface textarea.input { padding: .875rem 1rem; min-height: 8rem; resize: vertical; line-height: 1.7; }
 .modal-surface .token-row { align-items: flex-start; flex-wrap: wrap; gap: .75rem; }
 .modal-surface .token-row a:not(.btn) { color: var(--accent-ink); font-size: var(--text-sm); }
@@ -107,6 +112,8 @@ html { scrollbar-gutter: stable; }
   .modal-surface { width: calc(100vw - 1rem); max-height: calc(100dvh - 1rem); border-radius: 1.25rem; }
   .modal-surface.is-drawer { width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; }
   .modal-surface .token-row > a.btn { width: 100%; }
+  .card-editor-actions > .inline-note { flex-basis: 100%; }
+  .card-editor-actions > .btn { flex: 1; min-height: 2.75rem; }
   .icon-btn { width: 2.5rem; height: 2.5rem; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -30,7 +30,7 @@ import {
   type SubtitleTrackInfo,
 } from "../api";
 import { ErrorBar, NoticeBar } from "../components/Bars";
-import { Dialog } from "../components/Dialog";
+import { CardEditorDialog } from "../components/CardEditorDialog";
 import { EvidenceDrawer } from "../components/EvidenceDrawer";
 import { QaWorkbench } from "../components/QaWorkbench";
 import { DetailSkeleton } from "../components/Skeleton";
@@ -344,10 +344,6 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
   const [drawerCard, setDrawerCard] = useState<LearningCard | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editing, setEditing] = useState<LearningCard | null>(null);
-  const [editTitle, setEditTitle] = useState("");
-  const [editExplanation, setEditExplanation] = useState("");
-  const [editNote, setEditNote] = useState("");
-  const [editBusy, setEditBusy] = useState(false);
   const [allKbs, setAllKbs] = useState<KnowledgeBaseSummary[]>([]);
   const [memberships, setMemberships] = useState<KnowledgeBaseSummary[]>([]);
   const [kbBusy, setKbBusy] = useState<string | null>(null);
@@ -653,37 +649,7 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
     }, 480);
   }, []);
 
-  const openEdit = (card: LearningCard) => {
-    setEditing(card);
-    setEditTitle(card.user_title ?? card.title);
-    setEditExplanation(card.user_explanation ?? card.explanation);
-    setEditNote(card.user_note ?? "");
-  };
-
-  const saveEdit = async () => {
-    if (!editing) {
-      return;
-    }
-    setEditBusy(true);
-    setActionError(null);
-    try {
-      const updated = await patchCard(editing.id, {
-        user_title: editTitle.trim() || null,
-        user_explanation: editExplanation.trim() || null,
-        user_note: editNote.trim() || null,
-      });
-      updateCard(editing.id, {
-        user_title: updated.user_title,
-        user_explanation: updated.user_explanation,
-        user_note: updated.user_note,
-      });
-      setEditing(null);
-    } catch (caught) {
-      setActionError(errorMessage(caught));
-    } finally {
-      setEditBusy(false);
-    }
-  };
+  const openEdit = (card: LearningCard) => setEditing(card);
 
   useEffect(() => {
     return () => {
@@ -1320,41 +1286,9 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
         onClose={closeDrawer}
       />
 
-      <Dialog open={editing !== null} title="编辑卡片" onClose={() => setEditing(null)}>
-        <label className="field">
-          <span>标题</span>
-          <input
-            className="input"
-            value={editTitle}
-            maxLength={200}
-            onChange={(event) => setEditTitle(event.currentTarget.value)}
-          />
-        </label>
-        <label className="field">
-          <span>说明</span>
-          <textarea
-            className="textarea"
-            value={editExplanation}
-            onChange={(event) => setEditExplanation(event.currentTarget.value)}
-          />
-        </label>
-        <label className="field">
-          <span>备注（只给自己看）</span>
-          <textarea
-            className="textarea"
-            value={editNote}
-            onChange={(event) => setEditNote(event.currentTarget.value)}
-          />
-        </label>
-        <div className="row" style={{ justifyContent: "flex-end" }}>
-          <button type="button" className="btn btn-ghost" onClick={() => setEditing(null)}>
-            取消
-          </button>
-          <button type="button" className="btn" onClick={() => void saveEdit()} disabled={editBusy}>
-            {editBusy ? "正在保存" : "保存"}
-          </button>
-        </div>
-      </Dialog>
+      {editing && <CardEditorDialog key={editing.id} card={editing}
+        onSaved={(updated) => updateCard(updated.id, updated)}
+        onClose={() => setEditing(null)} />}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import type { LearningCard, LearningVideo } from "@knowflow/contracts";
 
 import { listCards, patchCard } from "../api";
 import { ErrorBar } from "../components/Bars";
-import { Dialog } from "../components/Dialog";
+import { CardEditorDialog } from "../components/CardEditorDialog";
 import { EvidenceDrawer } from "../components/EvidenceDrawer";
 import { Pagination } from "../components/Pagination";
 import { CardGroupsSkeleton } from "../components/Skeleton";
@@ -69,10 +69,6 @@ export function CardsPage() {
   const [drawerVideo, setDrawerVideo] = useState<LearningVideo | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editing, setEditing] = useState<CardRow | null>(null);
-  const [editTitle, setEditTitle] = useState("");
-  const [editExplanation, setEditExplanation] = useState("");
-  const [editNote, setEditNote] = useState("");
-  const [editBusy, setEditBusy] = useState(false);
 
   const [offset, setOffset] = useState(0);
   const [total, setTotal] = useState(0);
@@ -135,38 +131,7 @@ export function CardsPage() {
     }
   };
 
-  const openEdit = (row: CardRow) => {
-    setEditing(row);
-    setEditTitle(row.card.user_title ?? row.card.title);
-    setEditExplanation(row.card.user_explanation ?? row.card.explanation);
-    setEditNote(row.card.user_note ?? "");
-  };
-
-  const saveEdit = async () => {
-    if (!editing) {
-      return;
-    }
-    setEditBusy(true);
-    try {
-      const updated = await patchCard(editing.card.id, {
-        user_title: editTitle.trim() || null,
-        user_explanation: editExplanation.trim() || null,
-        user_note: editNote.trim() || null,
-      });
-      setRows((previous) =>
-        previous
-          ? previous.map((item) =>
-              item.card.id === updated.id ? { ...item, card: updated } : item,
-            )
-          : previous,
-      );
-      setEditing(null);
-    } catch (caught) {
-      setError(errorMessage(caught));
-    } finally {
-      setEditBusy(false);
-    }
-  };
+  const openEdit = (row: CardRow) => setEditing(row);
 
   const filteredRows = useMemo(() => {
     const keyword = query.trim().toLowerCase();
@@ -493,41 +458,11 @@ export function CardsPage() {
         onClose={() => setDrawerOpen(false)}
       />
 
-      <Dialog open={editing !== null} title="编辑卡片" onClose={() => setEditing(null)}>
-        <label className="field">
-          <span>标题</span>
-          <input
-            className="input"
-            value={editTitle}
-            maxLength={200}
-            onChange={(event) => setEditTitle(event.currentTarget.value)}
-          />
-        </label>
-        <label className="field">
-          <span>说明</span>
-          <textarea
-            className="textarea"
-            value={editExplanation}
-            onChange={(event) => setEditExplanation(event.currentTarget.value)}
-          />
-        </label>
-        <label className="field">
-          <span>备注（只给自己看）</span>
-          <textarea
-            className="textarea"
-            value={editNote}
-            onChange={(event) => setEditNote(event.currentTarget.value)}
-          />
-        </label>
-        <div className="row" style={{ justifyContent: "flex-end" }}>
-          <button type="button" className="btn btn-ghost" onClick={() => setEditing(null)}>
-            取消
-          </button>
-          <button type="button" className="btn" onClick={() => void saveEdit()} disabled={editBusy}>
-            {editBusy ? "正在保存" : "保存"}
-          </button>
-        </div>
-      </Dialog>
+      {editing && <CardEditorDialog key={editing.card.id} card={editing.card}
+        onSaved={(updated) => setRows((previous) => previous?.map((item) =>
+          item.card.id === updated.id ? { ...item, card: { ...item.card, ...updated } } : item,
+        ) ?? previous)}
+        onClose={() => setEditing(null)} />}
     </div>
   );
 }

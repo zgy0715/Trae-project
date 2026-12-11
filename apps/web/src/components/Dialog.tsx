@@ -8,9 +8,10 @@ interface DialogProps {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  closeDisabled?: boolean;
 }
 
-export function Dialog({ open, title, children, onClose }: DialogProps) {
+export function Dialog({ open, title, children, onClose, closeDisabled = false }: DialogProps) {
   const titleId = useId();
   return (
     <ModalSurface open={open} labelledBy={titleId} onClose={onClose}>
@@ -19,7 +20,7 @@ export function Dialog({ open, title, children, onClose }: DialogProps) {
       >
         <div className="dialog-head">
           <h2 id={titleId}>{title}</h2>
-          <button type="button" className="icon-btn" aria-label="关闭对话框" onClick={onClose}>
+          <button type="button" className="icon-btn" aria-label="关闭对话框" onClick={onClose} disabled={closeDisabled}>
             <CloseIcon />
           </button>
         </div>
