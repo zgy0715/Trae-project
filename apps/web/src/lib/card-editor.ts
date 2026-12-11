@@ -53,6 +53,9 @@ export function createCardEditor(card: EditableCard, persist: (patch: CardPatch)
       return false;
     },
     keepEditing() { publish({ confirmingDiscard: false }); },
+    showDiscardPrompt() {
+      if (!state.saving) publish({ confirmingDiscard: true });
+    },
     discard() {
       if (state.saving) return false;
       publish({ values: { ...initial }, dirty: false, error: null, confirmingDiscard: false });

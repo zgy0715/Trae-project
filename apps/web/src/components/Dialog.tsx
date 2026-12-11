@@ -8,13 +8,14 @@ interface DialogProps {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  onForcedClose?: () => boolean;
   closeDisabled?: boolean;
 }
 
-export function Dialog({ open, title, children, onClose, closeDisabled = false }: DialogProps) {
+export function Dialog({ open, title, children, onClose, onForcedClose, closeDisabled = false }: DialogProps) {
   const titleId = useId();
   return (
-    <ModalSurface open={open} labelledBy={titleId} onClose={onClose}>
+    <ModalSurface open={open} labelledBy={titleId} onClose={onClose} onForcedClose={onForcedClose}>
       <div
         className="dialog-panel"
       >

@@ -44,13 +44,19 @@ export function CardEditorDialog({ card, onSaved, onClose }: Props) {
   }, [state.dirty, state.saving]);
 
   const close = () => { if (editor.requestClose()) onClose(); };
+  const forcedClose = () => {
+    const snapshot = editor.getSnapshot();
+    if (snapshot.saving || !snapshot.dirty) return false;
+    editor.showDiscardPrompt();
+    return true;
+  };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const saved = await editor.save();
     if (saved && mounted.current) { onSaved(saved); onClose(); }
   };
 
-  return <Dialog open title="编辑卡片" onClose={close} closeDisabled={state.saving}>
+  return <Dialog open title="编辑卡片" onClose={close} onForcedClose={forcedClose} closeDisabled={state.saving}>
     <form className="card-editor-form" onSubmit={(event) => void submit(event)} aria-busy={state.saving}
       onKeyDown={(event) => {
         if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {

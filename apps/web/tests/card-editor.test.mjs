@@ -91,6 +91,17 @@ test("确认放弃时再次按关闭只回到编辑，不暗中丢弃草稿", ()
   assert.equal(editor.getSnapshot().values.note, "仍然保留");
 });
 
+test("浏览器强制关闭弹窗时仍保留草稿并重新弹出放弃确认", () => {
+  const editor = createCardEditor(card, async () => card);
+  editor.change("note", "连按 Esc 也不能丢");
+  editor.showDiscardPrompt();
+  assert.equal(editor.getSnapshot().confirmingDiscard, true);
+  assert.equal(editor.getSnapshot().dirty, true);
+  assert.equal(editor.getSnapshot().values.note, "连按 Esc 也不能丢");
+  editor.keepEditing();
+  assert.equal(editor.getSnapshot().values.note, "连按 Esc 也不能丢");
+});
+
 test("清空个人改写只重置该字段，不覆盖笔记或其他用户字段", async () => {
   const calls = [];
   const original = { ...card, user_title: "个人标题", user_note: "保留的笔记" };
