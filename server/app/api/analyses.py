@@ -18,6 +18,11 @@ from ..services.analysis_service import (
     job_out,
     learning_out,
 )
+from ..services.analysis_submission import (
+    active_video_job,
+    lock_video_submission,
+    validate_reused_job,
+)
 from ..services.auth import add_audit
 from .videos import get_owned_video
 
@@ -91,20 +96,14 @@ def create_analysis(
             },
         )
 
+    lock_video_submission(db, context.user.id, video.id)
     existing = get_owned_one(
         db, AnalysisJob, context.user.id,
         AnalysisJob.idempotency_key == payload.idempotency_key,
     )
     if existing is not None:
-        if existing.video_id != video.id or (
-            payload.subtitle_track_id
-            and existing.subtitle_track_id != payload.subtitle_track_id
-        ):
-            raise ApiError(
-                409,
-                "IDEMPOTENCY_CONFLICT",
-                "相同幂等键对应了不同的请求内容。",
-            )
+        validate_reused_job(existing, video.id, payload.subtitle_track_id)
+        db.commit()
         return json_response(_creation_payload(db, existing), request, status_code=200)
 
     track = _resolve_track(db, context.user.id, video, payload.subtitle_track_id)
@@ -115,20 +114,12 @@ def create_analysis(
             "该视频还没有可用字幕，请先上传 SRT/VTT 或保存页面字幕。",
         )
 
-    active = db.scalar(
-        select(AnalysisJob)
-        .where(
-            AnalysisJob.owner_id == context.user.id,
-            AnalysisJob.video_id == video.id,
-            AnalysisJob.status.in_(("queued", "running")),
-        )
-        .order_by(AnalysisJob.created_at.desc())
-        .limit(1)
-    )
+    active = active_video_job(db, context.user.id, video.id)
     if active is not None:
         if active.subtitle_track_id != track.id:
             raise ApiError(409, "ANALYSIS_IN_PROGRESS",
                 "这个视频仍有整理任务在进行，完成后再整理新字幕。")
+        db.commit()
         return json_response(_creation_payload(db, active), request, status_code=200)
 
     settings = request.app.state.settings
@@ -150,20 +141,20 @@ def create_analysis(
         job.finished_at = utcnow()
 
     db.add(job)
-    db.flush()
-    add_audit(
-        db,
-        context.user.id,
-        "analysis.job_created",
-        "analysis_job",
-        job.id,
-        {
-            "video_id": video.id,
-            "track_id": track.id,
-            "status": job.status,
-        },
-    )
     try:
+        db.flush()
+        add_audit(
+            db,
+            context.user.id,
+            "analysis.job_created",
+            "analysis_job",
+            job.id,
+            {
+                "video_id": video.id,
+                "track_id": track.id,
+                "status": job.status,
+            },
+        )
         db.commit()
     except IntegrityError:
         # 并发提交同一幂等键：返回先创建的任务。
@@ -174,6 +165,7 @@ def create_analysis(
         )
         if existing is None:
             raise
+        validate_reused_job(existing, video_id, payload.subtitle_track_id)
         return json_response(
             _creation_payload(db, existing), request, status_code=200
         )
@@ -204,8 +196,15 @@ def retry_job(
     job = get_owned_or_404(
         db, AnalysisJob, context.user.id, job_id, message="任务不存在。"
     )
+    lock_video_submission(db, context.user.id, job.video_id)
+    # 等待短事务期间，另一个窗口可能已经完成重试；重新读取状态。
+    db.refresh(job)
     if job.status != "failed" or job.attempts >= job.max_attempts:
         raise ApiError(409, "JOB_NOT_RETRYABLE", "该任务当前不可重试。")
+
+    if active_video_job(db, context.user.id, job.video_id) is not None:
+        raise ApiError(409, "ANALYSIS_IN_PROGRESS",
+            "这个视频已有整理任务在进行，完成后再重试。")
 
     job.status = "queued"
     job.stage = None
