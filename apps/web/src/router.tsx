@@ -18,7 +18,6 @@ export type Route =
   | { name: "knowledge" }
   | { name: "knowledge_detail"; id: string }
   | { name: "cards" }
-  | { name: "search" }
   | { name: "conversations" }
   | { name: "conversation"; id: string }
   | { name: "jobs" }
@@ -44,7 +43,9 @@ export function routeKey(route: Route): string {
 }
 
 function parsePath(pathname: string): Route {
-  const path = pathname.replace(/\/+$/, "") || "/";
+  // navigate() 传进来的是完整 href；不剥掉 query/hash 会把带参链接误判成首页。
+  const path =
+    pathname.split("?")[0]?.split("#")[0]?.replace(/\/+$/, "") || "/";
   if (path === "/") {
     return { name: "landing" };
   }
@@ -56,9 +57,6 @@ function parsePath(pathname: string): Route {
   }
   if (path === "/cards") {
     return { name: "cards" };
-  }
-  if (path === "/search") {
-    return { name: "search" };
   }
   if (path === "/conversations") {
     return { name: "conversations" };
@@ -108,8 +106,6 @@ function pageNameFor(route: Route): PageModuleName | null {
       return "knowledge_detail";
     case "cards":
       return "cards";
-    case "search":
-      return "search";
     case "conversations":
       return "conversations";
     case "conversation":

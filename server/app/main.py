@@ -24,6 +24,7 @@ from .api.knowledge import router as knowledge_router
 from .api.progress import router as progress_router
 from .api.qa import router as qa_router
 from .api.responses import error_response
+from .api.search import router as search_router
 from .api.videos import router as videos_router
 from .api.watchlist import router as watchlist_router
 from .core.config import Settings
@@ -126,6 +127,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(knowledge_router, prefix="/api/v1")
     app.include_router(cross_kb_router, prefix="/api/v1")
     app.include_router(qa_router, prefix="/api/v1")
+    app.include_router(search_router, prefix="/api/v1")
 
     @app.get("/{full_path:path}", include_in_schema=False)
     async def spa_fallback(full_path: str):

@@ -12,7 +12,6 @@ export const routeModules = {
   knowledge: () => import("./pages/KnowledgePage"),
   knowledge_detail: () => import("./pages/KnowledgeDetailPage"),
   cards: () => import("./pages/CardsPage"),
-  search: () => import("./pages/SearchPage"),
   conversations: () => import("./pages/ConversationsPage"),
   conversation: () => import("./pages/ConversationPage"),
   jobs: () => import("./pages/JobsPage"),

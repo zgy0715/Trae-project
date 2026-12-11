@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { LearningCard, LearningResult } from "@knowflow/contracts";
 
@@ -63,10 +63,13 @@ export function TranscriptPage({ videoId }: TranscriptPageProps) {
   const [segments, setSegments] = useState<SubtitleSegmentInfo[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(
+    () => new URLSearchParams(window.location.search).get("q")?.trim() ?? "",
+  );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [seed, setSeed] = useState<{ text: string; nonce: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const deepLinkApplied = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -131,6 +134,39 @@ export function TranscriptPage({ videoId }: TranscriptPageProps) {
         ? current
         : (segments[0]?.segment_id ?? null),
     );
+  }, [segments]);
+
+  // 顶栏搜索深链：?q=关键词&t=秒，打开后自动定位到命中句。
+  useEffect(() => {
+    if (!segments || segments.length === 0 || deepLinkApplied.current) {
+      return;
+    }
+    deepLinkApplied.current = true;
+    const raw = new URLSearchParams(window.location.search).get("t");
+    if (raw === null) {
+      return;
+    }
+    const seconds = Number(raw);
+    if (!Number.isFinite(seconds)) {
+      return;
+    }
+    const target =
+      segments.find(
+        (segment) =>
+          seconds >= segment.start_seconds - 0.5 && seconds <= segment.end_seconds + 0.5,
+      ) ??
+      segments.reduce((best, segment) =>
+        Math.abs(segment.start_seconds - seconds) <
+        Math.abs(best.start_seconds - seconds)
+          ? segment
+          : best,
+      );
+    setSelectedId(target.segment_id);
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById(`segment-${target.segment_id}`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
   }, [segments]);
 
   const cardsBySegment = useMemo(() => {
@@ -315,6 +351,7 @@ export function TranscriptPage({ videoId }: TranscriptPageProps) {
                   return (
                     <li
                       key={segment.segment_id}
+                      id={`segment-${segment.segment_id}`}
                       className={`transcript-line${segment.segment_id === selectedId ? " is-selected" : ""}`}
                     >
                       <button

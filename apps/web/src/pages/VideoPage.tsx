@@ -1060,7 +1060,7 @@ export function VideoPage({ videoId }: VideoPageProps) {
                       <Link
                         className="tag"
                         key={term}
-                        to={`/search?q=${encodeURIComponent(term)}`}
+                        to={`/videos/${videoId}/transcript?q=${encodeURIComponent(term)}`}
                       >
                         {term}
                       </Link>

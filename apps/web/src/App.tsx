@@ -32,9 +32,6 @@ const KnowledgeDetailPage = lazy(() =>
 const CardsPage = lazy(() =>
   routeModules.cards().then((m) => ({ default: m.CardsPage })),
 );
-const SearchPage = lazy(() =>
-  routeModules.search().then((m) => ({ default: m.SearchPage })),
-);
 const ConversationsPage = lazy(() =>
   routeModules.conversations().then((m) => ({ default: m.ConversationsPage })),
 );
@@ -173,14 +170,16 @@ export function App() {
           {route.name === "library" && <LibraryPage />}
           {route.name === "video" && <VideoPage key={route.id} videoId={route.id} />}
           {route.name === "transcript" && (
-            <TranscriptPage key={route.id} videoId={route.id} />
+            <TranscriptPage
+              key={`${route.id}:${window.location.search}`}
+              videoId={route.id}
+            />
           )}
           {route.name === "knowledge" && <KnowledgePage />}
           {route.name === "knowledge_detail" && (
             <KnowledgeDetailPage key={route.id} kbId={route.id} />
           )}
           {route.name === "cards" && <CardsPage />}
-          {route.name === "search" && <SearchPage />}
           {route.name === "conversations" && <ConversationsPage />}
           {route.name === "conversation" && (
             <ConversationPage key={route.id} threadId={route.id} />

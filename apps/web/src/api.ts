@@ -543,3 +543,25 @@ export function reviewCrossKbLink(
 export function exportKnowledgeBaseJson(kbId: string) {
   return requestBlob(`/api/v1/knowledge-bases/${encodeURIComponent(kbId)}/export/json`);
 }
+
+export interface SearchHit {
+  segment_id: string;
+  video_id: string;
+  video_title: string;
+  part_number: number | null;
+  start_seconds: number;
+  end_seconds: number;
+  text: string;
+}
+
+export interface SearchResult {
+  items: SearchHit[];
+  total: number;
+  query: string;
+  limit: number;
+}
+
+export function searchTranscripts(query: string, limit = 30) {
+  const params = new URLSearchParams({ q: query, limit: String(limit) });
+  return requestData<SearchResult>(`/api/v1/search?${params.toString()}`);
+}

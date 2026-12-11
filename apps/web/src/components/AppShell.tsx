@@ -23,6 +23,7 @@ import { useMediaQuery } from "../lib/use-media-query";
 import { preloadRoute, type PageModuleName } from "../route-modules";
 import { Link, routeKey, type Route } from "../router";
 import { AccountMenu } from "./AccountMenu";
+import { GlobalSearch } from "./GlobalSearch";
 import { CloseIcon, ContextIcon, PanelIcon, SidebarIcon } from "./icons";
 import { Rail } from "./Rail";
 import { ReadingWidthToggle } from "./ReadingWidthToggle";
@@ -35,7 +36,6 @@ const NAV_NAMES: PageModuleName[] = [
   "knowledge",
   "knowledge_detail",
   "cards",
-  "search",
   "jobs",
   "settings",
 ];
@@ -54,8 +54,6 @@ function routeLabel(route: Route): string {
       return "知识库工作区";
     case "cards":
       return "卡片库";
-    case "search":
-      return "字幕检索";
     case "jobs":
       return "解析队列";
     case "settings":
@@ -209,6 +207,7 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
             </nav>
 
             <div className="topbar-actions">
+              <GlobalSearch />
               <button
                 type="button"
                 className={`icon-btn${railExpanded ? " is-on" : ""}`}

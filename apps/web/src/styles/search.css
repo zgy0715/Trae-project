@@ -1,0 +1,263 @@
+/* 顶栏字幕搜索：桌面浮层，手机全屏 sheet。 */
+
+.global-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.global-search-field {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: clamp(10rem, 17vw, 17rem);
+  min-height: 2.25rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--muted);
+  transition:
+    border-color var(--dur-2) var(--ease),
+    box-shadow var(--dur-2) var(--ease),
+    color var(--dur-2) var(--ease);
+}
+
+.global-search-field:focus-within {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-wash);
+  color: var(--ink);
+}
+
+.global-search-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+.global-search-field input::placeholder {
+  color: var(--faint);
+}
+
+.global-search-field .icon {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: none;
+}
+
+.global-search-clear {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  border-radius: 50%;
+  color: var(--muted);
+}
+
+.global-search-clear:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.global-search-panel {
+  position: absolute;
+  top: calc(100% + 0.55rem);
+  right: 0;
+  z-index: 60;
+  width: min(35rem, calc(100vw - 2rem));
+  max-height: min(68vh, 32rem);
+  overflow: auto;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-3);
+  animation: search-panel-in var(--dur-2) var(--ease) both;
+  overscroll-behavior: contain;
+}
+
+@keyframes search-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.99);
+  }
+}
+
+.global-search-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.15rem 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.global-search-head span:first-child {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.global-search-empty {
+  margin: 0;
+  padding: 1.5rem 0.75rem;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.global-search-empty.is-error {
+  color: var(--danger);
+}
+
+.global-search-group {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.global-search-group:last-of-type {
+  border-bottom: 0;
+}
+
+.global-search-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0 0.35rem 0.25rem;
+  min-width: 0;
+}
+
+.global-search-group-head strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.global-search-group-head span {
+  flex: none;
+  color: var(--faint);
+  font-size: var(--text-sm);
+}
+
+.global-search-hit {
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr);
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.42rem 0.35rem;
+  border-radius: var(--r-sm);
+  text-align: left;
+  transition: background-color var(--dur-1) var(--ease);
+}
+
+.global-search-hit:hover,
+.global-search-hit:focus-visible {
+  background: var(--accent-wash);
+}
+
+.global-search-time {
+  padding-top: 0.1rem;
+  color: var(--accent-ink);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.global-search-text {
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.global-search-text mark {
+  padding: 0 1px;
+  border-radius: 2px;
+  background: var(--warn-wash);
+  color: var(--ink);
+}
+
+.global-search-foot {
+  margin: 0;
+  padding: 0.6rem 0.35rem 0.15rem;
+  color: var(--faint);
+  font-size: 11px;
+  text-align: right;
+}
+
+.global-search-trigger {
+  display: none;
+}
+
+/* 手机：顶栏只留图标，打开后是覆盖全屏的搜索 sheet。 */
+.global-search-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: calc(0.6rem + env(safe-area-inset-top)) 0.9rem 1rem;
+  background: var(--bg);
+  animation: search-sheet-in var(--dur-2) var(--ease) both;
+}
+
+@keyframes search-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.global-search-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.global-search-sheet-head .global-search-field {
+  width: 100%;
+  min-height: 2.75rem;
+  background: var(--surface);
+}
+
+.global-search-sheet .global-search-results {
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 2rem;
+  overscroll-behavior: contain;
+}
+
+.global-search-sheet .global-search-head {
+  padding-top: 0.5rem;
+}
+
+.global-search-sheet .global-search-text {
+  white-space: normal;
+}
+
+@media (max-width: 767px) {
+  .global-search-trigger {
+    display: inline-grid;
+  }
+
+  .global-search-panel {
+    display: none;
+  }
+}

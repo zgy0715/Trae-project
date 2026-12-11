@@ -32,13 +32,11 @@
   .timeline-seg,
   .evidence-chip,
   .evidence-turn-tab,
-  .hit-open,
   .card-group-link {
     min-height: 40px;
   }
 
-  .card-group-link,
-  .hit-open {
+  .card-group-link {
     display: inline-flex;
     align-items: center;
   }
