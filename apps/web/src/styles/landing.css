@@ -736,3 +736,11 @@
 .stage-log-list .num {
   color: var(--faint);
 }
+
+/* 手机上标题第二行固定是 9 个汉字；44px 时 390/360 宽放不下，
+   会掉出一个孤字「识」。按视口缩放字号，让这一行完整落地。 */
+@media (max-width: 30rem) {
+  .hero-title {
+    font-size: clamp(2rem, 9.8vw, 2.5rem);
+  }
+}
