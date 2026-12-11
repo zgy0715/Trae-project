@@ -17,6 +17,7 @@ import "./styles/knowledge.css";
 import "./styles/cards.css";
 import "./styles/search.css";
 import "./styles/mobile.css";
+import "./styles/interactions.css";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {

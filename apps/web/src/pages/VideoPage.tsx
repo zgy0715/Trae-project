@@ -98,7 +98,7 @@ const ERROR_LABELS: Record<string, string> = {
   LLM_OUTPUT_TRUNCATED: "模型输出被长度上限截断，结果不完整；请重试，或拆成较短的分 P。",
   JSON_INVALID: "模型输出格式异常。",
   EVIDENCE_INVALID: "生成的章节或卡片证据不足，本次结果没有发布。",
-  TRANSCRIPT_TOO_LONG: "字幕超过 2 万字，请换较短的视频。",
+  TRANSCRIPT_TOO_LONG: "字幕超过 5 万字，请换较短的视频。",
   SUBTITLE_NOT_FOUND: "这个视频还没有可用字幕。",
   DB_SCHEMA_OUTDATED: "服务端数据库版本落后，需要先执行数据库迁移。",
   WORKER_INTERRUPTED: "解析进程中断且已达到最大尝试次数，请重新解析。",
@@ -279,7 +279,7 @@ function CardNote({
           </button>
         )}
         <button type="button" className="btn btn-quiet btn-sm" onClick={() => onEvidence(card)}>
-          全部证据
+          查看原话
         </button>
         <button
           type="button"

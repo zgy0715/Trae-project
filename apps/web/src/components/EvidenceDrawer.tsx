@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useId } from "react";
+import { ModalSurface } from "./ModalSurface";
 
 import type { LearningCard, LearningVideo } from "@knowflow/contracts";
 
@@ -24,51 +25,18 @@ interface EvidenceDrawerProps {
 }
 
 export function EvidenceDrawer({ card, video, open, onClose }: EvidenceDrawerProps) {
-  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
-  const onCloseRef = useRef(onClose);
+  const titleId = useId();
 
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    previousFocusRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const timer = window.setTimeout(() => closeButtonRef.current?.focus(), 80);
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onCloseRef.current();
-      }
-    };
-    document.addEventListener("keydown", handleKey);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("keydown", handleKey);
-      document.body.style.overflow = previousOverflow;
-      previousFocusRef.current?.focus();
-    };
-  }, [open]);
-
-  if (!card || !open) {
+  if (!card) {
     return null;
   }
 
   const firstSegment = card.evidence[0];
 
   return (
-    <div className="drawer-root">
-      <div className="drawer-veil" onClick={onClose} />
+    <ModalSurface open={open} labelledBy={titleId} onClose={onClose} drawer>
       <aside
         className="drawer-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="drawer-title"
         tabIndex={-1}
       >
         <div className="dialog-head">
@@ -76,7 +44,7 @@ export function EvidenceDrawer({ card, video, open, onClose }: EvidenceDrawerPro
             <p className="label">
               字幕证据 · {card.evidence.length} 段 · {CARD_TYPE_LABELS[card.type]}
             </p>
-            <h2 className="h2" id="drawer-title" style={{ marginTop: "0.25rem" }}>
+            <h2 className="h2" id={titleId} style={{ marginTop: "0.25rem" }}>
               {card.user_title ?? card.title}
             </h2>
             {video && <p className="inline-note">{video.title}</p>}
@@ -85,7 +53,6 @@ export function EvidenceDrawer({ card, video, open, onClose }: EvidenceDrawerPro
             type="button"
             className="icon-btn"
             aria-label="关闭证据"
-            ref={closeButtonRef}
             onClick={onClose}
           >
             <CloseIcon />
@@ -120,6 +87,6 @@ export function EvidenceDrawer({ card, video, open, onClose }: EvidenceDrawerPro
           )}
         </div>
       </aside>
-    </div>
+    </ModalSurface>
   );
 }

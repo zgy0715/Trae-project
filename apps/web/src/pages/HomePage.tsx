@@ -160,7 +160,9 @@ export function HomePage() {
   return (
     <div className="home">
       <section className="home-hero">
-        <h1 className="home-title">把看过的视频，变成能问的知识库</h1>
+        <p className="home-eyebrow">你的视频知识空间</p>
+        <h1 className="home-title">看过的，接着用。</h1>
+        <p className="home-description">找回一句原话，留住一个好点子。把视频里的方法、观点和灵感，变成随时能用的知识。</p>
         <Composer
           scopes={(kbs ?? []).map((kb) => ({ id: kb.id, name: kb.name }))}
           scopeId={scopeId}
@@ -178,7 +180,11 @@ export function HomePage() {
             ) : null
           }
         />
-        <button type="button" className="btn btn-quiet btn-sm" onClick={() => setImportText("")}>+ 添加视频链接</button>
+        <div className="home-shortcuts">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setImportText("")}>+ 添加视频</button>
+          <Link className="btn btn-quiet btn-sm" to="/cards">找收藏与笔记</Link>
+          <Link className="btn btn-quiet btn-sm" to="/settings">连接 B 站插件</Link>
+        </div>
         <ErrorBar message={askError} onDismiss={() => setAskError(null)} />
         {answer && (
           <div className="home-answer reading">
@@ -242,7 +248,7 @@ export function HomePage() {
           )}
 
           <section className="home-section">
-            <h2 className="h2">最近工作区</h2>
+              <h2 className="h2">最近的知识库</h2>
             {loading ? (
               <div className="home-grid" aria-busy="true">
                 <SkeletonBlock className="sk-line is-lg" />
@@ -344,7 +350,7 @@ export function HomePage() {
                 <strong>
                   {stats.parsed} / {stats.videos} 个视频已解析
                 </strong>
-                <span>字幕、卡片与对话都只存在本机</span>
+                <span>整理好的内容，随时回来继续用。</span>
               </div>
             </div>
             <div className="overview-metrics">

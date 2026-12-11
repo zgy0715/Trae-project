@@ -156,7 +156,7 @@ export function AnalysisPanel({
         return;
       }
       if (!response.ok) {
-        setError(`${response.error?.code ?? "JOB_FAILED"}：${response.error?.message ?? "读取进度失败"}`);
+        setError(response.error?.message ?? "进度暂时没能读取，请稍后重新打开面板。");
         return;
       }
       const data = response.data as JobInfo;

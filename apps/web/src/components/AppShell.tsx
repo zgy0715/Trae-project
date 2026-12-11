@@ -153,6 +153,9 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
       if (event.key !== "Escape") {
         return;
       }
+      if (document.querySelector("dialog[open]")) {
+        return;
+      }
       if (overlayEvidence && evidenceVisible) {
         closeEvidence();
       }

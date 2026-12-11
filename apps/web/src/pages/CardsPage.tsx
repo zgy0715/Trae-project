@@ -308,7 +308,7 @@ export function CardsPage() {
               setDrawerOpen(true);
             }}
           >
-            全部证据
+            查看原话
           </button>
           <button
             type="button"

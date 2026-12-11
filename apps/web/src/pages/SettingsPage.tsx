@@ -185,7 +185,7 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
     <div>
       <header className="page-head">
         <h1 className="h1">设置</h1>
-        <p className="lede">账号、扩展配对与你隐藏的卡片。所有数据都在本地 SQLite 里。</p>
+        <p className="lede">管理账号、连接 B 站插件，或找回隐藏的卡片。</p>
       </header>
 
       <ErrorBar message={error} onDismiss={() => setError(null)} />

@@ -78,9 +78,9 @@ function buildState(session: VideoContextSession): PanelState {
 
 function playerLabel(context: VideoContext): string {
   if (context.playerState === "ready") {
-    return "播放器已就绪";
+    return "视频已准备好";
   }
-  return context.playerState === "loading" ? "播放器加载中" : "未找到播放器";
+  return context.playerState === "loading" ? "视频加载中" : "等待视频加载";
 }
 
 function captureIdentity(session: VideoContextSession): DraftIdentity | null {
@@ -425,7 +425,7 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
             ["analysis", "解析"],
             ["subtitle", "字幕"],
             ["favorites", "收藏夹"],
-            ["diagnostics", "诊断"],
+            ["diagnostics", "更多"],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -1037,7 +1037,7 @@ function PanelStyles() {
     <style>{`
       :host { all: initial; }
       * { box-sizing: border-box; }
-      button, input { font-family: inherit; }
+      button, input, select, textarea { font-family: inherit; }
       button {
         appearance: none;
         background: none;
@@ -1048,11 +1048,17 @@ function PanelStyles() {
         text-align: inherit;
       }
       button { transition: opacity .14s ease, background-color .14s ease, transform .14s ease, border-color .14s ease; }
-      button:not(:disabled):hover { opacity: .88; }
+      button:not(:disabled):hover { opacity: .94; }
       button:not(:disabled):active { transform: scale(.98); }
       button:disabled { opacity: .45; cursor: default; }
-      input:focus { outline: 2px solid rgba(201, 100, 66, .3); outline-offset: 1px; }
-      @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+      :focus-visible { outline: 2px solid rgba(31, 75, 255, .6); outline-offset: 3px; }
+      input:focus, select:focus { outline: 2px solid rgba(31, 75, 255, .25); outline-offset: 1px; }
+      p { margin-block: 0; }
+      input, select { min-width: 0; transition: border-color .14s ease, box-shadow .14s ease; }
+      button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+      [role="status"] { animation: kf-feedback-in .18s ease both; }
+      @keyframes kf-feedback-in { from { opacity: 0; transform: translateY(3px); } }
+      @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
     `}</style>
   );
 }
