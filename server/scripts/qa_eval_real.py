@@ -17,10 +17,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 import tempfile
 import time
 from datetime import datetime, timezone
+from hashlib import sha256
 from pathlib import Path
 
 SERVER_DIR = Path(__file__).resolve().parents[1]
@@ -36,6 +38,7 @@ from app.db import Base  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.models import KnowledgeBase, KnowledgeBaseVideo, User  # noqa: E402
 from app.services.qa import DeepSeekQaClient, run_qa  # noqa: E402
+from app.services.qa_model import QA_MAX_TOKENS, QA_PROMPT_VERSION, QA_TEMPERATURE  # noqa: E402
 from kb_helpers import seed_dataset  # noqa: E402
 
 
@@ -111,12 +114,25 @@ def build_workspace(data_dir: Path, database_url: str):
 
 def citation_view(citation: dict) -> dict:
     return {
+        "index": citation.get("index"),
         "segment_id": citation.get("segment_id"),
         "video_title": citation.get("video_title"),
         "start_seconds": citation.get("start_seconds"),
         "end_seconds": citation.get("end_seconds"),
         "text": citation.get("text"),
     }
+
+
+def source_version() -> dict:
+    """报告绑定执行时的固定版本；未提交改动必须显式标明。"""
+    try:
+        commit = subprocess.check_output(["git", "rev-parse", "HEAD"],
+            cwd=REPO_DIR, text=True, encoding="utf-8").strip()
+        dirty = subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"],
+            cwd=REPO_DIR, text=True, encoding="utf-8").strip()
+        return {"commit": commit, "tracked_changes": bool(dirty)}
+    except (OSError, subprocess.CalledProcessError):
+        return {"commit": None, "tracked_changes": None}
 
 
 def render_markdown(report: dict) -> str:
@@ -126,7 +142,10 @@ def render_markdown(report: dict) -> str:
         "",
         f"- 生成时间：{report['generated_at']}",
         f"- 模型：{report['model']}（{report['provider']}）",
+        f"- 代码：{report['source']['commit']}；未提交改动：{report['source']['tracked_changes']}",
+        f"- 提示词：{report['prompt_version']}；temperature={report['temperature']}；max_tokens={report['max_tokens']}",
         f"- 题集：{report['cases_file']}",
+        f"- 题集 SHA-256：{report['cases_sha256']}",
         f"- 题数：{report['total']}（资料内 {report['expected_answered']} / "
         f"资料外 {report['expected_refused']}）",
         f"- 资料内回答且带引用：{report['answered_with_citations']}"
@@ -165,13 +184,14 @@ def render_markdown(report: dict) -> str:
             start = citation.get("start_seconds")
             end = citation.get("end_seconds")
             stamp = f"{start:.0f}–{end:.0f}s" if start is not None and end is not None else "时间未知"
-            lines.append(f"- [{stamp}] {citation.get('text', '')}")
+            lines.append(f"- 引用 [{citation['index']}]（{stamp}）：{citation.get('text', '')}")
         lines.append("")
     return "\n".join(lines)
 
 
 def main() -> int:
     args = parse_args()
+    source = source_version()
     payload = json.loads(args.cases.read_text(encoding="utf-8"))
     numbered = list(enumerate(payload["cases"], start=1))
     if args.only:
@@ -275,7 +295,12 @@ def main() -> int:
         "generated_at": started_at.isoformat(),
         "provider": settings.llm_provider,
         "model": settings.llm_model,
+        "source": source,
+        "prompt_version": QA_PROMPT_VERSION,
+        "temperature": QA_TEMPERATURE,
+        "max_tokens": QA_MAX_TOKENS,
         "cases_file": str(args.cases),
+        "cases_sha256": sha256(args.cases.read_bytes()).hexdigest(),
         "total": len(results),
         "expected_answered": expected_answered,
         "expected_refused": expected_refused,
