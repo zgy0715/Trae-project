@@ -28,34 +28,16 @@
   --context-split: var(--split-w);
 }
 
-/* 控制台环境光：固定在内容层下方，30s 级极慢漂移；减少动态效果时静止。 */
+/* 控制台环境光：静态铺底，不做整屏漂移（大图层重绘会拖慢切页与滚动）。 */
 .app-shell::before {
   content: "";
   position: fixed;
-  inset: -10vmax;
+  inset: 0;
   z-index: -1;
   pointer-events: none;
   background:
     radial-gradient(34% 38% at 12% 20%, rgba(31, 75, 255, 0.07), transparent 70%),
     radial-gradient(30% 34% at 88% 8%, rgba(15, 122, 85, 0.05), transparent 72%);
-  animation: app-ambient-drift 34s ease-in-out infinite alternate;
-}
-
-@keyframes app-ambient-drift {
-  from {
-    translate: 0 0;
-    scale: 1;
-  }
-  to {
-    translate: 2vmax 1.5vmax;
-    scale: 1.03;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-shell::before {
-    animation: none;
-  }
 }
 
 /* 首页再叠一层更淡的局部背景，不扩散到其他页面 */

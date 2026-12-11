@@ -6,7 +6,6 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
-import { flushSync } from "react-dom";
 
 import { routeModules, type PageModuleName } from "./route-modules";
 
@@ -134,43 +133,22 @@ function commitRoute(next: Route): void {
   }
 }
 
-type ViewTransitionDocument = Document & {
-  startViewTransition?: (callback: () => void) => { finished: Promise<void> };
-};
-
-function commitWithMotion(next: Route): void {
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const doc = document as ViewTransitionDocument;
-  if (!doc.startViewTransition || reduce) {
-    startTransition(() => commitRoute(next));
-    return;
-  }
-  document.documentElement.classList.add("vt-running");
-  try {
-    const transition = doc.startViewTransition(() => {
-      // 同步提交 React，否则快照会拍到上一页。
-      flushSync(() => commitRoute(next));
-    });
-    void transition.finished.finally(() => {
-      document.documentElement.classList.remove("vt-running");
-    });
-  } catch {
-    document.documentElement.classList.remove("vt-running");
-    startTransition(() => commitRoute(next));
-  }
-}
-
+/**
+ * 切页只做 React 过渡 + CSS 淡入。
+ * 这里不用 View Transitions：整页快照在长列表页会产生百毫秒级长任务，
+ * 之前的实测最差帧到过 253ms，代价远大于收益。
+ */
 async function applyRoute(next: Route): Promise<void> {
   const token = ++pendingNavigation;
   const pageName = pageNameFor(next);
-  // 先等懒加载 chunk 就绪，再启动 View Transition，避免快照拍到骨架。
+  // 先等懒加载 chunk 就绪，再切路由，避免闪骨架。
   if (pageName) {
     await routeModules[pageName]().catch(() => undefined);
   }
   if (token !== pendingNavigation) {
     return;
   }
-  commitWithMotion(next);
+  startTransition(() => commitRoute(next));
 }
 
 export function useRoute(): Route {

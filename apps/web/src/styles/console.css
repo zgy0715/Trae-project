@@ -252,52 +252,7 @@
   padding: clamp(1.5rem, 2.6vw, 2.25rem) 0 5rem;
 }
 
-/* 页面内容单独命名，View Transition 只做内容交叉淡入，壳层保持不动。 */
-.page-transition {
-  view-transition-name: page-content;
-}
-
-::view-transition {
-  pointer-events: none;
-}
-
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-}
-
-::view-transition-group(page-content) {
-  animation-duration: var(--dur-4);
-  animation-timing-function: var(--ease);
-}
-
-::view-transition-old(page-content) {
-  animation: page-vt-out 160ms var(--ease) both;
-}
-
-::view-transition-new(page-content) {
-  animation: page-vt-in 240ms var(--ease) both;
-}
-
-@keyframes page-vt-out {
-  to {
-    opacity: 0;
-    transform: translate3d(0, -4px, 0) scale(0.998);
-  }
-}
-
-@keyframes page-vt-in {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 8px, 0) scale(0.998);
-  }
-}
-
-/* 有 View Transition 时不再叠加 DOM 进场动画，避免双重位移。 */
-.vt-running .page-transition > * {
-  animation: none;
-}
-
+/* 切页只做轻量淡入；不用 View Transitions（整页快照在长列表页会有百毫秒级长任务）。 */
 .page-transition > * {
   animation: page-rise var(--dur-4) var(--ease) both;
 }
