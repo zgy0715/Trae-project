@@ -346,6 +346,14 @@
   text-align: center;
 }
 
+.chat-empty-actions {
+  justify-content: center;
+}
+
+.chat-empty-list {
+  display: none;
+}
+
 .chat-loading {
   padding: 3rem 0;
   place-self: start;
@@ -410,8 +418,9 @@
     display: inline-grid;
   }
 
-  .chat-toggle {
-    display: inline-grid;
+  .chat-toggle,
+  .chat-empty-list {
+    display: inline-flex;
     flex: none;
   }
 

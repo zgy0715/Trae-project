@@ -201,9 +201,19 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
             <p className="inline-note">
               从左侧选一条会话继续追问，回答仍带字幕引用；想开新对话就回首页。
             </p>
-            <Link className="btn btn-sm" to="/">
-              去首页提问
-            </Link>
+            <div className="row-wrap chat-empty-actions">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm chat-empty-list"
+                onClick={() => setListOpen(true)}
+              >
+                <SidebarIcon />
+                会话列表
+              </button>
+              <Link className="btn btn-sm" to="/">
+                去首页提问
+              </Link>
+            </div>
           </div>
         )}
 
@@ -279,7 +289,7 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
         )}
       </main>
 
-      {detail && (
+      {detail && activeCitations.length > 0 && (
         <PanelSlot side="evidence">
           <EvidenceRail
             citations={activeCitations}
