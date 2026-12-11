@@ -323,9 +323,10 @@ function CardNote({
 
 interface VideoPageProps {
   videoId: string;
+  ownerId: string;
 }
 
-export function VideoPage({ videoId }: VideoPageProps) {
+export function VideoPage({ videoId, ownerId }: VideoPageProps) {
   const [learning, setLearning] = useState<LearningResult | null>(null);
   const [tracks, setTracks] = useState<SubtitleTrackInfo[] | null>(null);
   const [progress, setProgress] = useState<VideoProgress | null>(null);
@@ -612,11 +613,11 @@ export function VideoPage({ videoId }: VideoPageProps) {
         ? { ...previous, cards: previous.cards.filter((item) => item.id !== card.id) }
         : previous,
     );
-    rememberHiddenCard({ cardId: card.id, videoId, title: card.user_title ?? card.title });
+    rememberHiddenCard(ownerId, { cardId: card.id, videoId, title: card.user_title ?? card.title });
     try {
       await patchCard(card.id, { status: "hidden" });
     } catch (caught) {
-      forgetHiddenCard(card.id);
+      forgetHiddenCard(ownerId, card.id);
       setActionError(errorMessage(caught));
       try {
         setLearning(await getLearning(videoId));

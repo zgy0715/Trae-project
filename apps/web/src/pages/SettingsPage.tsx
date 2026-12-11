@@ -37,7 +37,7 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
   const [pairingBusy, setPairingBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
-  const [hiddenCards, setHiddenCards] = useState<HiddenCardRef[]>(() => loadHiddenCards());
+  const [hiddenCards, setHiddenCards] = useState<HiddenCardRef[]>(() => loadHiddenCards(user.id));
   const [restoringId, setRestoringId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -126,13 +126,13 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
     try {
       const evidence = await getCardEvidence(ref.cardId);
       await patchCard(ref.cardId, { status: "suggested" });
-      forgetHiddenCard(ref.cardId);
-      setHiddenCards(loadHiddenCards());
+      forgetHiddenCard(user.id, ref.cardId);
+      setHiddenCards(loadHiddenCards(user.id));
       setNotice(`已恢复「${evidence.card.user_title ?? evidence.card.title}」到所属视频。`);
     } catch (caught) {
       if (caught instanceof ApiRequestError && caught.status === 404) {
-        forgetHiddenCard(ref.cardId);
-        setHiddenCards(loadHiddenCards());
+        forgetHiddenCard(user.id, ref.cardId);
+        setHiddenCards(loadHiddenCards(user.id));
         setError("这张卡片已不存在，已从隐藏列表移除。");
       } else {
         setError(errorMessage(caught));

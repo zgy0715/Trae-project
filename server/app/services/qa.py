@@ -35,6 +35,7 @@ from .knowledge import (
     normalize_concept,
 )
 from .llm import DeepSeekClient, LlmError
+from .qa_citations import validate_answer_citations
 
 REFUSED_ANSWER = "已检索到的资料不足以回答这个问题"
 QA_MAX_QUESTION = 500
@@ -610,79 +611,6 @@ def _refusal_answer(topics: list[str]) -> str:
     return REFUSED_ANSWER
 
 
-def _validate_citations(
-    db: Session,
-    *,
-    owner_id: str,
-    pack: list[EvidenceItem],
-    raw_citations: list[Any],
-    scope_video_ids: set[str],
-    scope_kb_ids: set[str],
-) -> list[dict[str, Any]]:
-    by_index = {item.index: item for item in pack}
-    validated: list[dict[str, Any]] = []
-    seen: set[str] = set()
-    for raw in raw_citations:
-        if isinstance(raw, int):
-            index = raw
-            extra: dict[str, Any] = {}
-        elif isinstance(raw, dict):
-            index = raw.get("index")
-            extra = raw
-        else:
-            continue
-        item = by_index.get(index) if isinstance(index, int) else None
-        if item is None:
-            continue
-        if item.video_id not in scope_video_ids:
-            continue
-        if scope_kb_ids and not (set(item.kb_ids or []) & scope_kb_ids):
-            continue
-        if extra.get("segment_id") not in (None, item.segment_id):
-            continue
-        if extra.get("video_id") not in (None, item.video_id):
-            continue
-        if extra.get("kb_id") not in (None, item.kb_id, *item.kb_ids_or_empty()):
-            continue
-        if extra.get("start_seconds") not in (None, item.start_seconds):
-            continue
-        if extra.get("end_seconds") not in (None, item.end_seconds):
-            continue
-        segment = db.get(TranscriptSegment, item.segment_id)
-        if segment is None:
-            continue
-        if (
-            segment.start_seconds != item.start_seconds
-            or segment.end_seconds != item.end_seconds
-        ):
-            continue
-        track = db.get(SubtitleTrack, segment.track_id)
-        if (
-            track is None
-            or track.owner_id != owner_id
-            or track.video_id != item.video_id
-        ):
-            continue
-        if item.segment_id in seen:
-            continue
-        seen.add(item.segment_id)
-        validated.append(
-            {
-                "index": item.index,
-                "segment_id": item.segment_id,
-                "video_id": item.video_id,
-                "kb_id": item.kb_id,
-                "kb_ids": item.kb_ids_or_empty(),
-                "video_title": item.video_title,
-                "part_key": item.part_key,
-                "start_seconds": item.start_seconds,
-                "end_seconds": item.end_seconds,
-                "text": segment.normalized_text,
-            }
-        )
-    return validated
-
-
 def _record_qa_llm_call(
     db: Session,
     *,
@@ -853,8 +781,9 @@ def run_qa(
                 },
                 evidence_count=len(pack),
             )
-        citations = _validate_citations(
+        citations = validate_answer_citations(
             db,
+            answer=generated.answer,
             owner_id=owner_id,
             pack=pack,
             raw_citations=generated.citations,

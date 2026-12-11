@@ -155,7 +155,7 @@ export function App() {
   }
 
   return (
-    <AppShell user={auth.user} route={route} onLogout={() => void handleLogout()}>
+    <AppShell key={auth.user.id} user={auth.user} route={route} onLogout={() => void handleLogout()}>
       <Suspense
         fallback={
           <div className="page-fallback" aria-busy="true">
@@ -168,7 +168,9 @@ export function App() {
         <div className="page-transition" key={routeKey(route)}>
           {route.name === "landing" && <HomePage />}
           {route.name === "library" && <LibraryPage />}
-          {route.name === "video" && <VideoPage key={route.id} videoId={route.id} />}
+          {route.name === "video" && (
+            <VideoPage key={route.id} videoId={route.id} ownerId={auth.user.id} />
+          )}
           {route.name === "transcript" && (
             <TranscriptPage
               key={`${route.id}:${window.location.search}`}

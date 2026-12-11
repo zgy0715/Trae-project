@@ -5,7 +5,13 @@ export interface HiddenCardRef {
   hiddenAt: string;
 }
 
-const STORAGE_KEY = "knowflow.hidden-cards.v1";
+const LEGACY_KEY = "knowflow.hidden-cards.v1";
+const STORAGE_PREFIX = "knowflow.hidden-cards.v2:";
+
+function storageKey(ownerId: string): string | null {
+  const owner = ownerId.trim();
+  return owner ? `${STORAGE_PREFIX}${encodeURIComponent(owner)}` : null;
+}
 
 function isRef(value: unknown): value is HiddenCardRef {
   if (typeof value !== "object" || value === null) {
@@ -20,9 +26,15 @@ function isRef(value: unknown): value is HiddenCardRef {
   );
 }
 
-function read(): HiddenCardRef[] {
+function read(ownerId: string): HiddenCardRef[] {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const key = storageKey(ownerId);
+    if (!key) {
+      return [];
+    }
+    // 旧记录无法证明属于谁，不能迁给下一位登录者；服务端隐藏状态不受影响。
+    window.localStorage.removeItem(LEGACY_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) {
       return [];
     }
@@ -36,24 +48,32 @@ function read(): HiddenCardRef[] {
   }
 }
 
-function write(items: HiddenCardRef[]): void {
+function write(ownerId: string, items: HiddenCardRef[]): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    const key = storageKey(ownerId);
+    if (!key) {
+      return;
+    }
+    window.localStorage.removeItem(LEGACY_KEY);
+    window.localStorage.setItem(key, JSON.stringify(items));
   } catch {
     // 隐私模式或配额不足时静默失败；卡片仍然已隐藏，只是无法在设置页恢复。
   }
 }
 
-export function loadHiddenCards(): HiddenCardRef[] {
-  return read();
+export function loadHiddenCards(ownerId: string): HiddenCardRef[] {
+  return read(ownerId);
 }
 
-export function rememberHiddenCard(ref: Omit<HiddenCardRef, "hiddenAt">): void {
-  const items = read().filter((item) => item.cardId !== ref.cardId);
+export function rememberHiddenCard(
+  ownerId: string,
+  ref: Omit<HiddenCardRef, "hiddenAt">,
+): void {
+  const items = read(ownerId).filter((item) => item.cardId !== ref.cardId);
   items.unshift({ ...ref, hiddenAt: new Date().toISOString() });
-  write(items);
+  write(ownerId, items);
 }
 
-export function forgetHiddenCard(cardId: string): void {
-  write(read().filter((item) => item.cardId !== cardId));
+export function forgetHiddenCard(ownerId: string, cardId: string): void {
+  write(ownerId, read(ownerId).filter((item) => item.cardId !== cardId));
 }
