@@ -5,7 +5,7 @@
   "description": "KnowFlow — B 站视频学习插件 + Web 知识库",
   "packageManager": "pnpm@12.4.1",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.6"
   },
   "scripts": {
     "build": "pnpm -r build",

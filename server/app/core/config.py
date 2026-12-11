@@ -5,6 +5,7 @@ DATA_DIR、DATABASE_URL、WEB_ORIGINS、EXTENSION_ORIGINS 等。
 """
 
 from pathlib import Path
+from pydantic import AliasChoices, Field
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -18,6 +19,7 @@ class Settings(BaseSettings):
         env_file=(REPO_DIR / ".env", SERVER_DIR / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
+        populate_by_name=True,
     )
 
     app_env: str = "development"
@@ -32,7 +34,8 @@ class Settings(BaseSettings):
     session_cookie_name: str = "knowflow_session"
     csrf_cookie_name: str = "knowflow_csrf"
     session_days: int = 7
-    cookie_secure: bool = False
+    cookie_secure: bool = Field(default=False,
+        validation_alias=AliasChoices("SESSION_COOKIE_SECURE", "COOKIE_SECURE"))
     pairing_code_ttl_minutes: int = 5
     pairing_max_attempts: int = 5
     max_transcript_segments: int = 20_000

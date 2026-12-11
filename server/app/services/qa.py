@@ -235,6 +235,8 @@ def run_qa(
         kb_map=kb_map,
     )
     topics = _scope_topics(db, kbs, video, owner_id)
+    # 先保存提问并结束事务；等待外部模型时不能占着 SQLite 的唯一写锁。
+    db.commit()
     refused = False
     answer_text = ""
     citations: list[dict[str, Any]] = []
