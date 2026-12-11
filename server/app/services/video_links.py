@@ -62,7 +62,7 @@ def preview_links(text: str) -> list[dict[str, Any]]:
 
 def save_links(db: Session, owner_id: str, rows: list[dict[str, Any]], kb=None) -> dict[str, Any]:
     # 复用现有建档与加入知识库规则，链接导入不覆盖已有真实标题与 URL。
-    from ..api.videos import VideoCreate, upsert_video
+    from ..api.videos import VideoCreate, placeholder_video_title, upsert_video
     from .knowledge import add_video
 
     created = added = 0
@@ -75,7 +75,7 @@ def save_links(db: Session, owner_id: str, rows: list[dict[str, Any]], kb=None) 
             video, is_new = upsert_video(db, owner_id, VideoCreate(
                 platform_video_id=row["bvid"], part_key=str(row["part_number"]),
                 part_number=row["part_number"], original_url=row["original_url"],
-                title=f"{row['bvid']} · 第 {row['part_number']} P（待打开视频获取标题）",
+                title=placeholder_video_title(row["bvid"], row["part_number"]),
             ))
         if kb is not None:
             _, existing = add_video(db, kb, video)

@@ -106,6 +106,46 @@ def test_import_existing_video_into_new_kb(client, make_user):
     assert data["items"][0]["video_id"] == existing.json()["data"]["video"]["video_id"]
 
 
+def test_reimport_does_not_overwrite_existing_title(client, make_user):
+    make_user("alice")
+    csrf = login(client, "alice")
+    first = client.post("/api/v1/videos", json=VIDEOS[0], headers=web_headers(csrf))
+    assert first.status_code == 201
+    video_id = first.json()["data"]["video"]["video_id"]
+
+    repeated = client.post(
+        "/api/v1/videos", json={**VIDEOS[0], "title": "导入标题 B"}, headers=web_headers(csrf)
+    )
+    assert repeated.status_code == 200
+    assert repeated.json()["data"]["is_new"] is False
+    assert repeated.json()["data"]["video"]["title"] == VIDEOS[0]["title"]
+
+    kb_id = create_kb(client, csrf)
+    imported = import_videos(client, csrf, kb_id, [{**VIDEOS[0], "title": "导入标题 C"}])
+    assert imported.status_code == 200
+    assert imported.json()["data"]["created_count"] == 0
+    assert imported.json()["data"]["items"][0]["title"] == VIDEOS[0]["title"]
+    assert client.get(f"/api/v1/videos/{video_id}").json()["data"]["title"] == VIDEOS[0]["title"]
+
+
+def test_placeholder_title_is_upgraded_by_real_title(client, make_user):
+    make_user("alice")
+    csrf = login(client, "alice")
+    link = client.post(
+        "/api/v1/videos/link-imports",
+        json={"text": "BV1GJ411x7h7"},
+        headers=web_headers(csrf),
+    )
+    assert link.status_code == 200, link.text
+    video_id = link.json()["data"]["items"][0]["video_id"]
+    assert "待打开视频获取标题" in link.json()["data"]["items"][0]["title"]
+
+    upgraded = client.post("/api/v1/videos", json=VIDEOS[0], headers=web_headers(csrf))
+    assert upgraded.status_code == 200
+    assert upgraded.json()["data"]["video"]["video_id"] == video_id
+    assert upgraded.json()["data"]["video"]["title"] == VIDEOS[0]["title"]
+
+
 def test_import_same_video_twice_in_one_request(client, make_user):
     make_user("alice")
     csrf = login(client, "alice")

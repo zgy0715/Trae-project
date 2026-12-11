@@ -30,6 +30,16 @@ router = APIRouter(tags=["videos"])
 
 BV_PATTERN = r"^BV[0-9A-Za-z]{10}$"
 HASH_PATTERN = r"^[0-9a-f]{64}$"
+PLACEHOLDER_TITLE_SUFFIX = "（待打开视频获取标题）"
+
+
+def placeholder_video_title(bvid: str, part_number: int) -> str:
+    return f"{bvid} · 第 {part_number} P{PLACEHOLDER_TITLE_SUFFIX}"
+
+
+def is_placeholder_title(title: str) -> bool:
+    """链接导入生成的待补全标题才允许被真实页面标题替换。"""
+    return title.endswith(PLACEHOLDER_TITLE_SUFFIX)
 
 
 class VideoCreate(BaseModel):
@@ -158,12 +168,13 @@ def get_owned_video(db: Session, owner_id: str, video_id: str) -> Video:
 
 
 def upsert_video(db: Session, owner_id: str, payload: VideoCreate) -> tuple[Video, bool]:
-    """按 video_key 建视频或更新标题等可变字段；不提交事务。"""
+    """按 video_key 建视频或补全字段；已有真实标题不被重复导入覆盖。"""
     video_key = f"{payload.platform}:{payload.platform_video_id}:{payload.part_key}"
     existing = get_owned_one(db, Video, owner_id, Video.video_key == video_key)
     if existing:
+        if is_placeholder_title(existing.title) and payload.title != existing.title:
+            existing.title = payload.title
         for field, value in (
-            ("title", payload.title),
             ("uploader_name", payload.uploader_name),
             ("original_url", payload.original_url),
             ("cid", payload.cid),
