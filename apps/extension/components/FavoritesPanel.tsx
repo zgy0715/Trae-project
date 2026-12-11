@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type {
   KnowledgeBaseSummary,
@@ -56,6 +56,7 @@ export function FavoritesPanel({ connected }: FavoritesPanelProps) {
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const [importResult, setImportResult] = useState<VideoImportResult | null>(null);
+  const importPending = useRef(false);
 
   const loadKbs = useCallback(async () => {
     setKbError(null);
@@ -161,9 +162,10 @@ export function FavoritesPanel({ connected }: FavoritesPanelProps) {
   );
 
   const handleImport = async () => {
-    if (!kbId || selectedVideos.length === 0) {
+    if (!kbId || selectedVideos.length === 0 || importPending.current) {
       return;
     }
+    importPending.current = true;
     setImporting(true);
     setImportError(null);
     setImportResult(null);
@@ -194,12 +196,16 @@ export function FavoritesPanel({ connected }: FavoritesPanelProps) {
         aggregate.requested += data.requested;
         aggregate.created_count += data.created_count;
         aggregate.added_count += data.added_count;
+        setImportResult({ ...aggregate, items: [...aggregate.items] });
+        const completed = new Set(chunk.map((video) => video.bvid));
+        setSelected((current) => new Set([...current].filter((bvid) => !completed.has(bvid))));
       }
       setImportResult(aggregate);
       setSelected(new Set());
     } catch (error) {
-      setImportError(error instanceof Error ? error.message : "导入失败，请稍后重试。");
+      setImportError(`${error instanceof Error ? error.message : "导入失败"}。已完成的会保留，剩余条目仍选中，可以继续导入。`);
     } finally {
+      importPending.current = false;
       setImporting(false);
     }
   };
@@ -239,6 +245,7 @@ export function FavoritesPanel({ connected }: FavoritesPanelProps) {
               <button
                 key={folder.id}
                 type="button"
+                disabled={importing}
                 onClick={() => openFolder(folder)}
                 style={{
                   ...styles.row,
@@ -271,7 +278,7 @@ export function FavoritesPanel({ connected }: FavoritesPanelProps) {
           {itemsError && <p style={styles.errorText}>{itemsError}</p>}
           {items.length > 0 && (
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <button type="button" style={styles.quiet} onClick={toggleAll}>
+              <button type="button" style={styles.quiet} onClick={toggleAll} disabled={importing}>
                 {allSelected ? "清空选择" : "全选已加载"}
               </button>
               <span style={styles.note}>已选 {selected.size} 个</span>
@@ -291,6 +298,7 @@ export function FavoritesPanel({ connected }: FavoritesPanelProps) {
               >
                 <input
                   type="checkbox"
+                  disabled={importing}
                   checked={selected.has(video.bvid)}
                   onChange={() => toggle(video.bvid)}
                   style={{ marginTop: "3px", accentColor: "#1f4bff" }}
@@ -320,7 +328,7 @@ export function FavoritesPanel({ connected }: FavoritesPanelProps) {
         </div>
       )}
 
-      {activeFolder && selectedVideos.length > 0 && (
+      {activeFolder && (selectedVideos.length > 0 || importResult) && (
         <div style={styles.block}>
           <div style={styles.blockHead}>
             <span style={styles.blockTitle}>导入到知识库</span>
@@ -350,7 +358,7 @@ export function FavoritesPanel({ connected }: FavoritesPanelProps) {
                 type="button"
                 style={{ ...styles.primary, opacity: importing ? 0.6 : 1 }}
                 onClick={() => void handleImport()}
-                disabled={importing || !kbId}
+                disabled={importing || !kbId || selectedVideos.length === 0}
               >
                 {importing ? "正在导入…" : `导入 ${selectedVideos.length} 个视频`}
               </button>
@@ -358,7 +366,7 @@ export function FavoritesPanel({ connected }: FavoritesPanelProps) {
           )}
           {importError && <p style={styles.errorText}>{importError}</p>}
           {importResult && (
-            <p style={styles.okText}>
+            <p style={styles.okText} role="status">
               已处理 {importResult.requested} 个：新建 {importResult.created_count} 个，
               加入知识库 {importResult.added_count} 个
               {importResult.requested > importResult.added_count

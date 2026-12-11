@@ -83,6 +83,8 @@ export type ExtensionRequest =
       requestId: string;
       videoId: string;
       idempotencyKey: string;
+      trackId: string;
+      clientPageKey: string;
     }
   | { type: "GET_JOB"; requestId: string; jobId: string }
   | { type: "GET_LEARNING"; requestId: string; videoId: string }
@@ -95,6 +97,7 @@ export type ExtensionRequest =
       durationSeconds: number | null;
     }
   | { type: "GET_KNOWLEDGE_BASES"; requestId: string }
+  | { type: "CREATE_KB"; requestId: string; name: string }
   | { type: "ADD_TO_KB"; requestId: string; kbId: string; videoId: string }
   | {
       type: "ASK_VIDEO_QA";
@@ -331,6 +334,8 @@ export async function startAnalysis(
   auth: StoredAuth,
   videoId: string,
   idempotencyKey: string,
+  trackId: string,
+  clientPageKey: string,
 ): Promise<StartAnalysisResult> {
   const data = await apiRequest<{
     job_id: string;
@@ -340,7 +345,9 @@ export async function startAnalysis(
   }>(
     auth.apiBaseUrl,
     `/videos/${videoId}/analyses`,
-    { method: "POST", body: JSON.stringify({ idempotency_key: idempotencyKey }) },
+    { method: "POST", body: JSON.stringify({
+      idempotency_key: idempotencyKey, subtitle_track_id: trackId, client_page_key: clientPageKey,
+    }) },
     auth.token,
   );
   return {
@@ -349,6 +356,12 @@ export async function startAnalysis(
     status: data.status,
     pollAfterMs: data.poll_after_ms,
   };
+}
+
+export function createKnowledgeBase(auth: StoredAuth, name: string): Promise<KnowledgeBaseSummary> {
+  return apiRequest(auth.apiBaseUrl, "/knowledge-bases", {
+    method: "POST", body: JSON.stringify({ name }),
+  }, auth.token);
 }
 
 export async function fetchJob(auth: StoredAuth, jobId: string): Promise<JobInfo> {

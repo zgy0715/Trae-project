@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 
 interface ComposerScope {
   id: string;
@@ -9,7 +9,7 @@ interface ComposerProps {
   scopes: ComposerScope[];
   scopeId: string | null;
   onScopeChange: (id: string) => void;
-  onSubmit: (text: string) => void;
+  onSubmit: (text: string) => boolean | void | Promise<boolean | void>;
   busy: boolean;
   disabled?: boolean;
   hint?: ReactNode;
@@ -28,19 +28,25 @@ export function Composer({
   placeholder = "问知识库，或粘贴一个 BV 号…",
 }: ComposerProps) {
   const [text, setText] = useState("");
+  const pending = useRef(false);
 
-  const submit = () => {
+  const submit = async () => {
     const clean = text.trim();
-    if (!clean || busy || disabled) {
+    if (!clean || busy || disabled || pending.current) {
       return;
     }
-    onSubmit(clean);
-    setText("");
+    pending.current = true;
+    try {
+      const accepted = await onSubmit(clean);
+      if (accepted !== false) setText((current) => current.trim() === clean ? "" : current);
+    } finally {
+      pending.current = false;
+    }
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    submit();
+    void submit();
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -49,7 +55,7 @@ export function Composer({
     }
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
-      submit();
+      void submit();
     }
   };
 

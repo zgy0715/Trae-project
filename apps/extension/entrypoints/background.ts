@@ -5,6 +5,7 @@ import {
   askVideoQuestion,
   clearAuth,
   createVideo,
+  createKnowledgeBase,
   ExtensionApiError,
   fetchJob,
   fetchKnowledgeBases,
@@ -131,7 +132,8 @@ async function handleRequest(message: ExtensionRequest): Promise<ExtensionRespon
       if (!auth) {
         return notPaired();
       }
-      return ok(await startAnalysis(auth, message.videoId, message.idempotencyKey));
+      return ok(await startAnalysis(auth, message.videoId, message.idempotencyKey,
+        message.trackId, message.clientPageKey));
     }
     case "GET_JOB": {
       const auth = await loadAuth();
@@ -178,6 +180,11 @@ async function handleRequest(message: ExtensionRequest): Promise<ExtensionRespon
         }
         throw error;
       }
+    }
+    case "CREATE_KB": {
+      const auth = await loadAuth();
+      if (!auth) return notPaired();
+      return ok(await createKnowledgeBase(auth, message.name));
     }
     case "GET_KNOWLEDGE_BASES": {
       const auth = await loadAuth();

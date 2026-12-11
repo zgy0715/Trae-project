@@ -21,6 +21,7 @@ import {
 import { AnswerCard } from "../components/AnswerCard";
 import { ErrorBar } from "../components/Bars";
 import { Composer } from "../components/Composer";
+import { ImportVideosDialog } from "../components/ImportVideosDialog";
 import { EmptyState } from "../components/EmptyState";
 import { SkeletonBlock } from "../components/Skeleton";
 import { SourcePanel } from "../components/SourcePanel";
@@ -28,7 +29,7 @@ import { errorMessage, formatClock, formatDateTime, partLabel } from "../lib/for
 import { readLastKbId, writeLastKbId } from "../lib/last-kb";
 import { PanelSlot, usePanels } from "../lib/panels";
 import { statusOf } from "../lib/video-status";
-import { Link, navigate } from "../router";
+import { Link } from "../router";
 
 const BVID = /(BV[0-9A-Za-z]{10})/;
 
@@ -54,6 +55,7 @@ export function HomePage() {
   const [askBusy, setAskBusy] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
   const [citation, setCitation] = useState<QaCitation | null>(null);
+  const [importText, setImportText] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoadError(null);
@@ -115,12 +117,13 @@ export function HomePage() {
 
   const handleSubmit = async (text: string) => {
     const bvid = extractBvid(text);
-    if (bvid) {
-      navigate(`/videos?q=${encodeURIComponent(bvid)}`);
-      return;
+    if (bvid && /^(?:BV|https:\/\/)/.test(text.trim())) {
+      setImportText(text);
+      return true;
     }
     if (!scopeId) {
-      return;
+      setAskError("先选择一个知识库再提问；也可以粘贴 BV 号，先把视频保存下来。");
+      return false;
     }
     setAskBusy(true);
     setAskError(null);
@@ -128,8 +131,10 @@ export function HomePage() {
       const response = await askQuestion({ type: "kb", ids: [scopeId] }, text, threadId);
       setAnswer(response);
       setThreadId(response.thread_id);
+      return true;
     } catch (caught) {
       setAskError(errorMessage(caught));
+      return false;
     } finally {
       setAskBusy(false);
     }
@@ -160,9 +165,9 @@ export function HomePage() {
           scopes={(kbs ?? []).map((kb) => ({ id: kb.id, name: kb.name }))}
           scopeId={scopeId}
           onScopeChange={handleScopeChange}
-          onSubmit={(text) => void handleSubmit(text)}
+          onSubmit={handleSubmit}
           busy={askBusy}
-          disabled={!scopeId}
+          disabled={false}
           hint={
             !hasKbs && !loading ? (
               <span className="inline-note">
@@ -173,6 +178,7 @@ export function HomePage() {
             ) : null
           }
         />
+        <button type="button" className="btn btn-quiet btn-sm" onClick={() => setImportText("")}>+ 添加视频链接</button>
         <ErrorBar message={askError} onDismiss={() => setAskError(null)} />
         {answer && (
           <div className="home-answer reading">
@@ -418,6 +424,8 @@ export function HomePage() {
           <SourcePanel citation={citation} />
         </PanelSlot>
       )}
+      <ImportVideosDialog open={importText !== null} initialText={importText ?? ""}
+        onClose={() => setImportText(null)} onImported={() => void load()} />
     </div>
   );
 }

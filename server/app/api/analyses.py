@@ -126,6 +126,9 @@ def create_analysis(
         .limit(1)
     )
     if active is not None:
+        if active.subtitle_track_id != track.id:
+            raise ApiError(409, "ANALYSIS_IN_PROGRESS",
+                "这个视频仍有整理任务在进行，完成后再整理新字幕。")
         return json_response(_creation_payload(db, active), request, status_code=200)
 
     settings = request.app.state.settings

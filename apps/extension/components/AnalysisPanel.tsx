@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   JobInfo,
   JobStage,
-  KnowledgeBaseSummary,
   LearningResult,
 } from "@knowflow/contracts";
 
@@ -16,6 +15,8 @@ import type { VideoContextSession } from "../lib/video-context-session";
 import type { SubtitleDraftState } from "../lib/subtitles";
 import { formatClock } from "../lib/format";
 import { PanelQa } from "./PanelQa";
+import { SaveToKnowledgeBase } from "./SaveToKnowledgeBase";
+import { submitDraftAnalysis } from "../lib/analysis-submission";
 import { styles } from "./panel-styles";
 
 const STAGE_ORDER: JobStage[] = [
@@ -53,6 +54,8 @@ interface AnalysisPanelProps {
   autoStartSignal?: number;
   onSeek: (seconds: number) => void;
   onGoSubtitle: () => void;
+  onReadSubtitles: () => void;
+  onAutoStartHandled: () => void;
 }
 
 function newIdempotencyKey(): string {
@@ -66,6 +69,8 @@ export function AnalysisPanel({
   autoStartSignal = 0,
   onSeek,
   onGoSubtitle,
+  onReadSubtitles,
+  onAutoStartHandled,
 }: AnalysisPanelProps) {
   const [videoId, setVideoId] = useState<string | null>(null);
   const [job, setJob] = useState<JobInfo | null>(null);
@@ -73,12 +78,8 @@ export function AnalysisPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"quick" | "chapters" | "cards" | "qa">("quick");
-  const [kbs, setKbs] = useState<KnowledgeBaseSummary[] | null>(null);
-  const [kbId, setKbId] = useState("");
-  const [kbBusy, setKbBusy] = useState(false);
-  const [kbError, setKbError] = useState<string | null>(null);
-  const [kbNotice, setKbNotice] = useState<string | null>(null);
   const mountedRef = useRef(true);
+  const submissionPending = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -87,91 +88,12 @@ export function AnalysisPanel({
     };
   }, []);
 
-  // 有结果后才需要“存到知识库”，此时再读库列表，避免面板一打开就多打一次请求。
-  useEffect(() => {
-    if (!connected || !learning) {
-      return;
-    }
-    let cancelled = false;
-    void (async () => {
-      try {
-        const response = (await browser.runtime.sendMessage({
-          type: "GET_KNOWLEDGE_BASES",
-          requestId: crypto.randomUUID(),
-        })) as ExtensionResponse;
-        if (cancelled || !mountedRef.current) {
-          return;
-        }
-        if (!response.ok) {
-          setKbs([]);
-          setKbError(
-            `${response.error?.code ?? "KB_LIST_FAILED"}：${
-              response.error?.message ?? "读取知识库失败"
-            }`,
-          );
-          return;
-        }
-        const list = response.data as KnowledgeBaseSummary[];
-        setKbs(list);
-        setKbId((current) =>
-          current && list.some((kb) => kb.id === current) ? current : list[0]?.id ?? "",
-        );
-      } catch {
-        if (!cancelled && mountedRef.current) {
-          setKbs([]);
-          setKbError("读取知识库失败，请稍后重试。");
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [connected, learning]);
-
   const track = draftState.status === "ready" ? draftState.track : null;
   const unusable = track?.quality.status === "unusable";
 
-  const addToKnowledgeBase = async () => {
-    if (!videoId || !kbId) {
-      return;
-    }
-    setKbBusy(true);
-    setKbError(null);
-    setKbNotice(null);
-    try {
-      const response = (await browser.runtime.sendMessage({
-        type: "ADD_TO_KB",
-        requestId: crypto.randomUUID(),
-        kbId,
-        videoId,
-      })) as ExtensionResponse;
-      if (!response.ok) {
-        setKbError(
-          `${response.error?.code ?? "KB_ADD_FAILED"}：${
-            response.error?.message ?? "加入知识库失败"
-          }`,
-        );
-        return;
-      }
-      const data = response.data as { already_member: boolean; video_count: number };
-      const name = kbs?.find((kb) => kb.id === kbId)?.name ?? "知识库";
-      setKbNotice(
-        data.already_member
-          ? `这个视频原本就在「${name}」里。`
-          : `已加入「${name}」，库里共 ${data.video_count} 个视频。`,
-      );
-    } catch (error) {
-      setKbError(error instanceof Error ? error.message : "加入知识库失败");
-    } finally {
-      if (mountedRef.current) {
-        setKbBusy(false);
-      }
-    }
-  };
-
   const runAnalysis = useCallback(async () => {
     const context = session.currentContext;
-    if (!context || draftState.status !== "ready") {
+    if (!context || draftState.status !== "ready" || submissionPending.current) {
       return;
     }
     if (
@@ -181,52 +103,32 @@ export function AnalysisPanel({
       setError("页面已经切换，这份字幕属于旧页面，请重新读取。");
       return;
     }
+    submissionPending.current = true;
     setBusy(true);
     setError(null);
     try {
-      let targetVideoId = videoId;
-      if (!targetVideoId) {
-        const upload = (await browser.runtime.sendMessage({
-          type: "UPLOAD_SUBTITLE",
-          requestId: crypto.randomUUID(),
-          context: contextToPayload(context),
-          track: trackToPayload(draftState.track, draftState.fileName),
-        })) as ExtensionResponse;
-        if (!upload.ok) {
-          setError(`${upload.error?.code ?? "UPLOAD_FAILED"}：${upload.error?.message ?? "上传失败"}`);
-          return;
-        }
-        targetVideoId = (upload.data as { videoId: string }).videoId;
-        if (!mountedRef.current) {
-          return;
-        }
-        setVideoId(targetVideoId);
-      }
-
-      const started = (await browser.runtime.sendMessage({
-        type: "START_ANALYSIS",
-        requestId: crypto.randomUUID(),
-        videoId: targetVideoId,
+      const token = session.captureAsyncToken();
+      const result = await submitDraftAnalysis({
+        context: contextToPayload(context),
+        track: trackToPayload(draftState.track, draftState.fileName),
         idempotencyKey: newIdempotencyKey(),
-      })) as ExtensionResponse;
-      if (!started.ok) {
-        setError(
-          `${started.error?.code ?? "ANALYSIS_FAILED"}：${started.error?.message ?? "无法开始解析"}`,
-        );
-        return;
-      }
-      const jobId = (started.data as { jobId: string }).jobId;
-      await pollJob(jobId, targetVideoId);
+      }, async (message) => browser.runtime.sendMessage(message) as Promise<ExtensionResponse>,
+      () => mountedRef.current && session.isAsyncResultCurrent(token));
+      if (!result) return;
+      setVideoId(result.videoId);
+      setLearning(null);
+      await pollJob(result.jobId, result.videoId);
     } catch (caught) {
       if (mountedRef.current) {
         setError(caught instanceof Error ? caught.message : "解析失败");
       }
     } finally {
+      submissionPending.current = false;
       if (mountedRef.current) {
         setBusy(false);
       }
     }
-  }, [draftState, session, videoId]);
+  }, [draftState, session]);
 
   const autoStartHandled = useRef(0);
   useEffect(() => {
@@ -237,8 +139,9 @@ export function AnalysisPanel({
       return;
     }
     autoStartHandled.current = autoStartSignal;
+    onAutoStartHandled();
     void runAnalysis();
-  }, [autoStartSignal, connected, draftState, runAnalysis]);
+  }, [autoStartSignal, connected, draftState, runAnalysis, onAutoStartHandled]);
 
   const pollJob = async (jobId: string, targetVideoId: string) => {
     // 自动连播切走后，旧页面的轮询必须停下，不能把结果回填到新页面。
@@ -264,7 +167,7 @@ export function AnalysisPanel({
           requestId: crypto.randomUUID(),
           videoId: targetVideoId,
         })) as ExtensionResponse;
-        if (mountedRef.current && result.ok) {
+        if (mountedRef.current && session.generation === generation && result.ok) {
           setLearning(result.data as LearningResult);
           setJob(null);
         }
@@ -283,7 +186,7 @@ export function AnalysisPanel({
 
   // 面板重开/切页签时恢复已有结果：先按 video_key 查有没有建档，再读已发布结果或续跑任务。
   useEffect(() => {
-    if (!connected) {
+    if (!connected || autoStartSignal || submissionPending.current) {
       return;
     }
     const videoKey = session.currentContext?.pageVideoKey;
@@ -340,14 +243,17 @@ export function AnalysisPanel({
     );
   }
 
-  if (!track && !learning) {
+  if (!track && !learning && !job && !busy) {
     return (
       <div style={styles.body}>
         <p style={styles.note}>
-          这个视频还没有字幕。选一份你自己有权限使用的 SRT / VTT 字幕，就能在这里直接解析。
+          先读取这个视频的字幕，就能整理总结、章节和要点，也能查看每条结论的原话。
         </p>
-        <button type="button" style={styles.secondary} onClick={onGoSubtitle}>
-          选择字幕文件
+        <button type="button" style={styles.primary} onClick={onReadSubtitles}>
+          读取并整理
+        </button>
+        <button type="button" style={styles.quiet} onClick={onGoSubtitle}>
+          上传 SRT / VTT 字幕
         </button>
       </div>
     );
@@ -363,7 +269,7 @@ export function AnalysisPanel({
           <button
             type="button"
             style={styles.primary}
-            onClick={() => void runAnalysis()}
+            onClick={() => { if (track) void runAnalysis(); else onReadSubtitles(); }}
             disabled={busy || analyzing || unusable}
           >
             {analyzing ? "正在解析…" : videoId ? "重新解析这个视频" : "一键解析这个视频"}
@@ -523,54 +429,14 @@ export function AnalysisPanel({
 
           {tab === "qa" && <PanelQa videoId={videoId} onSeek={onSeek} />}
 
-          <div style={styles.box}>
-            <div style={styles.blockHead}>
-              <span style={styles.blockTitle}>存到知识库</span>
-              <span style={styles.spacer} />
-              {kbs !== null && <span style={styles.pill}>{kbs.length} 个</span>}
-            </div>
-            {kbs === null && <p style={styles.note}>正在读取知识库…</p>}
-            {kbs !== null && kbs.length === 0 && (
-              <p style={styles.note}>还没有知识库，先去 Web「知识库」新建一个。</p>
-            )}
-            {kbs !== null && kbs.length > 0 && (
-              <>
-                <select
-                  value={kbId}
-                  onChange={(event) => setKbId(event.currentTarget.value)}
-                  style={styles.input}
-                  aria-label="选择要加入的知识库"
-                >
-                  {kbs.map((kb) => (
-                    <option key={kb.id} value={kb.id}>
-                      {kb.name}（{kb.video_count} 个视频）
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  style={{ ...styles.secondary, opacity: kbBusy ? 0.6 : 1 }}
-                  onClick={() => void addToKnowledgeBase()}
-                  disabled={kbBusy || !kbId}
-                >
-                  {kbBusy ? "正在加入…" : "加入这个知识库"}
-                </button>
-              </>
-            )}
-            {kbError && <p style={styles.errorText}>{kbError}</p>}
-            {kbNotice && <p style={styles.okText}>{kbNotice}</p>}
-          </div>
+          {videoId && <SaveToKnowledgeBase key={videoId} videoId={videoId} />}
 
           <button
             type="button"
             style={styles.quiet}
-            onClick={() => {
-              setLearning(null);
-              setJob(null);
-              setError(null);
-            }}
+            onClick={onReadSubtitles}
           >
-            重新解析
+            重新读取并整理
           </button>
         </>
       )}

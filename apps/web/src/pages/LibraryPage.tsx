@@ -6,6 +6,7 @@ import { createAnalysis, getWatchlist, listVideos } from "../api";
 import { ErrorBar } from "../components/Bars";
 import { SearchIcon } from "../components/icons";
 import { PosterGridSkeleton } from "../components/Skeleton";
+import { ImportVideosDialog } from "../components/ImportVideosDialog";
 import { coverStyle } from "../lib/cover";
 import { errorMessage, formatClock, newIdempotencyKey, partLabel } from "../lib/format";
 import { useVisibleInterval } from "../lib/use-visible-interval";
@@ -139,6 +140,7 @@ function VideoCard({ video, busy, onStart }: CardProps) {
 }
 
 export function LibraryPage() {
+  const [importOpen, setImportOpen] = useState(false);
   const [videos, setVideos] = useState<VideoListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -269,6 +271,7 @@ export function LibraryPage() {
       <header className="page-head">
         <div className="page-head-row">
           <h1 className="h1">视频库</h1>
+          <button type="button" className="btn btn-sm" onClick={() => setImportOpen(true)}>+ 添加视频</button>
           <label className="search" style={{ width: "min(22rem, 100%)" }}>
             <SearchIcon />
             <span className="sr-only">搜索视频</span>
@@ -369,6 +372,7 @@ export function LibraryPage() {
           ))}
         </div>
       )}
+      <ImportVideosDialog open={importOpen} onClose={() => setImportOpen(false)} onImported={() => void refresh()} />
     </div>
   );
 }

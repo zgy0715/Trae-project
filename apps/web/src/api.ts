@@ -336,6 +336,30 @@ export function listHiddenCards(offset = 0) {
   );
 }
 
+export interface LinkImportRow {
+  index: number;
+  input: string;
+  status: "ready" | "duplicate" | "invalid" | "created" | "existing";
+  message: string;
+  bvid?: string;
+  part_number?: number;
+  original_url?: string;
+  video_id?: string;
+  title?: string;
+}
+
+export interface LinkImportResult {
+  items: LinkImportRow[];
+  created_count?: number;
+  added_count?: number;
+}
+
+export function importVideoLinks(text: string, kbId: string | null, preview = false) {
+  return requestData<LinkImportResult>(`/api/v1/videos/link-imports${preview ? "/preview" : ""}`, {
+    method: "POST", body: JSON.stringify({ text, kb_id: kbId }),
+  });
+}
+
 export function listKnowledgeBases(
   videoId?: string,
   status: "active" | "archived" | "all" = "active",

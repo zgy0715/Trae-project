@@ -447,6 +447,8 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
           autoStartSignal={autoStartSignal}
           onSeek={(seconds) => void requestSeek(seconds)}
           onGoSubtitle={() => setTab("subtitle")}
+          onReadSubtitles={() => { setTab("subtitle"); void handleReadPageSubtitles(true); }}
+          onAutoStartHandled={() => setAutoStartSignal(0)}
         />
       )}
 
