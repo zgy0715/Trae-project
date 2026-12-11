@@ -3,9 +3,16 @@
 业务表由 Alembic 迁移创建；测试可用 metadata.create_all 建立临时库。
 """
 
-from sqlalchemy import create_engine, event, text
+from typing import Any, TypeVar
+
+from sqlalchemy import Select, create_engine, event, select, text
 from sqlalchemy.engine import Engine
-from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.sql.elements import ColumnElement
+
+from app.core.errors import not_found
+
+T = TypeVar("T", bound="Base")
 
 
 class Base(DeclarativeBase):
@@ -47,3 +54,32 @@ def check_database(engine: Engine) -> bool:
         return True
     except Exception:
         return False
+
+
+def owned_stmt(
+    model: type[T], owner_id: str, *criteria: ColumnElement[bool]
+) -> Select[tuple[T]]:
+    """构造按 owner_id 隔离的统一查询语句。"""
+    return select(model).where(model.owner_id == owner_id, *criteria)  # type: ignore[attr-defined]
+
+
+def get_owned_one(
+    db: Session, model: type[T], owner_id: str, *criteria: ColumnElement[bool]
+) -> T | None:
+    """按 owner_id 与附加条件查询单条记录。"""
+    return db.scalar(owned_stmt(model, owner_id, *criteria))
+
+
+def get_owned_or_404(
+    db: Session,
+    model: type[T],
+    owner_id: str,
+    resource_id: str,
+    *,
+    message: str = "资源不存在。",
+) -> T:
+    """按主键与 owner_id 查询单条记录，不存在或越权统一返回 404。"""
+    row: Any = db.scalar(owned_stmt(model, owner_id, model.id == resource_id))  # type: ignore[attr-defined]
+    if row is None:
+        raise not_found(message)
+    return row

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..api.deps import AuthContext, get_auth_context, get_db_session, require_csrf
 from ..api.responses import envelope
-from ..core.errors import not_found
+from ..db import get_owned_one, get_owned_or_404
 from ..models import Video, VideoProgress
 from ..services.progress import continue_items, progress_out, save_progress
 
@@ -22,15 +22,6 @@ class ProgressUpdate(BaseModel):
     source: Literal["extension", "web"] = "web"
 
 
-def get_owned_video(db: Session, owner_id: str, video_id: str) -> Video:
-    video = db.scalar(
-        select(Video).where(Video.id == video_id, Video.owner_id == owner_id)
-    )
-    if video is None:
-        raise not_found("视频不存在。")
-    return video
-
-
 @router.put("/videos/{video_id}/progress")
 def update_progress(
     video_id: str,
@@ -39,7 +30,7 @@ def update_progress(
     context: AuthContext = Depends(require_csrf),
     db: Session = Depends(get_db_session),
 ):
-    video = get_owned_video(db, context.user.id, video_id)
+    video = get_owned_or_404(db, Video, context.user.id, video_id, message="视频不存在。")
     progress = save_progress(
         db,
         owner_id=context.user.id,
@@ -58,12 +49,9 @@ def read_progress(
     context: AuthContext = Depends(get_auth_context),
     db: Session = Depends(get_db_session),
 ):
-    video = get_owned_video(db, context.user.id, video_id)
-    progress = db.scalar(
-        select(VideoProgress).where(
-            VideoProgress.owner_id == context.user.id,
-            VideoProgress.video_id == video.id,
-        )
+    video = get_owned_or_404(db, Video, context.user.id, video_id, message="视频不存在。")
+    progress = get_owned_one(
+        db, VideoProgress, context.user.id, VideoProgress.video_id == video.id
     )
     return envelope(progress_out(progress) if progress else None, request)
 

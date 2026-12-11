@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 
 from ..api.deps import AuthContext, get_auth_context, get_db_session, require_csrf
 from ..api.responses import envelope, json_response
-from ..core.errors import ApiError, not_found
+from ..core.errors import ApiError
+from ..db import get_owned_one, get_owned_or_404, owned_stmt
 from ..models import (
     KnowledgeBase,
     KnowledgeBaseVideo,
@@ -152,20 +153,13 @@ def validate_segments(segments: list[SegmentIn], max_segments: int) -> None:
 
 
 def get_owned_video(db: Session, owner_id: str, video_id: str) -> Video:
-    video = db.scalar(
-        select(Video).where(Video.id == video_id, Video.owner_id == owner_id)
-    )
-    if not video:
-        raise not_found("视频不存在。")
-    return video
+    return get_owned_or_404(db, Video, owner_id, video_id, message="视频不存在。")
 
 
 def upsert_video(db: Session, owner_id: str, payload: VideoCreate) -> tuple[Video, bool]:
     """按 video_key 建视频或更新标题等可变字段；不提交事务。"""
     video_key = f"{payload.platform}:{payload.platform_video_id}:{payload.part_key}"
-    existing = db.scalar(
-        select(Video).where(Video.owner_id == owner_id, Video.video_key == video_key)
-    )
+    existing = get_owned_one(db, Video, owner_id, Video.video_key == video_key)
     if existing:
         for field, value in (
             ("title", payload.title),
@@ -227,14 +221,9 @@ def import_videos(
     context: AuthContext = Depends(require_csrf),
     db: Session = Depends(get_db_session),
 ):
-    kb = db.scalar(
-        select(KnowledgeBase).where(
-            KnowledgeBase.id == payload.kb_id,
-            KnowledgeBase.owner_id == context.user.id,
-        )
+    kb = get_owned_or_404(
+        db, KnowledgeBase, context.user.id, payload.kb_id, message="知识库不存在。"
     )
-    if kb is None:
-        raise not_found("知识库不存在。")
 
     results: list[dict[str, Any]] = []
     created_count = 0
@@ -313,9 +302,7 @@ def list_videos(
     offset = max(0, offset)
 
     videos = db.scalars(
-        select(Video)
-        .where(Video.owner_id == context.user.id)
-        .order_by(Video.created_at.desc())
+        owned_stmt(Video, context.user.id).order_by(Video.created_at.desc())
     ).all()
     items = [video_list_item(db, video) for video in videos]
 
@@ -365,12 +352,12 @@ def create_transcript(
     settings = request.app.state.settings
     validate_segments(payload.segments, settings.max_transcript_segments)
 
-    existing = db.scalar(
-        select(SubtitleTrack).where(
-            SubtitleTrack.owner_id == context.user.id,
-            SubtitleTrack.video_id == video.id,
-            SubtitleTrack.track_hash == payload.track_hash,
-        )
+    existing = get_owned_one(
+        db,
+        SubtitleTrack,
+        context.user.id,
+        SubtitleTrack.video_id == video.id,
+        SubtitleTrack.track_hash == payload.track_hash,
     )
     if existing:
         segments = db.scalars(
@@ -449,12 +436,9 @@ def list_transcripts(
 ) -> dict:
     video = get_owned_video(db, context.user.id, video_id)
     tracks = db.scalars(
-        select(SubtitleTrack)
-        .where(
-            SubtitleTrack.owner_id == context.user.id,
-            SubtitleTrack.video_id == video.id,
-        )
-        .order_by(SubtitleTrack.created_at.desc())
+        owned_stmt(
+            SubtitleTrack, context.user.id, SubtitleTrack.video_id == video.id
+        ).order_by(SubtitleTrack.created_at.desc())
     ).all()
     return envelope([track_out(track) for track in tracks], request)
 
@@ -466,14 +450,9 @@ def list_segments(
     context: AuthContext = Depends(get_auth_context),
     db: Session = Depends(get_db_session),
 ) -> dict:
-    track = db.scalar(
-        select(SubtitleTrack).where(
-            SubtitleTrack.id == track_id,
-            SubtitleTrack.owner_id == context.user.id,
-        )
+    track = get_owned_or_404(
+        db, SubtitleTrack, context.user.id, track_id, message="字幕轨道不存在。"
     )
-    if not track:
-        raise not_found("字幕轨道不存在。")
     segments = db.scalars(
         select(TranscriptSegment)
         .where(TranscriptSegment.track_id == track.id)

@@ -7,21 +7,12 @@ from sqlalchemy.orm import Session
 
 from ..api.deps import AuthContext, get_auth_context, get_db_session, require_csrf
 from ..api.responses import envelope
-from ..core.errors import not_found
+from ..db import get_owned_one, get_owned_or_404
 from ..models import Video, WatchlistItem
 from ..services.analysis_service import iso_utc, video_list_item
 from ..services.auth import add_audit
 
 router = APIRouter(tags=["watchlist"])
-
-
-def get_owned_video(db: Session, owner_id: str, video_id: str) -> Video:
-    video = db.scalar(
-        select(Video).where(Video.id == video_id, Video.owner_id == owner_id)
-    )
-    if video is None:
-        raise not_found("视频不存在。")
-    return video
 
 
 @router.put("/videos/{video_id}/watchlist")
@@ -31,12 +22,11 @@ def add_to_watchlist(
     context: AuthContext = Depends(require_csrf),
     db: Session = Depends(get_db_session),
 ):
-    video = get_owned_video(db, context.user.id, video_id)
-    item = db.scalar(
-        select(WatchlistItem).where(
-            WatchlistItem.owner_id == context.user.id,
-            WatchlistItem.video_id == video.id,
-        )
+    video = get_owned_or_404(
+        db, Video, context.user.id, video_id, message="视频不存在。"
+    )
+    item = get_owned_one(
+        db, WatchlistItem, context.user.id, WatchlistItem.video_id == video.id
     )
     if item is None:
         item = WatchlistItem(owner_id=context.user.id, video_id=video.id)
@@ -47,11 +37,8 @@ def add_to_watchlist(
         except IntegrityError:
             # 两个页面同时加入：唯一约束冲突后读回已有记录。
             db.rollback()
-            item = db.scalar(
-                select(WatchlistItem).where(
-                    WatchlistItem.owner_id == context.user.id,
-                    WatchlistItem.video_id == video.id,
-                )
+            item = get_owned_one(
+                db, WatchlistItem, context.user.id, WatchlistItem.video_id == video.id
             )
             if item is None:
                 raise
@@ -73,12 +60,11 @@ def remove_from_watchlist(
     context: AuthContext = Depends(require_csrf),
     db: Session = Depends(get_db_session),
 ):
-    video = get_owned_video(db, context.user.id, video_id)
-    item = db.scalar(
-        select(WatchlistItem).where(
-            WatchlistItem.owner_id == context.user.id,
-            WatchlistItem.video_id == video.id,
-        )
+    video = get_owned_or_404(
+        db, Video, context.user.id, video_id, message="视频不存在。"
+    )
+    item = get_owned_one(
+        db, WatchlistItem, context.user.id, WatchlistItem.video_id == video.id
     )
     removed = item is not None
     if item is not None:

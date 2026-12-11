@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 
 from ..api.deps import AuthContext, get_auth_context, get_db_session, require_csrf
 from ..api.responses import envelope
-from ..core.errors import ApiError, not_found
+from ..core.errors import ApiError
+from ..db import get_owned_or_404
 from ..models import KnowledgeCard, Video, utcnow
 from ..services.analysis_service import (
     card_evidence,
@@ -32,18 +33,6 @@ class CardPatch(BaseModel):
     status: Literal["suggested", "published", "hidden"] | None = None
 
 
-def get_owned_card(db: Session, owner_id: str, card_id: str) -> KnowledgeCard:
-    card = db.scalar(
-        select(KnowledgeCard).where(
-            KnowledgeCard.id == card_id,
-            KnowledgeCard.owner_id == owner_id,
-        )
-    )
-    if card is None:
-        raise not_found("卡片不存在。")
-    return card
-
-
 @router.patch("/cards/{card_id}")
 def patch_card(
     card_id: str,
@@ -56,7 +45,9 @@ def patch_card(
     if not fields:
         raise ApiError(400, "INVALID_CARD_PATCH", "至少提供一个可修改字段。")
 
-    card = get_owned_card(db, context.user.id, card_id)
+    card = get_owned_or_404(
+        db, KnowledgeCard, context.user.id, card_id, message="卡片不存在。"
+    )
     for field in fields:
         setattr(card, field, getattr(payload, field))
     card.updated_at = utcnow()
@@ -71,10 +62,12 @@ def get_card_evidence(
     context: AuthContext = Depends(get_auth_context),
     db: Session = Depends(get_db_session),
 ) -> dict:
-    card = get_owned_card(db, context.user.id, card_id)
-    video = db.get(Video, card.video_id)
-    if video is None or video.owner_id != context.user.id:
-        raise not_found("卡片不存在。")
+    card = get_owned_or_404(
+        db, KnowledgeCard, context.user.id, card_id, message="卡片不存在。"
+    )
+    video = get_owned_or_404(
+        db, Video, context.user.id, card.video_id, message="卡片不存在。"
+    )
     return envelope(
         {
             "card": card_out(card, card_evidence(db, card)),
