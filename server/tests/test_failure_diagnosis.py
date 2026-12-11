@@ -170,7 +170,7 @@ def test_missing_column_marks_job_db_schema_outdated(workspace, app) -> None:
 class _FailingQaClient:
     """问答模型通道失败：run_qa 应透传错误码与可执行文案。"""
 
-    def answer(self, *, question, pack, topics):  # type: ignore[no-untyped-def]
+    def answer(self, *, question, pack, topics, history=()):  # type: ignore[no-untyped-def]
         raise LlmError("LLM_AUTH_FAILED", "模型密钥无效")
 
 

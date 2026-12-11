@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { QaResponse } from "@knowflow/contracts";
 
@@ -13,17 +13,28 @@ interface PanelQaProps {
 
 /** 面板内问答：范围固定为当前视频，引用点击回到原句。 */
 export function PanelQa({ videoId, onSeek }: PanelQaProps) {
+  return <VideoQa key={videoId} videoId={videoId} onSeek={onSeek} />;
+}
+
+function VideoQa({ videoId, onSeek }: PanelQaProps) {
   const [question, setQuestion] = useState("");
   const [threadId, setThreadId] = useState<string | null>(null);
   const [answer, setAnswer] = useState<QaResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const pending = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const ask = async () => {
     const clean = question.trim();
-    if (!clean || !videoId) {
+    if (!clean || !videoId || pending.current) {
       return;
     }
+    pending.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -34,6 +45,9 @@ export function PanelQa({ videoId, onSeek }: PanelQaProps) {
         question: clean,
         threadId,
       })) as ExtensionResponse;
+      if (!mounted.current) {
+        return;
+      }
       if (!response.ok) {
         setError(
           `${response.error?.code ?? "QA_FAILED"}：${
@@ -47,9 +61,14 @@ export function PanelQa({ videoId, onSeek }: PanelQaProps) {
       setThreadId(data.thread_id);
       setQuestion("");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "提问失败");
+      if (mounted.current) {
+        setError(caught instanceof Error ? caught.message : "提问失败");
+      }
     } finally {
-      setBusy(false);
+      pending.current = false;
+      if (mounted.current) {
+        setBusy(false);
+      }
     }
   };
 
@@ -82,7 +101,7 @@ export function PanelQa({ videoId, onSeek }: PanelQaProps) {
         {busy ? "检索中…" : "提问"}
       </button>
       <p style={styles.note}>
-        只用这个视频的字幕作答；找不到证据会直接拒答。点引用回到原句。
+        只参考这个视频。可以接着追问，点引用回到原话；没讲到的会明确说明。
       </p>
       {error && <p style={styles.errorText}>{error}</p>}
       {answer && (

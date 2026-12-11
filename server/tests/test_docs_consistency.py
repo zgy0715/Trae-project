@@ -32,7 +32,7 @@ def test_live_docs_do_not_reintroduce_course_or_chrome_only_claims() -> None:
 def test_prompts_are_content_neutral() -> None:
     for relative in (
         "server/app/services/analysis_service.py",
-        "server/app/services/qa.py",
+        "server/app/services/qa_model.py",
     ):
         text = (ROOT / relative).read_text(encoding="utf-8")
         assert "中文视频课程" not in text

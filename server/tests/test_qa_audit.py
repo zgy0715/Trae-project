@@ -23,7 +23,7 @@ class AuditedClient:
     def __init__(self, pack_index: int = 1) -> None:
         self.pack_index = pack_index
 
-    def answer(self, *, question, pack, topics):
+    def answer(self, *, question, pack, topics, history=()):
         return QaAnswer(
             answer=f"审计回答 [{self.pack_index}]",
             citations=[{"index": self.pack_index}],

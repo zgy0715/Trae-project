@@ -34,7 +34,12 @@ const DEFAULT_EXAMPLES = [
 ];
 
 /** 带证据栏的问答：每次提问都保留轮次，引用可定位到字幕。 */
-export function QaWorkbench({
+export function QaWorkbench(props: QaWorkbenchProps) {
+  const scopeKey = JSON.stringify(props.scope);
+  return <QaSession key={scopeKey} {...props} />;
+}
+
+function QaSession({
   scope,
   title = "提问",
   examples = DEFAULT_EXAMPLES,
@@ -51,6 +56,13 @@ export function QaWorkbench({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const railRef = useRef<HTMLDivElement | null>(null);
+  const requestPending = useRef(false);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   useEffect(() => {
     if (seedQuestion) {
@@ -67,13 +79,17 @@ export function QaWorkbench({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const clean = question.trim();
-    if (!clean || clean.length > 500) {
+    if (!clean || clean.length > 500 || requestPending.current) {
       return;
     }
+    requestPending.current = true;
     setBusy(true);
     setError(null);
     try {
       const data = await askQuestion(scope, clean, threadId);
+      if (!mounted.current) {
+        return;
+      }
       const turn: Turn = {
         id: data.thread_id ? `${data.thread_id}:${turns.length + 1}` : crypto.randomUUID(),
         question: clean,
@@ -85,9 +101,14 @@ export function QaWorkbench({
       setThreadId(data.thread_id);
       setQuestion("");
     } catch (caught) {
-      setError(errorMessage(caught));
+      if (mounted.current) {
+        setError(errorMessage(caught));
+      }
     } finally {
-      setBusy(false);
+      requestPending.current = false;
+      if (mounted.current) {
+        setBusy(false);
+      }
     }
   };
 
@@ -156,11 +177,10 @@ export function QaWorkbench({
         <div className="qa-head">
           <div className="block-head" style={{ marginBottom: 0 }}>
             <h2 className="h2">{title}</h2>
-            <span className="block-count">只用当前范围的字幕证据</span>
+            <span className="block-count">只参考你选的资料</span>
           </div>
           <p className="inline-note">
-            回答里的 E01、E02 对应{layout === "stacked" ? "下方" : "右侧"}
-            证据；检索不到证据时会直接拒答。
+            点回答里的引用查看原话。可以接着追问；资料没有讲到时会明确说明。
           </p>
         </div>
 
@@ -204,7 +224,7 @@ export function QaWorkbench({
 
         {busy && (
           <p className="inline-note qa-busy" aria-live="polite">
-            正在检索字幕证据并生成回答…
+            正在查找相关原话并整理回答…
           </p>
         )}
         {error && (

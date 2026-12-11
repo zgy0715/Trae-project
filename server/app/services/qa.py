@@ -1,360 +1,27 @@
-"""有范围、有引用的问答：证据包、相关性与引用二次校验。"""
+"""有范围、有引用的问答：组织当前证据、历史上下文与持久化。"""
 
 from __future__ import annotations
 
 import json
-import re
-import time
-import unicodedata
-from dataclasses import dataclass
-from hashlib import sha256
-from typing import Any, Protocol
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core.config import Settings
 from ..core.errors import ApiError
-from ..models import (
-    Analysis,
-    CardEvidence,
-    KnowledgeBase,
-    KnowledgeBaseVideo,
-    KnowledgeCard,
-    LlmCall,
-    QaMessage,
-    QaThread,
-    SubtitleTrack,
-    TranscriptSegment,
-    Video,
-)
+from ..models import Analysis, KnowledgeBase, LlmCall, QaMessage, QaThread, Video
 from .auth import add_audit
-from .knowledge import (
-    build_concepts,
-    member_video_ids,
-    normalize_concept,
-)
-from .llm import DeepSeekClient, LlmError
+from .knowledge import build_concepts, member_video_ids
+from .llm import LlmError
 from .qa_citations import validate_answer_citations
-
-REFUSED_ANSWER = "已检索到的资料不足以回答这个问题"
-QA_MAX_QUESTION = 500
-EVIDENCE_LIMIT = 40
-QA_PROMPT_VERSION = "qa-v2"
-QA_MAX_TOKENS = 900
-# 抽取式问答要可复现：同一问题与证据应给出同一答案，评估结论才可比较。
-QA_TEMPERATURE = 0.0
-
-# 模型通道的失败原样透传给前端，避免全部被折叠成 QA_GENERATION_FAILED。
-LLM_PASSTHROUGH_MESSAGES: dict[str, str] = {
-    "LLM_TIMEOUT": "模型响应超时，请稍后重试。",
-    "LLM_UNREACHABLE": "无法连接模型服务，请稍后重试。",
-    "LLM_RATE_LIMITED": "模型服务限流，请稍后再试。",
-    "LLM_UNAVAILABLE": "模型服务暂时不可用，请稍后重试。",
-    "LLM_AUTH_FAILED": "服务端模型密钥无效，请联系管理员。",
-    "LLM_INSUFFICIENT_BALANCE": "模型账户余额不足，请联系管理员充值。",
-    "LLM_REQUEST_REJECTED": "模型服务拒绝了本次请求，请联系管理员检查模型配置。",
-}
-QA_GENERATION_FAILED_MESSAGE = "模型暂时无法生成回答，请稍后重试。"
-
-
-@dataclass
-class EvidenceItem:
-    index: int
-    segment_id: str
-    video_id: str
-    kb_id: str | None
-    video_title: str
-    part_key: str
-    start_seconds: float
-    end_seconds: float
-    text: str
-    card_title: str
-    concepts: list[str]
-    # 该视频所属的全部范围内知识库；双库问答中同一视频可能同时属于两库。
-    kb_ids: list[str] | None = None
-    _score: int = 0
-
-    def kb_ids_or_empty(self) -> list[str]:
-        return list(self.kb_ids or [])
-
-
-@dataclass
-class QaAnswer:
-    answer: str
-    citations: list[Any]
-    model: str
-    prompt_tokens: int | None = None
-    completion_tokens: int | None = None
-    # 审计字段：仅真实模型通道填充，fake 通道留空。
-    raw_response: str | None = None
-    prompt_hash: str | None = None
-    prompt_version: str | None = None
-    parse_attempts: int = 1
-    latency_ms: int | None = None
-    error_code: str | None = None
-
-
-class QaClient(Protocol):
-    model: str
-
-    def answer(
-        self,
-        *,
-        question: str,
-        pack: list[EvidenceItem],
-        topics: list[str],
-    ) -> QaAnswer: ...
-
-
-class FakeQaClient:
-    """测试与本地 fake 通道：只引用证据包前两条，不联网。"""
-
-    model = "fake"
-
-    def __init__(self, override: QaAnswer | None = None) -> None:
-        self.override = override
-        self.calls = 0
-
-    def answer(
-        self,
-        *,
-        question: str,
-        pack: list[EvidenceItem],
-        topics: list[str],
-    ) -> QaAnswer:
-        self.calls += 1
-        if self.override is not None:
-            return self.override
-        chosen = pack[:2]
-        if not chosen:
-            return QaAnswer(answer="", citations=[], model=self.model)
-        markers = "".join(f"[{item.index}]" for item in chosen)
-        answer = f"根据字幕证据，{markers} 可以回答这个问题。"
-        citations = [{"index": item.index} for item in chosen]
-        return QaAnswer(answer=answer, citations=citations, model=self.model)
-
-
-QA_SYSTEM = (
-    "你是中文视频内容助手。只能依据用户提供的证据片段回答，"
-    "不得补充证据以外的知识。回答中用 [序号] 标注引用。"
-    "只要证据中存在与问题相关的陈述，就必须基于这些陈述作答；"
-    "证据只覆盖问题的一部分时，就回答证据覆盖到的部分，不要因此拒答。"
-    "只有证据完全没有涉及问题时，answer 才写“已检索到的资料不足以回答这个问题”，"
-    "citations 为空。"
-    "只输出一个合法 JSON 对象，不要 markdown 代码块，不要解释。"
+from .qa_context import load_context, retrieval_question
+from .qa_retrieval import EvidenceItem, build_evidence_pack, question_relevant, question_tokens
+from .qa_model import (
+    DeepSeekQaClient, FakeQaClient, QaAnswer, QaClient, QaLlmError,
+    REFUSED_ANSWER, QA_MAX_QUESTION, QA_MAX_TOKENS, QA_TEMPERATURE, QA_PROMPT_VERSION,
+    LLM_PASSTHROUGH_MESSAGES, QA_GENERATION_FAILED_MESSAGE, build_qa_client,
 )
-
-
-def build_qa_user_prompt(question: str, pack: list[EvidenceItem]) -> str:
-    lines = []
-    for item in pack:
-        concepts = "、".join(item.concepts[:4])
-        lines.append(
-            f"[{item.index}] 视频《{item.video_title}》第 {item.part_key} P "
-            f"{item.start_seconds:.1f}-{item.end_seconds:.1f}s"
-            f"{f'（概念：{concepts}）' if concepts else ''}\n{item.text}"
-        )
-    evidence = "\n\n".join(lines)
-    return (
-        f"【问题】\n{question}\n\n【证据】\n{evidence}\n\n"
-        "输出 JSON：{\"answer\":\"回答正文，含 [序号] 引用\","
-        "\"citations\":[{\"index\":1}]}。"
-        "citations 只填证据序号；资料不足时 answer 使用固定拒答句，citations 为空。"
-    )
-
-
-class QaLlmError(LlmError):
-    """带审计信息的问答失败：即使最终失败，调用记录仍要能落库。"""
-
-    def __init__(
-        self,
-        code: str,
-        detail: str,
-        *,
-        audit: dict[str, Any],
-    ) -> None:
-        super().__init__(code, detail)
-        self.audit = audit
-
-
-class DeepSeekQaClient:
-    def __init__(self, settings: Settings) -> None:
-        self.settings = settings
-        self.model = settings.llm_model
-        self.client = DeepSeekClient(settings)
-
-    def answer(
-        self,
-        *,
-        question: str,
-        pack: list[EvidenceItem],
-        topics: list[str],
-    ) -> QaAnswer:
-        user = build_qa_user_prompt(question, pack)
-        prompt_hash = sha256(f"{QA_SYSTEM}\n{user}".encode("utf-8")).hexdigest()
-        parse_attempts = 1
-        started = time.monotonic()
-        # 两轮调用的原始响应与 token 都要保留并累加，不能只记最后一轮。
-        raw_responses: list[str] = []
-        prompt_tokens = 0
-        completion_tokens = 0
-
-        result = self.client.chat_json(
-            system=QA_SYSTEM,
-            user=user,
-            purpose="qa",
-            max_tokens=QA_MAX_TOKENS,
-            temperature=QA_TEMPERATURE,
-        )
-        raw_responses.append(result.raw)
-        prompt_tokens += result.prompt_tokens or 0
-        completion_tokens += result.completion_tokens or 0
-
-        payload: Any = None
-        try:
-            payload = json.loads(result.content)
-        except ValueError as first_error:
-            parse_attempts = 2
-            repair_user = (
-                "你上次的输出无法解析为 JSON。\n"
-                f"上次输出：\n{result.content}\n解析错误：{first_error}\n"
-                "请只输出修正后的合法 JSON 对象，保持 answer 与 citations 字段。"
-            )
-            repaired = self.client.chat_json(
-                system=QA_SYSTEM,
-                user=repair_user,
-                purpose="repair",
-                max_tokens=QA_MAX_TOKENS,
-                temperature=QA_TEMPERATURE,
-            )
-            raw_responses.append(repaired.raw)
-            prompt_tokens += repaired.prompt_tokens or 0
-            completion_tokens += repaired.completion_tokens or 0
-            # 修复轮的 prompt 与首次不同，哈希以实际送入的修复 prompt 为准。
-            prompt_hash = sha256(
-                f"{QA_SYSTEM}\n{repair_user}".encode("utf-8")
-            ).hexdigest()
-            try:
-                payload = json.loads(repaired.content)
-            except ValueError as second_error:
-                raise QaLlmError(
-                    "JSON_INVALID",
-                    f"问答模型输出不是合法 JSON：{second_error}",
-                    audit=self._audit(
-                        raw_responses,
-                        prompt_hash,
-                        parse_attempts,
-                        prompt_tokens,
-                        completion_tokens,
-                        started,
-                        "JSON_INVALID",
-                    ),
-                ) from second_error
-
-        base_audit = self._audit(
-            raw_responses,
-            prompt_hash,
-            parse_attempts,
-            prompt_tokens,
-            completion_tokens,
-            started,
-            None,
-        )
-        if not isinstance(payload, dict):
-            raise QaLlmError(
-                "JSON_INVALID",
-                "问答模型输出不是 JSON 对象。",
-                audit={**base_audit, "error_code": "JSON_INVALID"},
-            )
-        answer = payload.get("answer")
-        citations = payload.get("citations")
-        if not isinstance(answer, str) or not answer.strip():
-            raise QaLlmError(
-                "JSON_INVALID",
-                "问答模型缺少 answer。",
-                audit={**base_audit, "error_code": "JSON_INVALID"},
-            )
-        if not isinstance(citations, list):
-            citations = []
-        return QaAnswer(
-            answer=answer.strip(),
-            citations=citations,
-            model=self.model,
-            **base_audit,
-        )
-
-    @staticmethod
-    def _audit(
-        raw_responses: list[str],
-        prompt_hash: str,
-        parse_attempts: int,
-        prompt_tokens: int,
-        completion_tokens: int,
-        started: float,
-        error_code: str | None,
-    ) -> dict[str, Any]:
-        return {
-            # 多轮响应按顺序拼接，并用分隔符标明轮次，便于离线复现。
-            "raw_response": "\n---\n".join(raw_responses),
-            "prompt_hash": prompt_hash,
-            "prompt_version": QA_PROMPT_VERSION,
-            "parse_attempts": parse_attempts,
-            "prompt_tokens": prompt_tokens or None,
-            "completion_tokens": completion_tokens or None,
-            "latency_ms": int((time.monotonic() - started) * 1000),
-            "error_code": error_code,
-        }
-
-
-def build_qa_client(settings: Settings, override: QaClient | None = None) -> QaClient:
-    if override is not None:
-        return override
-    if settings.llm_provider.strip().lower() == "fake":
-        return FakeQaClient()
-    if not settings.llm_configured:
-        raise ApiError(
-            503,
-            "LLM_NOT_CONFIGURED",
-            "未配置模型密钥，请在 server/.env 设置 DEEPSEEK_API_KEY",
-        )
-    return DeepSeekQaClient(settings)
-
-
-def question_tokens(question: str) -> list[str]:
-    text = unicodedata.normalize("NFKC", question or "").casefold()
-    tokens = re.findall(r"[a-z0-9][a-z0-9+#._-]{1,}", text)
-    han = re.sub(r"[^\u4e00-\u9fff]", " ", text)
-    for chunk in han.split():
-        if len(chunk) == 1:
-            tokens.append(chunk)
-            continue
-        for index in range(len(chunk) - 1):
-            tokens.append(chunk[index : index + 2])
-    seen: set[str] = set()
-    result = []
-    for token in tokens:
-        if token not in seen:
-            seen.add(token)
-            result.append(token)
-    return result
-
-
-def question_relevant(question: str, pack: list[EvidenceItem]) -> bool:
-    tokens = question_tokens(question)
-    if not tokens:
-        return False
-    haystack = normalize_concept(
-        " ".join(
-            f"{item.text} {item.card_title} {' '.join(item.concepts)}"
-            for item in pack
-        )
-    )
-    matches = [token for token in tokens if token in haystack]
-    if any(re.search(r"[a-z]", token) for token in matches):
-        return True
-    return len(set(matches)) >= 2
-
 
 def _scope_videos(
     db: Session, owner_id: str, scope_type: str, ids: list[str]
@@ -413,160 +80,6 @@ def _scope_videos(
     )
 
 
-def _first_kb_id(db: Session, owner_id: str, video_id: str) -> str | None:
-    row = db.scalar(
-        select(KnowledgeBaseVideo)
-        .where(
-            KnowledgeBaseVideo.video_id == video_id,
-            KnowledgeBaseVideo.owner_id == owner_id,
-        )
-        .order_by(KnowledgeBaseVideo.added_at.asc())
-        .limit(1)
-    )
-    return row.kb_id if row else None
-
-
-def _card_concept_names(analysis: Analysis, card: KnowledgeCard) -> list[str]:
-    try:
-        summary = json.loads(analysis.summary_json or "{}")
-    except json.JSONDecodeError:
-        summary = {}
-    terms = (summary.get("quick") or {}).get("key_terms") or []
-    if not isinstance(terms, list):
-        terms = []
-    try:
-        key_points = json.loads(card.key_points_json or "[]")
-    except json.JSONDecodeError:
-        key_points = []
-    searchable = normalize_concept(
-        " ".join(
-            [card.title, card.explanation, " ".join(str(item) for item in key_points)]
-        )
-    )
-    names = [
-        term
-        for term in terms
-        if isinstance(term, str) and normalize_concept(term) and normalize_concept(term) in searchable
-    ]
-    return names or [card.title]
-
-
-def build_evidence_pack(
-    db: Session,
-    *,
-    owner_id: str,
-    question: str,
-    video_ids: list[str],
-    kb_id: str | None = None,
-    kb_map: dict[str, list[str]] | None = None,
-) -> list[EvidenceItem]:
-    """按范围检索证据包。
-
-    `kb_id` 用于单库范围；`kb_map`（video_id → 所属库列表）用于双库范围，
-    让每条证据仍能标出它属于哪些库，引用校验也据此判断越界。
-    """
-    if not video_ids:
-        return []
-    analyses = list(
-        db.scalars(
-            select(Analysis)
-            .where(
-                Analysis.owner_id == owner_id,
-                Analysis.video_id.in_(video_ids),
-                Analysis.status == "published",
-            )
-            .order_by(Analysis.published_at.desc())
-        ).all()
-    )
-    if not analyses:
-        return []
-    videos = {
-        video.id: video
-        for video in db.scalars(
-            select(Video).where(Video.id.in_([analysis.video_id for analysis in analyses]))
-        ).all()
-    }
-    cards = list(
-        db.scalars(
-            select(KnowledgeCard)
-            .where(
-                KnowledgeCard.analysis_id.in_([analysis.id for analysis in analyses]),
-                KnowledgeCard.owner_id == owner_id,
-                KnowledgeCard.status != "hidden",
-            )
-            .order_by(KnowledgeCard.analysis_id.asc(), KnowledgeCard.card_index.asc())
-        ).all()
-    )
-    if not cards:
-        return []
-    evidence_rows = db.execute(
-        select(CardEvidence, TranscriptSegment)
-        .join(TranscriptSegment, TranscriptSegment.id == CardEvidence.segment_id)
-        .where(CardEvidence.card_id.in_([card.id for card in cards]))
-        .order_by(TranscriptSegment.segment_index.asc())
-    ).all()
-    analysis_by_id = {analysis.id: analysis for analysis in analyses}
-    grouped: dict[str, list[TranscriptSegment]] = {}
-    for evidence, segment in evidence_rows:
-        grouped.setdefault(evidence.card_id, []).append(segment)
-
-    tokens = question_tokens(question)
-    items: list[EvidenceItem] = []
-    seen: set[tuple[str, str, float]] = set()
-    for card in cards:
-        analysis = analysis_by_id.get(card.analysis_id)
-        video = videos.get(analysis.video_id) if analysis else None
-        if analysis is None or video is None:
-            continue
-        concepts = _card_concept_names(analysis, card)
-        for segment in grouped.get(card.id, []):
-            # 只合并同一视频内的重复证据；不同视频即使在同一秒说了同一句话，也都必须保留。
-            key = (video.id, segment.normalized_text.strip(), segment.start_seconds)
-            if key in seen:
-                continue
-            seen.add(key)
-            searchable = normalize_concept(
-                f"{segment.normalized_text} {card.title} {' '.join(concepts)}"
-            )
-            score = sum(1 for token in tokens if token in searchable)
-            if kb_map is not None:
-                # 双库范围：保留该视频所属的全部库，而不是只归给第一个库。
-                owned_kbs = kb_map.get(video.id) or []
-                primary_kb = owned_kbs[0] if owned_kbs else None
-            else:
-                primary_kb = kb_id or _first_kb_id(db, owner_id, video.id)
-                owned_kbs = [primary_kb] if primary_kb else []
-            items.append(
-                EvidenceItem(
-                    index=0,
-                    segment_id=segment.id,
-                    video_id=video.id,
-                    kb_id=primary_kb,
-                    kb_ids=owned_kbs,
-                    video_title=video.title,
-                    part_key=video.part_key,
-                    start_seconds=segment.start_seconds,
-                    end_seconds=segment.end_seconds,
-                    text=segment.normalized_text,
-                    card_title=card.title,
-                    concepts=concepts,
-                    _score=score,
-                )
-            )
-    items.sort(
-        key=lambda item: (
-            -item._score,
-            item.video_id,
-            item.start_seconds,
-            item.segment_id,
-        )
-    )
-    trimmed = items[:EVIDENCE_LIMIT]
-    for index, item in enumerate(trimmed, start=1):
-        item.index = index
-    return trimmed
-
-
 def _scope_topics(
     db: Session,
     kbs: list[KnowledgeBase],
@@ -607,7 +120,7 @@ def _scope_topics(
 
 def _refusal_answer(topics: list[str]) -> str:
     if topics:
-        return f"{REFUSED_ANSWER}当前资料涉及的主题：{'、'.join(topics[:5])}。"
+        return f"{REFUSED_ANSWER}。当前资料涉及的主题：{'、'.join(topics[:5])}。"
     return REFUSED_ANSWER
 
 
@@ -691,6 +204,9 @@ def run_qa(
         db.add(thread)
         db.flush()
 
+    history = load_context(db, owner_id, thread.id)
+    search_question = retrieval_question(clean_question, history)
+
     db.add(
         QaMessage(
             thread_id=thread.id,
@@ -702,7 +218,7 @@ def run_qa(
     )
     db.flush()
 
-    # 双库范围：每个视频归属到请求顺序中第一个包含它的库，引用据此标注来源库。
+    # 双库分别保留取证预算，并完整标记共享视频的归属。
     kb_map: dict[str, list[str]] | None = None
     if len(kbs) > 1:
         # 一个视频可以同时属于两个库；这里保留全部归属，避免引用只显示第一个库。
@@ -713,7 +229,7 @@ def run_qa(
     pack = build_evidence_pack(
         db,
         owner_id=owner_id,
-        question=clean_question,
+        question=search_question,
         video_ids=video_ids,
         kb_id=kbs[0].id if len(kbs) == 1 else None,
         kb_map=kb_map,
@@ -726,14 +242,14 @@ def run_qa(
     if not pack:
         refused = True
         answer_text = _refusal_answer(topics)
-    elif not question_relevant(clean_question, pack):
+    elif not question_relevant(search_question, pack):
         refused = True
         answer_text = _refusal_answer(topics)
     else:
         qa_client = build_qa_client(settings, client)
         try:
             generated = qa_client.answer(
-                question=clean_question, pack=pack, topics=topics
+                question=clean_question, pack=pack, topics=topics, history=history
             )
         except LlmError as exc:
             # 失败路径同样要留痕：模型已经返回过内容（或超时）也是审计事实。
