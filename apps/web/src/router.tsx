@@ -6,6 +6,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { routeModules, type PageModuleName } from "./route-modules";
 
@@ -133,6 +134,32 @@ function commitRoute(next: Route): void {
   }
 }
 
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (callback: () => void) => { finished: Promise<void> };
+};
+
+function commitWithMotion(next: Route): void {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const doc = document as ViewTransitionDocument;
+  if (!doc.startViewTransition || reduce) {
+    startTransition(() => commitRoute(next));
+    return;
+  }
+  document.documentElement.classList.add("vt-running");
+  try {
+    const transition = doc.startViewTransition(() => {
+      // 同步提交 React，否则快照会拍到上一页。
+      flushSync(() => commitRoute(next));
+    });
+    void transition.finished.finally(() => {
+      document.documentElement.classList.remove("vt-running");
+    });
+  } catch {
+    document.documentElement.classList.remove("vt-running");
+    startTransition(() => commitRoute(next));
+  }
+}
+
 async function applyRoute(next: Route): Promise<void> {
   const token = ++pendingNavigation;
   const pageName = pageNameFor(next);
@@ -143,7 +170,7 @@ async function applyRoute(next: Route): Promise<void> {
   if (token !== pendingNavigation) {
     return;
   }
-  startTransition(() => commitRoute(next));
+  commitWithMotion(next);
 }
 
 export function useRoute(): Route {

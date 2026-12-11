@@ -699,7 +699,7 @@ a.tag:hover {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- 背景光：随滚动位移，不做空闲漂移 ---------- */
+/* ---------- 背景光：随滚动位移，并做 30s 级极慢漂移 ---------- */
 
 .backdrop {
   position: fixed;
@@ -728,6 +728,7 @@ a.tag:hover {
   height: 56vmax;
   background: radial-gradient(circle at 45% 45%, rgba(31, 75, 255, 0.12), transparent 60%);
   transform: translate3d(0, calc(var(--shift, 0px) * -1), 0);
+  animation: backdrop-drift-a 30s ease-in-out infinite alternate;
 }
 
 .backdrop-glow.is-b {
@@ -737,6 +738,36 @@ a.tag:hover {
   height: 46vmax;
   background: radial-gradient(circle at 55% 45%, rgba(14, 17, 22, 0.06), transparent 60%);
   transform: translate3d(0, calc(var(--shift, 0px) * 0.6), 0);
+  animation: backdrop-drift-b 36s ease-in-out infinite alternate;
+}
+
+@keyframes backdrop-drift-a {
+  from {
+    translate: 0 0;
+    scale: 1;
+  }
+  to {
+    translate: 1.5vmax 2vmax;
+    scale: 1.04;
+  }
+}
+
+@keyframes backdrop-drift-b {
+  from {
+    translate: 0 0;
+    scale: 1;
+  }
+  to {
+    translate: -2vmax 1.2vmax;
+    scale: 1.03;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop-glow.is-a,
+  .backdrop-glow.is-b {
+    animation: none;
+  }
 }
 
 .backdrop-grid {

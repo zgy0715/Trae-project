@@ -6,8 +6,8 @@ interface BackdropProps {
 }
 
 /**
- * 背景光：随滚动位移，不做空闲漂移。
- * 只写 transform，由 rAF 节流；滚出首屏后停止更新。
+ * 背景光：随滚动位移，并叠加一层 30s 级 CSS 慢漂移。
+ * 滚动只写 transform，由 rAF 节流；滚出首屏后停止更新。
  * 减少动态效果时整层静止。
  */
 export function Backdrop({ local = false }: BackdropProps) {
