@@ -29,6 +29,8 @@ seek：未执行 / 20
 | P0-EXPORT | 演示库「计算机网络」Markdown / JSON 实际导出 | 16,166 B / 35,518 B；扫描 `api key/secret/password/bearer/authorization/cookie/csrf/session/token/sk-` 无命中；JSON 无 owner_id、无会话字段；字幕来源、章节、要点、证据齐全 |
 | 手机视口 | headless Edge 390×844、360×800 | 首页、视频详情、字幕阅读器、卡片库、知识库列表/详情 `scrollWidth == innerWidth`；卡片库首屏 17 张卡片 / 3 组 |
 | P1 排版 | 390×844 实测 | 字幕时间 13px、章节时间轴与证据 chip 命中区 40px；正文 tabular-nums；中文标题不再回落 SimSun |
+| P0-RUN 干净环境 | 空临时目录 `alembic upgrade head`、`create_user`、应用实例（TestClient） | 迁移 0001→0010 全过；建号、登录 200；配对码 201、配对 201；扩展令牌读视频 200；健康检查 database=ok |
+| P0-RUN 备份恢复 | 演示库 SQLite 在线备份到临时目录，恢复库启动应用实例 | `PRAGMA integrity_check=ok`；22 张表行数全部一致；恢复库登录、视频 8、知识库 4、learning 10 卡、JSON 导出正常 |
 
 ## P0-QA 失败样本
 
@@ -45,7 +47,8 @@ seek：未执行 / 20
 2. P0-SEEK：20 次点击章节/卡片/引用回跳，记录每次误差（目标 ≤1.5s）。
 3. 390×844 与 360×800 真机走通：首页 → 视频 → 要点 → 证据 → 知识库 → 提问；本记录只有 headless Edge 视口结果。
 4. 大知识库 Markdown / JSON 导出体积与浏览器下载失败场景。
-5. 干净环境按 `docs/03_本地运行.md` 从空 `data/` 走一遍：迁移 → 启动 → 配对 → 读字幕/上传 → 解析 → 问答 → 导出；补一次真实库备份恢复演练。
+5. 干净环境全链路还差真实 uvicorn 启动、扩展加载、读字幕/上传、Worker 解析、问答与导出；
+   本轮已完成迁移、建号、登录、配对与恢复库读取，未替代全链路演练。
 6. `seed_demo --reset --analyze` 重建演示数据，录 2–3 分钟演示视频。
 
 ## 自动化基线（本次）
