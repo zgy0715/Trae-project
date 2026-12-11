@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import type { VideoListItem } from "@knowflow/contracts";
 
 import { createAnalysis, listVideos } from "../api";
 import { ErrorBar } from "../components/Bars";
 import { RefreshIcon } from "../components/icons";
-import { BoardSkeleton } from "../components/Skeleton";
 import { errorMessage, newIdempotencyKey, partLabel } from "../lib/format";
 import { useVisibleInterval } from "../lib/use-visible-interval";
 import { Link, navigate } from "../router";
+
+import "../styles/jobs.css";
 
 const GROUPS: { id: string; label: string; match: (v: VideoListItem) => boolean }[] = [
   {
@@ -27,11 +28,12 @@ const GROUPS: { id: string; label: string; match: (v: VideoListItem) => boolean 
 
 interface CardProps {
   video: VideoListItem;
+  index: number;
   busy: boolean;
   onStart: (video: VideoListItem) => void;
 }
 
-function BoardCard({ video, busy, onStart }: CardProps) {
+function JobCard({ video, index, busy, onStart }: CardProps) {
   const canStart =
     video.subtitle_status === "ready" &&
     video.segment_count > 0 &&
@@ -40,32 +42,38 @@ function BoardCard({ video, busy, onStart }: CardProps) {
     video.analysis_status === "processing" && typeof video.active_job?.progress === "number"
       ? video.active_job.progress
       : null;
+  const style = { "--i": Math.min(index, 6) } as CSSProperties;
 
   return (
-    <article className="board-card">
-      <Link className="board-card-title" to={`/videos/${video.id}`}>
+    <article className="job-card" style={style}>
+      <Link className="job-card-title" to={`/videos/${video.id}`}>
         {video.title}
       </Link>
-      <div className="board-card-meta">
+      <div className="job-card-meta">
         <span>{partLabel(video.part_number)}</span>
         <span>{video.segment_count > 0 ? `${video.segment_count} 段字幕` : "尚无字幕"}</span>
       </div>
+
       {video.analysis_status === "succeeded" && video.failed_job_count > 0 && (
-        <p className="board-card-error" style={{ color: "var(--warn)" }}>
-          曾有 {video.failed_job_count} 次失败
-        </p>
+        <p className="job-card-history">曾有 {video.failed_job_count} 次失败</p>
       )}
+
       {video.analysis_status === "failed" && video.last_error && (
-        <p className="board-card-error">
-          {video.last_error.code} · {video.last_error.message}
-        </p>
+        <details className="job-card-error">
+          <summary>失败原因</summary>
+          <p>
+            {video.last_error.code} · {video.last_error.message}
+          </p>
+        </details>
       )}
+
       {progress !== null && (
-        <div className="progress board-card-progress" aria-hidden="true">
+        <div className="progress job-card-progress" aria-hidden="true">
           <span style={{ transform: `scaleX(${Math.max(0.04, progress)})` }} />
         </div>
       )}
-      <div className="board-card-foot">
+
+      <div className="job-card-foot">
         {canStart ? (
           <button
             type="button"
@@ -89,10 +97,31 @@ function BoardCard({ video, busy, onStart }: CardProps) {
   );
 }
 
+function JobsSkeleton() {
+  return (
+    <div className="jobs-board" aria-busy="true">
+      {[0, 1, 2, 3].map((column) => (
+        <section className="jobs-col" key={column}>
+          <header className="jobs-col-head">
+            <span className="jobs-col-dot" aria-hidden="true" />
+            <span className="skeleton" style={{ width: "3.5rem", height: "0.7rem" }} />
+          </header>
+          <div className="jobs-col-body">
+            {[0, 1].map((card) => (
+              <div className="skeleton jobs-skeleton-card" key={card} />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 export function JobsPage() {
   const [videos, setVideos] = useState<VideoListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string>("all");
 
   const load = useCallback(async () => {
     try {
@@ -133,6 +162,9 @@ export function JobsPage() {
     [videos],
   );
 
+  const visibleGroups = statusFilter === "all" ? groups : groups.filter((g) => g.id === statusFilter);
+  const filtered = statusFilter !== "all";
+
   return (
     <div>
       <header className="page-head">
@@ -149,18 +181,39 @@ export function JobsPage() {
       </header>
 
       {videos !== null && videos.length > 0 && (
-        <p className="stat-strip" aria-label="队列概览">
-          {groups.map((group) => (
-            <span key={group.id}>
-              <b>{group.items.length}</b> {group.label}
-            </span>
-          ))}
-        </p>
+        <div className="jobs-stats" role="tablist" aria-label="按解析状态筛选">
+          {groups.map((group) => {
+            const active = statusFilter === group.id;
+            return (
+              <button
+                key={group.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={`jobs-stat is-${group.id}${active ? " is-active" : ""}`}
+                onClick={() => setStatusFilter(active ? "all" : group.id)}
+              >
+                <span className="jobs-stat-dot" aria-hidden="true" />
+                <b>{group.items.length}</b>
+                {group.label}
+              </button>
+            );
+          })}
+          {filtered && (
+            <button
+              type="button"
+              className="btn btn-quiet btn-sm"
+              onClick={() => setStatusFilter("all")}
+            >
+              显示全部
+            </button>
+          )}
+        </div>
       )}
 
       <ErrorBar message={error} onDismiss={() => setError(null)} />
 
-      {videos === null && <BoardSkeleton />}
+      {videos === null && <JobsSkeleton />}
 
       {videos !== null && videos.length === 0 && (
         <div className="empty">
@@ -170,24 +223,29 @@ export function JobsPage() {
       )}
 
       {videos !== null && videos.length > 0 && (
-        <div className="board">
-          {groups.map((group) => (
-            <section className="board-col" key={group.id} aria-labelledby={`board-${group.id}`}>
-              <header className="board-head">
-                <span className={`board-dot is-${group.id}`} aria-hidden="true" />
-                <span className="board-title" id={`board-${group.id}`}>
+        <div className={`jobs-board${filtered ? " is-focused" : ""}`}>
+          {visibleGroups.map((group) => (
+            <section
+              className={`jobs-col is-${group.id}`}
+              key={group.id}
+              aria-labelledby={`jobs-col-${group.id}`}
+            >
+              <header className="jobs-col-head">
+                <span className="jobs-col-dot" aria-hidden="true" />
+                <span className="jobs-col-title" id={`jobs-col-${group.id}`}>
                   {group.label}
                 </span>
-                <span className="board-count">{group.items.length}</span>
+                <span className="jobs-col-count">{group.items.length}</span>
               </header>
-              <div className="board-list">
+              <div className="jobs-col-body">
                 {group.items.length === 0 ? (
-                  <p className="board-empty">暂无</p>
+                  <p className="jobs-empty">暂无{group.label}的视频</p>
                 ) : (
-                  group.items.map((video) => (
-                    <BoardCard
+                  group.items.map((video, index) => (
+                    <JobCard
                       key={video.id}
                       video={video}
+                      index={index}
                       busy={busyId === video.id}
                       onStart={(item) => void start(item)}
                     />

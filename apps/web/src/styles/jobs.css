@@ -1,0 +1,341 @@
+/* ==========================================================================
+   解析队列：四列流水线看板
+   只归 jobs 页面使用；共享的 collections.css 保持只读。
+   ========================================================================== */
+
+/* ---------- 可点击的统计 chip ---------- */
+
+.jobs-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.jobs-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 2.25rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  transition:
+    transform var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease),
+    background-color var(--dur-2) var(--ease),
+    color var(--dur-2) var(--ease);
+}
+
+.jobs-stat:hover {
+  border-color: var(--line-3);
+  transform: translateY(-1px);
+}
+
+.jobs-stat:active {
+  transform: none;
+}
+
+.jobs-stat.is-active {
+  border-color: var(--accent-line);
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+
+.jobs-stat b {
+  color: var(--ink);
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.jobs-stat.is-active b {
+  color: var(--accent-ink);
+}
+
+.jobs-stat-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.jobs-stat.is-running .jobs-stat-dot {
+  background: var(--accent);
+}
+
+.jobs-stat.is-failed .jobs-stat-dot {
+  background: var(--danger);
+}
+
+.jobs-stat.is-idle .jobs-stat-dot {
+  background: var(--warn);
+}
+
+.jobs-stat.is-done .jobs-stat-dot {
+  background: var(--ok);
+}
+
+/* ---------- 看板 ---------- */
+
+.jobs-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+/* 点统计 chip 后只留一列，宽度别撑满整页 */
+.jobs-board.is-focused {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.jobs-board.is-focused .jobs-col {
+  max-width: 44rem;
+}
+
+.jobs-col {
+  --status: var(--faint);
+  display: grid;
+  gap: 0.65rem;
+  align-content: start;
+  padding: 0.75rem;
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  animation: jobs-col-in 320ms var(--ease) both;
+}
+
+.jobs-col:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.jobs-col:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.jobs-col:nth-child(4) {
+  animation-delay: 180ms;
+}
+
+.jobs-col.is-running {
+  --status: var(--accent);
+}
+
+.jobs-col.is-failed {
+  --status: var(--danger);
+}
+
+.jobs-col.is-idle {
+  --status: var(--warn);
+}
+
+.jobs-col.is-done {
+  --status: var(--ok);
+}
+
+.jobs-col-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 0.25rem;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.jobs-col-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--status);
+}
+
+.jobs-col-title {
+  font-weight: 620;
+  color: var(--ink-2);
+}
+
+.jobs-col-count {
+  margin-left: auto;
+  padding: 0 0.4rem;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.jobs-col-body {
+  display: grid;
+  gap: 0.6rem;
+}
+
+/* ---------- 队列卡片 ---------- */
+
+.job-card {
+  position: relative;
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.8rem 0.85rem 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  animation: jobs-card-in 300ms var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 28ms);
+  transition:
+    transform var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease);
+}
+
+.job-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.6rem;
+  bottom: 0.6rem;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--status);
+}
+
+.job-card:hover {
+  border-color: var(--line-2);
+  transform: translateY(-2px);
+}
+
+.job-card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-weight: 560;
+  line-height: 1.45;
+  color: var(--ink);
+  transition: color var(--dur-2) var(--ease);
+}
+
+.job-card-title:hover {
+  color: var(--accent-ink);
+}
+
+.job-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.7rem;
+  font-size: var(--text-sm);
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.job-card-history {
+  font-size: var(--text-sm);
+  color: var(--warn);
+}
+
+.job-card-error {
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--danger);
+}
+
+.job-card-error summary {
+  cursor: pointer;
+  color: var(--danger);
+}
+
+.job-card-error p {
+  margin-top: 0.35rem;
+  overflow-wrap: anywhere;
+}
+
+.job-card-progress {
+  height: 3px;
+}
+
+.job-card-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ---------- 空列与骨架 ---------- */
+
+.jobs-empty {
+  display: grid;
+  place-items: center;
+  min-height: 4.25rem;
+  padding: 0.75rem;
+  border: 1px dashed var(--line-2);
+  border-radius: var(--r-md);
+  color: var(--faint);
+  font-size: var(--text-sm);
+}
+
+.jobs-skeleton-card {
+  height: 5.25rem;
+  border-radius: var(--r-md);
+}
+
+/* ---------- 动效 ---------- */
+
+@keyframes jobs-col-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes jobs-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- 响应式：>=80rem 四列，48–80rem 2×2，<48rem 单列 ---------- */
+
+@media (max-width: 80rem) {
+  .jobs-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .jobs-board.is-focused {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 48rem) {
+  .jobs-board,
+  .jobs-board.is-focused {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .jobs-board.is-focused .jobs-col {
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jobs-col,
+  .job-card {
+    animation: none;
+    transition: none;
+  }
+
+  .jobs-stat,
+  .job-card-title {
+    transition: none;
+  }
+
+  .jobs-stat:hover,
+  .job-card:hover {
+    transform: none;
+  }
+}
