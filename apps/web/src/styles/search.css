@@ -164,7 +164,8 @@
 }
 
 .global-search-hit:hover,
-.global-search-hit:focus-visible {
+.global-search-hit:focus-visible,
+.global-search-hit[aria-selected="true"] {
   background: var(--accent-wash);
 }
 
@@ -203,24 +204,24 @@
   display: none;
 }
 
-/* 手机：顶栏只留图标，打开后是覆盖全屏的搜索 sheet。 */
+/* 手机搜索复用原生 dialog，背景隔离和滚动锁由 ModalSurface 管理。 */
+.modal-surface.is-search {
+  width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+}
 .global-search-sheet {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
+  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  padding: calc(0.6rem + env(safe-area-inset-top)) 0.9rem 1rem;
+  padding: calc(0.6rem + env(safe-area-inset-top)) 0.9rem calc(1rem + env(safe-area-inset-bottom));
   background: var(--bg);
-  animation: search-sheet-in var(--dur-2) var(--ease) both;
-}
-
-@keyframes search-sheet-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
 }
 
 .global-search-sheet-head {
@@ -229,23 +230,36 @@
   gap: 0.5rem;
   padding-bottom: 0.5rem;
   border-bottom: 1px solid var(--line);
+  flex: none;
 }
 
 .global-search-sheet-head .global-search-field {
   width: 100%;
   min-height: 2.75rem;
   background: var(--surface);
+  min-width: 0;
+  flex: 1;
 }
+.global-search-sheet-head > button { flex: none; }
+.global-search-sheet .global-search-field input { font-size: 1rem; }
 
 .global-search-sheet .global-search-results {
+  flex: 1;
   min-height: 0;
   overflow: auto;
   padding-bottom: 2rem;
   overscroll-behavior: contain;
 }
+.global-search-sheet > .pagination { flex: none; margin: .25rem 0; gap: .5rem; }
+.global-search-sheet .global-search-hit { min-height: 2.75rem; }
+.global-search-empty.is-error p { margin-bottom: .75rem; }
 
 .global-search-sheet .global-search-head {
   padding-top: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .global-search-panel { animation: none; }
 }
 
 .global-search-sheet .global-search-text {

@@ -628,7 +628,7 @@ export interface SearchResult {
   limit: number;
 }
 
-export function searchTranscripts(query: string, limit = 30, offset = 0) {
+export function searchTranscripts(query: string, limit = 30, offset = 0, signal?: AbortSignal) {
   const params = new URLSearchParams({ q: query, limit: String(limit), offset: String(offset) });
-  return requestData<SearchResult>(`/api/v1/search?${params.toString()}`);
+  return requestData<SearchResult>(`/api/v1/search?${params.toString()}`, { signal });
 }

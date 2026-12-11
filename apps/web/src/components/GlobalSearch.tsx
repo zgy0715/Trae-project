@@ -1,19 +1,21 @@
 import {
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
-import { createPortal } from "react-dom";
-
-import { searchTranscripts, type SearchHit, type SearchResult } from "../api";
+import { type SearchHit, type SearchResult } from "../api";
 import { useMediaQuery } from "../lib/use-media-query";
-import { errorMessage, formatClock, partLabel } from "../lib/format";
+import { formatClock, partLabel } from "../lib/format";
 import { navigate } from "../router";
 import { CloseIcon, SearchIcon } from "./icons";
 import { Pagination } from "./Pagination";
+import { ModalSurface } from "./ModalSurface";
+import { useTranscriptSearch } from "../lib/use-transcript-search";
+import { searchKeyAction } from "../lib/search-navigation";
 
 function highlight(text: string, rawQuery: string): ReactNode[] {
   const needle = rawQuery.trim();
@@ -55,28 +57,34 @@ interface ResultsProps {
   error: string | null;
   groups: Group[];
   onPick: (hit: SearchHit) => void;
+  onRetry: () => void;
+  resultsId: string;
+  activeId: string | null;
 }
 
-function Results({ query, result, loading, error, groups, onPick }: ResultsProps) {
+function Results({ query, result, loading, error, groups, onPick, onRetry, resultsId, activeId }: ResultsProps) {
   const clean = query.trim();
   return (
-    <div className="global-search-results">
+    <div className="global-search-results" aria-busy={loading}>
       <div className="global-search-head">
         <span>字幕搜索</span>
-        {result && clean && <span>{result.total} 处命中</span>}
+        {result && clean && !loading && !error && <span role="status">{result.total} 处命中</span>}
       </div>
-      {loading && <p className="global-search-empty">正在搜索…</p>}
-      {!loading && error && <p className="global-search-empty is-error">{error}</p>}
+      {loading && <p className="global-search-empty" role="status">正在搜索…</p>}
+      {!loading && error && <div className="global-search-empty is-error" role="alert">
+        <p>{error}</p><button type="button" className="btn btn-ghost btn-sm" onClick={onRetry}>重试搜索</button>
+      </div>}
       {!loading && !error && !clean && (
         <p className="global-search-empty">输入关键词，搜索所有已保存的字幕原文。</p>
       )}
       {!loading && !error && clean && groups.length === 0 && (
-        <p className="global-search-empty">没有找到这句字幕，换一种说法试试。</p>
+        <p className="global-search-empty" role="status">没有找到这句字幕，换一种说法试试。</p>
       )}
+      <div id={resultsId} role="listbox" aria-label="字幕搜索结果">
       {!loading &&
         !error &&
         groups.map((group) => (
-          <section className="global-search-group" key={group.videoId}>
+          <section className="global-search-group" key={group.videoId} role="group" aria-label={`${group.title} · ${partLabel(group.partNumber)}`}>
             <div className="global-search-group-head">
               <strong>{group.title}</strong>
               <span>{partLabel(group.partNumber)}</span>
@@ -85,6 +93,9 @@ function Results({ query, result, loading, error, groups, onPick }: ResultsProps
               <button
                 type="button"
                 className="global-search-hit"
+                id={`${resultsId}-${hit.segment_id}`}
+                role="option"
+                aria-selected={activeId === hit.segment_id}
                 key={hit.segment_id}
                 onClick={() => onPick(hit)}
               >
@@ -98,7 +109,8 @@ function Results({ query, result, loading, error, groups, onPick }: ResultsProps
             ))}
           </section>
         ))}
-      <p className="global-search-foot">Enter 打开第一条 · Esc 关闭</p>
+      </div>
+      <p className="global-search-foot">↑ ↓ 选择 · Enter 打开 · Esc 关闭</p>
     </div>
   );
 }
@@ -108,28 +120,29 @@ export function GlobalSearch() {
   const compact = useMediaQuery("(max-width: 767px)");
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [result, setResult] = useState<SearchResult | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [offset, setOffset] = useState(0);
+  const search = useTranscriptSearch(open, query);
+  const { result, loading, error, offset } = search;
+  const [selection, setSelection] = useState<{ query: string; offset: number; id: string } | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const sheetRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const sheetInputRef = useRef<HTMLInputElement | null>(null);
-  const requestSeq = useRef(0);
+  const composing = useRef(false);
+  const id = useId();
+  const resultsId = `${id}-results`;
 
   useEffect(() => {
-    if (!open) {
+    if (!open || compact) {
       return;
     }
     const closeOnOutside = (event: PointerEvent) => {
       const target = event.target as Node;
-      if (!rootRef.current?.contains(target) && !sheetRef.current?.contains(target)) {
+      if (!rootRef.current?.contains(target)) {
         setOpen(false);
       }
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (searchKeyAction({ key: event.key, keyCode: event.keyCode,
+        isComposing: event.isComposing || composing.current }, 0, -1, false).type === "close") {
         setOpen(false);
       }
     };
@@ -139,18 +152,21 @@ export function GlobalSearch() {
       document.removeEventListener("pointerdown", closeOnOutside);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [open]);
+  }, [open, compact]);
 
   useEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && !event.isComposing && !event.defaultPrevented) {
+        const dialogs = Array.from(document.querySelectorAll("dialog[open]"));
+        if (dialogs.some((dialog) => !dialog.contains(sheetInputRef.current))) return;
         event.preventDefault();
         setOpen(true);
+        (compact ? sheetInputRef : inputRef).current?.focus();
       }
     };
     window.addEventListener("keydown", onShortcut);
     return () => window.removeEventListener("keydown", onShortcut);
-  }, []);
+  }, [compact]);
 
   useEffect(() => {
     if (!open) {
@@ -161,42 +177,6 @@ export function GlobalSearch() {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [open, compact]);
-
-  useEffect(() => {
-    setOffset(0);
-  }, [query]);
-
-  useEffect(() => {
-    const clean = query.trim();
-    const seq = ++requestSeq.current;
-    if (!open || !clean) {
-      setResult(null);
-      setError(null);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    const timer = window.setTimeout(() => {
-      searchTranscripts(clean, 30, offset)
-        .then((data) => {
-          if (seq !== requestSeq.current) {
-            return;
-          }
-          setResult(data);
-          setLoading(false);
-        })
-        .catch((caught) => {
-          if (seq !== requestSeq.current) {
-            return;
-          }
-          setResult(null);
-          setError(errorMessage(caught));
-          setLoading(false);
-        });
-    }, 220);
-    return () => { window.clearTimeout(timer); requestSeq.current += 1; };
-  }, [query, open, offset]);
 
   const groups = useMemo(() => {
     const map = new Map<string, Group>();
@@ -219,21 +199,46 @@ export function GlobalSearch() {
   const pick = (hit: SearchHit) => {
     const clean = query.trim();
     setOpen(false);
+    setSelection(null);
     setQuery("");
     navigate(
       `/videos/${hit.video_id}/transcript?q=${encodeURIComponent(clean)}&t=${hit.start_seconds}`,
     );
   };
 
+  const orderedHits = groups.flatMap((group) => group.hits);
+  const activeIndex = selection?.query === query.trim() && selection.offset === offset
+    ? orderedHits.findIndex((hit) => hit.segment_id === selection.id) : -1;
+  const activeId = !loading && !error && activeIndex >= 0 ? orderedHits[activeIndex]?.segment_id ?? null : null;
+  useEffect(() => {
+    if (activeId) document.getElementById(`${resultsId}-${activeId}`)?.scrollIntoView({ block: "nearest" });
+  }, [activeId, resultsId]);
+  const closeSearch = () => {
+    if (!composing.current) { setOpen(false); setSelection(null); }
+  };
   const onInputKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Escape") {
-      setOpen(false);
-      return;
+    const action = searchKeyAction({ key: event.key, keyCode: event.nativeEvent.keyCode,
+      isComposing: event.nativeEvent.isComposing || composing.current,
+      ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey },
+      orderedHits.length, activeIndex, !loading && !error && result?.query === query.trim());
+    if (action.type === "none") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (action.type === "close") closeSearch();
+    if (action.type === "select") {
+      setSelection({ query: query.trim(), offset, id: orderedHits[action.index]!.segment_id });
     }
-    if (event.key === "Enter" && !loading && result?.query === query.trim() && result.items[0]) {
-      event.preventDefault();
-      pick(result.items[0]);
-    }
+    if (action.type === "open") pick(orderedHits[action.index]!);
+  };
+  const changeQuery = (value: string) => { setQuery(value); setSelection(null); };
+  const inputAttributes = {
+    role: "combobox" as const, "aria-autocomplete": "list" as const,
+    "aria-expanded": open, "aria-controls": open ? resultsId : undefined,
+    "aria-activedescendant": activeId ? `${resultsId}-${activeId}` : undefined,
+    maxLength: 200,
+    onCompositionStart: () => { composing.current = true; },
+    onCompositionEnd: () => { composing.current = false; },
+    onBlur: () => { composing.current = false; },
   };
 
   const results = (
@@ -244,8 +249,11 @@ export function GlobalSearch() {
       error={error}
       groups={groups}
       onPick={pick}
+      onRetry={search.reload}
+      resultsId={resultsId}
+      activeId={activeId}
     />
-    {result && <Pagination total={result.total} offset={offset} limit={30} busy={loading} onChange={setOffset} />}</>
+    {result && !error && <Pagination total={result.total} offset={offset} limit={30} busy={loading} onChange={(next) => { search.onPage(next); setSelection(null); }} />}</>
   );
 
   return (
@@ -255,13 +263,14 @@ export function GlobalSearch() {
           <SearchIcon />
           <span className="sr-only">搜索字幕</span>
           <input
+            {...inputAttributes}
             ref={inputRef}
             type="search"
             value={query}
             placeholder="搜索字幕原文…"
             autoComplete="off"
             onFocus={() => setOpen(true)}
-            onChange={(event) => setQuery(event.currentTarget.value)}
+            onChange={(event) => changeQuery(event.currentTarget.value)}
             onKeyDown={onInputKeyDown}
           />
           {query && (
@@ -270,7 +279,7 @@ export function GlobalSearch() {
               className="global-search-clear"
               aria-label="清空搜索"
               onClick={() => {
-                setQuery("");
+                changeQuery("");
                 inputRef.current?.focus();
               }}
             >
@@ -284,43 +293,39 @@ export function GlobalSearch() {
           type="button"
           className="global-search-trigger icon-btn"
           aria-label="搜索字幕"
-          onClick={() => setOpen(true)}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); setOpen(true); }}
         >
           <SearchIcon />
         </button>
       )}
       {open && !compact && <div className="global-search-panel">{results}</div>}
-      {open &&
-        compact &&
-        createPortal(
-          <div className="global-search-sheet" role="dialog" aria-label="字幕搜索" ref={sheetRef}>
+      {compact && <ModalSurface open={open} labelledBy={`${id}-heading`} onClose={closeSearch} className="is-search">
+          <div className="global-search-sheet">
+            <h2 id={`${id}-heading`} className="sr-only">字幕搜索</h2>
             <div className="global-search-sheet-head">
               <label className="global-search-field is-sheet">
                 <SearchIcon />
                 <span className="sr-only">搜索字幕</span>
                 <input
+                  {...inputAttributes}
                   ref={sheetInputRef}
                   type="search"
                   value={query}
                   placeholder="搜索字幕原文…"
                   autoComplete="off"
-                  onChange={(event) => setQuery(event.currentTarget.value)}
+                  onChange={(event) => changeQuery(event.currentTarget.value)}
                   onKeyDown={onInputKeyDown}
                 />
               </label>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label="关闭搜索"
-                onClick={() => setOpen(false)}
-              >
-                <CloseIcon />
-              </button>
+              {query && <button type="button" className="icon-btn" aria-label="清空搜索"
+                onClick={() => { changeQuery(""); sheetInputRef.current?.focus(); }}><CloseIcon /></button>}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={closeSearch}>取消</button>
             </div>
             {results}
-          </div>,
-          document.body,
-        )}
+          </div>
+        </ModalSurface>}
     </div>
   );
 }

@@ -7,10 +7,11 @@ interface Props {
   labelledBy: string;
   onClose: () => void;
   drawer?: boolean;
+  className?: string;
   children: ReactNode;
 }
 
-export function ModalSurface({ open, labelledBy, onClose, drawer = false, children }: Props) {
+export function ModalSurface({ open, labelledBy, onClose, drawer = false, className = "", children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const outsidePress = useRef(false);
   useEffect(() => {
@@ -20,7 +21,7 @@ export function ModalSurface({ open, labelledBy, onClose, drawer = false, childr
   }, [open]);
   if (typeof document === "undefined") return null;
   return createPortal(<dialog ref={ref} aria-labelledby={labelledBy}
-    className={`modal-surface${drawer ? " is-drawer" : ""}`}
+    className={`modal-surface${drawer ? " is-drawer" : ""} ${className}`}
     onCancel={(event) => { event.preventDefault(); event.stopPropagation(); onClose(); }}
     onPointerDown={(event) => {
       const rect = event.currentTarget.getBoundingClientRect();
