@@ -161,6 +161,65 @@
   padding: 0.375rem;
 }
 
+.popnav-account {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.625rem 0.625rem;
+  margin-bottom: 0.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.popnav-account-main {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.popnav-account-main strong {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.popnav-account-main span {
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--faint);
+}
+
+.topbar-intro {
+  font-size: var(--text-sm);
+  color: var(--muted);
+  white-space: nowrap;
+  transition: color var(--dur-1) var(--ease);
+}
+
+.topbar-intro:hover {
+  color: var(--accent-ink);
+}
+
+.popnav-title,
+.popnav-body {
+  display: block;
+}
+
+.popnav-title {
+  font-size: var(--text-sm);
+  font-weight: 560;
+  color: var(--ink);
+}
+
+.popnav-body {
+  margin-top: 0.1rem;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--faint);
+}
+
 .popnav-title .icon {
   width: 0.9rem;
   height: 0.9rem;
@@ -171,7 +230,13 @@
 
 .popnav-panel button.popnav-item {
   width: 100%;
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--r-sm);
   text-align: left;
+}
+
+.popnav-panel button.popnav-item:hover {
+  background: var(--surface-2);
 }
 
 /* ---------- 内容区 ---------- */

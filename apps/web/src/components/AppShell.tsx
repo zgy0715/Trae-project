@@ -87,7 +87,6 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
   const key = routeKey(route);
   const overlayEvidence = useMediaQuery("(max-width: 1280px)");
   const overlayContext = useMediaQuery("(max-width: 1024px)");
-  const compact = useMediaQuery("(max-width: 767px)");
 
   useEffect(() => {
     const handleResize = () => setViewport(window.innerWidth);
@@ -132,7 +131,8 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
   const railExpanded = prefs.rail === "expanded";
   const railWidth = railExpanded ? RAIL_WIDTH_EXPANDED : RAIL_WIDTH_COLLAPSED;
   const contextVisible = provided.context && contextOpen;
-  const evidenceVisible = prefs.evidenceOpen;
+  // 证据栏只属于提供 PanelSlot 的页面：任务、设置等页面不能残留一块空栏。
+  const evidenceVisible = provided.evidence && prefs.evidenceOpen;
   const contextWidth = fitWidth(prefs.context, viewport, CONTEXT_RANGE, railWidth);
   const evidenceWidth = fitWidth(prefs.evidence, viewport, EVIDENCE_RANGE, railWidth);
 
@@ -235,18 +235,23 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
                 value={prefs.reading}
                 onChange={(reading) => update({ reading })}
               />
-              <button
-                type="button"
-                className={`icon-btn${evidenceVisible ? " is-on" : ""}`}
-                aria-pressed={evidenceVisible}
-                aria-label={evidenceVisible ? "收起证据栏" : "展开证据栏"}
-                title={evidenceVisible ? "收起证据栏" : "展开证据栏"}
-                onClick={() => (evidenceVisible ? closeEvidence() : openEvidence())}
-              >
-                <PanelIcon />
-              </button>
+              {provided.evidence && (
+                <button
+                  type="button"
+                  className={`icon-btn${evidenceVisible ? " is-on" : ""}`}
+                  aria-pressed={evidenceVisible}
+                  aria-label={evidenceVisible ? "收起证据栏" : "展开证据栏"}
+                  title={evidenceVisible ? "收起证据栏" : "展开证据栏"}
+                  onClick={() => (evidenceVisible ? closeEvidence() : openEvidence())}
+                >
+                  <PanelIcon />
+                </button>
+              )}
+              <Link className="topbar-intro" to="/?landing=1">
+                产品介绍
+              </Link>
               <span className="topbar-user">{user.username}</span>
-              {compact && <AccountMenu user={user} onLogout={onLogout} />}
+              <AccountMenu user={user} onLogout={onLogout} />
             </div>
           </div>
         </header>
@@ -297,11 +302,6 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
               <CloseIcon />
             </button>
           </div>
-          {!provided.evidence && (
-            <p className="inline-note">
-              本页还没有可展示的证据。点击回答里的引用或卡片证据时会出现在这里。
-            </p>
-          )}
         </aside>
 
         {showVeil && (

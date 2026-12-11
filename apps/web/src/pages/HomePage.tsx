@@ -413,9 +413,11 @@ export function HomePage() {
         </aside>
       </div>
 
-      <PanelSlot side="evidence">
-        {citation && <SourcePanel citation={citation} />}
-      </PanelSlot>
+      {citation && (
+        <PanelSlot side="evidence">
+          <SourcePanel citation={citation} />
+        </PanelSlot>
+      )}
     </div>
   );
 }

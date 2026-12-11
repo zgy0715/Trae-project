@@ -1,6 +1,12 @@
 /* 手机端收口：触控命中区、图谱可读性、整页滚动与筛选条提示。 */
 
 @media (max-width: 48rem) {
+  /* 顶栏留空间给图标与头像；介绍页入口仍可从账号菜单进入。 */
+  .topbar-intro,
+  .topbar-user {
+    display: none;
+  }
+
   .crumbs {
     min-width: 0;
     overflow: hidden;

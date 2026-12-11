@@ -1,4 +1,7 @@
+import { useEffect, useRef, useState } from "react";
+
 import type { WebUser } from "../api";
+import { formatDateTime } from "../lib/format";
 import { navigate } from "../router";
 import { HomeIcon, LogoutIcon, SettingsIcon } from "./icons";
 
@@ -9,32 +12,74 @@ interface AccountMenuProps {
 
 /** 账号菜单：rail 底部与移动端 topbar 共用同一份内容。 */
 export function AccountMenu({ user, onLogout }: AccountMenuProps) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const closeOnOutside = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", closeOnOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
+
   return (
-    <div className="popnav is-end">
+    <div className={`popnav is-end${open ? " is-open" : ""}`} ref={rootRef}>
       <button
         type="button"
         className="avatar-btn"
         aria-haspopup="true"
+        aria-expanded={open}
         aria-label="账号菜单"
+        onClick={() => setOpen((value) => !value)}
       >
         {user.username.slice(0, 1).toUpperCase()}
       </button>
       <div className="popnav-panel is-tight">
+        <div className="popnav-account">
+          <span className="avatar" aria-hidden="true">
+            {user.username.slice(0, 1).toUpperCase()}
+          </span>
+          <span className="popnav-account-main">
+            <strong>{user.username}</strong>
+            <span>本地账号 · 创建于 {formatDateTime(user.created_at)}</span>
+          </span>
+        </div>
         <button
           type="button"
           className="popnav-item"
-          onClick={() => navigate("/?landing=1")}
+          onClick={() => {
+            setOpen(false);
+            navigate("/?landing=1");
+          }}
         >
           <span className="popnav-title">
             <HomeIcon />
-            介绍页
+            产品介绍页
           </span>
           <span className="popnav-body">KnowFlow 是怎么工作的</span>
         </button>
         <button
           type="button"
           className="popnav-item"
-          onClick={() => navigate("/settings")}
+          onClick={() => {
+            setOpen(false);
+            navigate("/settings");
+          }}
         >
           <span className="popnav-title">
             <SettingsIcon />
@@ -42,7 +87,14 @@ export function AccountMenu({ user, onLogout }: AccountMenuProps) {
           </span>
           <span className="popnav-body">账号、扩展配对、服务状态</span>
         </button>
-        <button type="button" className="popnav-item" onClick={onLogout}>
+        <button
+          type="button"
+          className="popnav-item"
+          onClick={() => {
+            setOpen(false);
+            onLogout();
+          }}
+        >
           <span className="popnav-title">
             <LogoutIcon />
             退出登录

@@ -144,6 +144,22 @@
   padding-inline: var(--space-2);
 }
 
+/* rail 底部空间不足：账号菜单向上弹，避免被视口裁掉。 */
+.rail-account .popnav.is-end .popnav-panel {
+  top: auto;
+  right: auto;
+  bottom: calc(100% + 0.5rem);
+  left: 0;
+  transform: translate3d(0, 6px, 0) scale(0.98);
+  transform-origin: bottom left;
+}
+
+.rail-account .popnav.is-end:hover .popnav-panel,
+.rail-account .popnav.is-end:focus-within .popnav-panel,
+.rail-account .popnav.is-end.is-open .popnav-panel {
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
 /* ---------- topbar ---------- */
 
 .app-topbar {
