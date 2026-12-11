@@ -2,7 +2,7 @@
 
 ```text
 验收日期：2026-12-11
-Git commit / Tag：1bc3457（含落地页孤字修复）；真实设备验收尚未冻结
+Git commit / Tag：39b5c6a（体验收口最后一笔）；真实设备验收尚未冻结
 浏览器与扩展版本：真实 Edge（B 站登录态、扩展已配对，版本未记录）；
                   Web 视口另用 headless Edge（Chromium）390×844 与 360×800
 模型配置：deepseek-chat（provider=deepseek，server/.env）
@@ -50,6 +50,23 @@ seek：成功 4 / 20（章节 00:00、01:06；卡片 00:00、00:13），误差�
 - **环境异常**：测试中途出现一次 `GET /api/v1/auth/me net::ERR_CONNECTION_REFUSED`
   与 `[vite] server connection lost`；复查 8000/5173 均在监听、健康检查 200、页面正常。
   属瞬断，未复现，不计入通过或失败。
+
+## 体验收口（2026-12-11，任务 1–7）
+
+| 改动 | commit | 验证 |
+| --- | --- | --- |
+| 证据栏按页显隐、账号菜单向上弹并显示基本信息、常驻产品介绍入口 | `a75c711` | `/jobs` 无证据栏与顶栏按钮；回首页恢复；rail 面板 562–848（视口 900）；390 面板 132–372 不溢出 |
+| 解析队列流水线看板（Trae） | `3d49e27` | 四列计数与筛选、空列占位、390 单列无横向溢出 |
+| 顶栏搜索替代独立搜索页、字幕深链、router query 修复 | `c807f67` | 后端新增 4 个搜索测试；1440 搜索 3 命中跳转 00:10；390 sheet 输入聚焦、`scrollWidth=390`；`/search` 不再有独立页 |
+| 对话工作区双栏（Trae） | `c20e966` | 列表/聊天/composer；引用送全局证据栏；390 列表变抽屉 |
+| 路由 View Transition、控制台环境光、背景漂移 | `5d2d1af` | 1440 切页 `vt-running` 正确加/删；reduce 下 `ambient=none`、不启动 |
+| 对话无引用隐藏证据栏、移动端补「会话列表」入口 | `39b5c6a` | 无引用会话 `display:none`；有引用显示 7 条；390 抽屉 18–322、8 条会话 |
+
+自动化：后端 **162 passed**（含新增搜索 4 项）；`pnpm test` 126 passed；
+`pnpm typecheck`、`pnpm build` 通过。
+
+以上仍为 headless Edge 视口检查，未替代真实设备验收；搜索、账号、动效与
+Trae 的队列/对话改造尚未在真实 Edge 登录态下逐项复测。
 
 ## P0-QA 失败样本
 

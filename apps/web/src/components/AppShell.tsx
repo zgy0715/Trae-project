@@ -54,6 +54,9 @@ function routeLabel(route: Route): string {
       return "知识库工作区";
     case "cards":
       return "卡片库";
+    case "conversations":
+    case "conversation":
+      return "对话";
     case "jobs":
       return "解析队列";
     case "settings":
