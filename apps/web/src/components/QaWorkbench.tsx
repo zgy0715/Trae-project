@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import type { QaCitation, QaResponse, QaScope } from "@knowflow/contracts";
 
@@ -48,6 +48,7 @@ function QaSession({
   seedQuestion,
   seedNonce,
 }: QaWorkbenchProps) {
+  const inputId = useId();
   const [question, setQuestion] = useState("");
   const [threadId, setThreadId] = useState<string | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -236,11 +237,11 @@ function QaSession({
         {layout === "stacked" && showRail && rail}
 
         <form className="qa-form qa-composer" onSubmit={handleSubmit}>
-          <label className="sr-only" htmlFor="qa-input">
+          <label className="sr-only" htmlFor={inputId}>
             你的问题
           </label>
           <input
-            id="qa-input"
+            id={inputId}
             className="input"
             value={question}
             maxLength={500}
