@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -128,6 +129,16 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
 
   const openEvidence = useCallback(() => update({ evidenceOpen: true }), [update]);
   const closeEvidence = useCallback(() => update({ evidenceOpen: false }), [update]);
+
+  // 窄屏证据栏是整屏抽屉；切页时收起，避免上一页的展开状态盖住新页面。
+  const lastEvidenceRoute = useRef<string | null>(null);
+  useEffect(() => {
+    const changed = lastEvidenceRoute.current !== key;
+    lastEvidenceRoute.current = key;
+    if (changed && overlayEvidence && prefs.evidenceOpen) {
+      closeEvidence();
+    }
+  }, [key, overlayEvidence, prefs.evidenceOpen, closeEvidence]);
 
   const railExpanded = prefs.rail === "expanded";
   const railWidth = railExpanded ? RAIL_WIDTH_EXPANDED : RAIL_WIDTH_COLLAPSED;
