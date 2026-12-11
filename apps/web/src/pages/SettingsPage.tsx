@@ -8,6 +8,7 @@ import {
   fetchHealth,
   getCardEvidence,
   listExtensionTokens,
+  listHiddenCards,
   patchCard,
   revokeExtensionToken,
   type ExtensionTokenInfo,
@@ -38,10 +39,44 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
   const [copied, setCopied] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [hiddenCards, setHiddenCards] = useState<HiddenCardRef[]>(() => loadHiddenCards(user.id));
+  const [hiddenTotal, setHiddenTotal] = useState<number | null>(null);
+  const [hiddenBusy, setHiddenBusy] = useState(false);
+  const [hiddenError, setHiddenError] = useState<string | null>(null);
   const [restoringId, setRestoringId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const copiedTimer = useRef<number | null>(null);
+  const hiddenRequest = useRef(0);
+
+  const loadHidden = async (offset = 0) => {
+    const requestId = ++hiddenRequest.current;
+    setHiddenBusy(true);
+    setHiddenError(null);
+    try {
+      const data = await listHiddenCards(offset);
+      if (requestId !== hiddenRequest.current) {
+        return;
+      }
+      const items = data.items.map((item) => ({
+        cardId: item.card_id, videoId: item.video_id, title: item.title, hiddenAt: item.hidden_at,
+      }));
+      setHiddenCards((current) => offset === 0 ? items : [...current, ...items]);
+      setHiddenTotal(data.total);
+    } catch (caught) {
+      if (requestId === hiddenRequest.current) {
+        setHiddenError(`完整列表未能读取。${errorMessage(caught)}`);
+      }
+    } finally {
+      if (requestId === hiddenRequest.current) {
+        setHiddenBusy(false);
+      }
+    }
+  };
+
+  useEffect(() => {
+    void loadHidden();
+    return () => { hiddenRequest.current += 1; };
+  }, [user.id]);
 
   useEffect(() => {
     let active = true;
@@ -125,14 +160,16 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
     setNotice(null);
     try {
       const evidence = await getCardEvidence(ref.cardId);
-      await patchCard(ref.cardId, { status: "suggested" });
+      await patchCard(ref.cardId, { status: "published" });
       forgetHiddenCard(user.id, ref.cardId);
-      setHiddenCards(loadHiddenCards(user.id));
+      setHiddenCards((current) => current.filter((item) => item.cardId !== ref.cardId));
+      setHiddenTotal((total) => total === null ? null : Math.max(0, total - 1));
       setNotice(`已恢复「${evidence.card.user_title ?? evidence.card.title}」到所属视频。`);
     } catch (caught) {
       if (caught instanceof ApiRequestError && caught.status === 404) {
         forgetHiddenCard(user.id, ref.cardId);
-        setHiddenCards(loadHiddenCards(user.id));
+        setHiddenCards((current) => current.filter((item) => item.cardId !== ref.cardId));
+        setHiddenTotal((total) => total === null ? null : Math.max(0, total - 1));
         setError("这张卡片已不存在，已从隐藏列表移除。");
       } else {
         setError(errorMessage(caught));
@@ -317,7 +354,14 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
             </div>
           </header>
           <div className="setting-body">
-            {hiddenCards.length === 0 ? (
+            <ErrorBar message={hiddenError} onDismiss={() => setHiddenError(null)} />
+            {hiddenError && (
+              <button type="button" className="btn btn-ghost btn-sm" disabled={hiddenBusy}
+                onClick={() => void loadHidden()}>重新读取</button>
+            )}
+            {hiddenBusy && hiddenCards.length === 0 ? (
+              <p className="muted">正在读取隐藏的卡片…</p>
+            ) : hiddenCards.length === 0 && !hiddenError ? (
               <p className="muted">没有隐藏的卡片。</p>
             ) : (
               hiddenCards.map((ref) => (
@@ -330,12 +374,18 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
                     type="button"
                     className="btn btn-ghost btn-sm"
                     onClick={() => void restoreCard(ref)}
-                    disabled={restoringId === ref.cardId}
+                    disabled={restoringId !== null || hiddenBusy}
                   >
                     {restoringId === ref.cardId ? "恢复中" : "恢复显示"}
                   </button>
                 </div>
               ))
+            )}
+            {hiddenTotal !== null && hiddenCards.length < hiddenTotal && (
+              <button type="button" className="btn btn-ghost btn-sm" disabled={hiddenBusy || restoringId !== null}
+                onClick={() => void loadHidden(hiddenCards.length)}>
+                {hiddenBusy ? "正在读取…" : "显示更多隐藏卡片"}
+              </button>
             )}
           </div>
         </section>

@@ -26,6 +26,7 @@ from ..models import (
     utcnow,
 )
 from .analysis_service import iso_utc
+from .personal_cards import visible_cards
 from .knowledge import (
     build_concepts,
     kb_videos,
@@ -133,17 +134,8 @@ def build_export(
             else None,
         }
 
-        cards = list(
-            db.scalars(
-                select(KnowledgeCard)
-                .where(
-                    KnowledgeCard.analysis_id == analysis.id,
-                    KnowledgeCard.owner_id == owner_id,
-                    KnowledgeCard.status != "hidden",
-                )
-                .order_by(KnowledgeCard.card_index.asc())
-            ).all()
-        )
+        video_obj = video_rows.get(video["id"])
+        cards = visible_cards(db, video_obj) if video_obj is not None else []
 
         for card in cards:
             try:
@@ -157,7 +149,11 @@ def build_export(
                     TranscriptSegment,
                     TranscriptSegment.id == CardEvidence.segment_id,
                 )
-                .where(CardEvidence.card_id == card.id)
+                .where(
+                    CardEvidence.card_id == card.id,
+                    CardEvidence.owner_id == owner_id,
+                    TranscriptSegment.owner_id == owner_id,
+                )
                 .order_by(TranscriptSegment.segment_index.asc())
             ).all()
 
@@ -173,6 +169,8 @@ def build_export(
                         "text": segment.normalized_text,
                         "video_title": video_obj.title if video_obj else "Unknown",
                         "original_url": video_obj.original_url if video_obj else "",
+                        "track_id": segment.track_id,
+                        "source_type": track.source_type if track else None,
                     }
                 )
 
@@ -184,6 +182,12 @@ def build_export(
                     "explanation": card.explanation,
                     "key_points": key_points,
                     "starred": card.starred,
+                    "user_title": card.user_title,
+                    "user_explanation": card.user_explanation,
+                    "user_note": card.user_note,
+                    "video_id": card.video_id,
+                    "analysis_id": card.analysis_id,
+                    "previous_analysis": card.analysis_id != analysis.id,
                     "evidence": segments,
                 }
             )
@@ -335,18 +339,21 @@ def render_markdown(kb: KnowledgeBase, data: dict[str, Any]) -> str:
     for card in data["cards"]:
         lines.extend(
             [
-                f"### {card['title']}",
+                f"### {card['user_title'] if card['user_title'] is not None else card['title']}",
                 "",
                 f"**类型：** {card['type']}  **星标：** {'是' if card['starred'] else '否'}",
                 "",
-                f"{card['explanation']}",
+                card["user_explanation"] if card["user_explanation"] is not None else card["explanation"],
                 "",
                 "**关键词：** " + ", ".join(card["key_points"]) if card["key_points"] else "",
                 "",
-                "#### 证据",
-                "",
             ]
         )
+        if card["previous_analysis"]:
+            lines.extend(["此前保存的整理，保留原字幕证据。", ""])
+        if card["user_note"]:
+            lines.extend(["**我的笔记：**", "", card["user_note"], ""])
+        lines.extend(["#### 证据", ""])
         for seg in card["evidence"]:
             lines.extend(
                 [

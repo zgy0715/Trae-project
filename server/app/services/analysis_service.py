@@ -41,6 +41,7 @@ from .evidence import (
     validate_analysis,
 )
 from .llm import LlmClient, LlmError, build_llm_client
+from .personal_cards import visible_cards
 
 logger = logging.getLogger("knowflow.analysis")
 
@@ -568,17 +569,29 @@ def cards_with_evidence(
     cards = list(
         db.scalars(query.order_by(KnowledgeCard.card_index.asc())).all()
     )
+    return serialize_cards(db, cards)
+
+
+def serialize_cards(db: Session, cards: list[KnowledgeCard]) -> list[dict[str, Any]]:
     if not cards:
         return []
     rows = db.execute(
-        select(CardEvidence.card_id, TranscriptSegment)
+        select(CardEvidence, TranscriptSegment, SubtitleTrack)
         .join(TranscriptSegment, TranscriptSegment.id == CardEvidence.segment_id)
-        .where(CardEvidence.card_id.in_([card.id for card in cards]))
+        .join(SubtitleTrack, SubtitleTrack.id == TranscriptSegment.track_id)
+        .where(
+            CardEvidence.card_id.in_([card.id for card in cards]),
+            CardEvidence.owner_id == TranscriptSegment.owner_id,
+            SubtitleTrack.owner_id == TranscriptSegment.owner_id,
+        )
         .order_by(TranscriptSegment.segment_index.asc())
     ).all()
     grouped: dict[str, list[TranscriptSegment]] = {}
-    for card_id, segment in rows:
-        grouped.setdefault(card_id, []).append(segment)
+    by_id = {card.id: card for card in cards}
+    for evidence, segment, track in rows:
+        card = by_id[evidence.card_id]
+        if segment.owner_id == card.owner_id and track.video_id == card.video_id:
+            grouped.setdefault(card.id, []).append(segment)
     return [card_out(card, grouped.get(card.id, [])) for card in cards]
 
 
@@ -618,6 +631,10 @@ def video_brief(video: Video) -> dict[str, Any]:
 
 def learning_out(db: Session, video: Video) -> dict[str, Any]:
     analysis = published_analysis(db, video.id, video.owner_id)
+    saved = [
+        {**card, "previous_analysis": True}
+        for card in serialize_cards(db, visible_cards(db, video, previous_only=True))
+    ]
     if analysis is None:
         return {
             "video": video_brief(video),
@@ -625,6 +642,7 @@ def learning_out(db: Session, video: Video) -> dict[str, Any]:
             "quick_summary": None,
             "detailed_summary": {"overview": "", "chapters": []},
             "cards": [],
+            "saved_cards": saved,
             "warnings": [],
         }
     try:
@@ -651,6 +669,7 @@ def learning_out(db: Session, video: Video) -> dict[str, Any]:
         "detailed_summary": summary.get("detailed")
         or {"overview": "", "chapters": []},
         "cards": cards_with_evidence(db, analysis.id),
+        "saved_cards": saved,
         "warnings": warnings,
     }
 

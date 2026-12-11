@@ -84,7 +84,7 @@ export function CardsPage() {
         parsed.map((item) =>
           getLearning(item.id)
             .then((learning) =>
-              learning.cards.map((card) => ({ card, video: learning.video })),
+              [...learning.cards, ...(learning.saved_cards ?? [])].map((card) => ({ card, video: learning.video })),
             )
             .catch(() => [] as CardRow[]),
         ),
@@ -284,6 +284,8 @@ export function CardsPage() {
 
         <h3 className="note-title">{row.card.user_title ?? row.card.title}</h3>
         <p className="note-text">{row.card.user_explanation ?? row.card.explanation}</p>
+        {row.card.user_note && <p className="card-note">我的笔记：{row.card.user_note}</p>}
+        {row.card.previous_analysis && <p className="inline-note">之前保存的整理 · 原字幕证据保留</p>}
 
         <footer className="note-foot">
           {first && (

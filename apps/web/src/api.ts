@@ -322,6 +322,20 @@ export function getCardEvidence(cardId: string) {
   );
 }
 
+export interface HiddenCardItem {
+  card_id: string;
+  video_id: string;
+  title: string;
+  video_title: string;
+  hidden_at: string;
+}
+
+export function listHiddenCards(offset = 0) {
+  return requestData<{ items: HiddenCardItem[]; total: number; limit: number; offset: number }>(
+    `/api/v1/cards/hidden?limit=20&offset=${offset}`,
+  );
+}
+
 export function listKnowledgeBases(
   videoId?: string,
   status: "active" | "archived" | "all" = "active",

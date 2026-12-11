@@ -135,7 +135,8 @@ function download(filename: string, content: string, type: string): void {
 }
 
 function toMarkdown(learning: LearningResult): string {
-  const { video, quick_summary: quick, detailed_summary: detailed, cards } = learning;
+  const { video, quick_summary: quick, detailed_summary: detailed } = learning;
+  const cards = [...learning.cards, ...(learning.saved_cards ?? [])];
   const lines: string[] = [`# ${video.title}`, ""];
   lines.push(`- 原始视频：${video.original_url}`);
   lines.push(`- 分 P：${partLabel(video.part_number)}`);
@@ -588,6 +589,9 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
             cards: previous.cards.map((card) =>
               card.id === cardId ? { ...card, ...patch } : card,
             ),
+            saved_cards: previous.saved_cards?.map((card) =>
+              card.id === cardId ? { ...card, ...patch } : card,
+            ),
           }
         : previous,
     );
@@ -610,7 +614,11 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
     setDrawerCard(null);
     setLearning((previous) =>
       previous
-        ? { ...previous, cards: previous.cards.filter((item) => item.id !== card.id) }
+        ? {
+            ...previous,
+            cards: previous.cards.filter((item) => item.id !== card.id),
+            saved_cards: previous.saved_cards?.filter((item) => item.id !== card.id),
+          }
         : previous,
     );
     rememberHiddenCard(ownerId, { cardId: card.id, videoId, title: card.user_title ?? card.title });
@@ -699,14 +707,14 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
     if (!Number.isFinite(seconds)) {
       return;
     }
-    let target = learning.cards.find((card) =>
+    let target = [...learning.cards, ...(learning.saved_cards ?? [])].find((card) =>
       card.evidence.some(
         (item) => seconds >= item.start_seconds - 0.5 && seconds <= item.end_seconds + 0.5,
       ),
     );
     if (!target) {
       let best: { card: LearningCard; distance: number } | null = null;
-      for (const card of learning.cards) {
+      for (const card of [...learning.cards, ...(learning.saved_cards ?? [])]) {
         for (const item of card.evidence) {
           const distance = Math.abs(item.start_seconds - seconds);
           if (!best || distance < best.distance) {
@@ -1169,6 +1177,25 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
                   ))}
                 </ul>
               </details>
+            )}
+
+            {(learning.saved_cards?.length ?? 0) > 0 && (
+              <section className="block" id="saved-cards">
+                <div className="block-head">
+                  <h2 className="h2">之前保存的整理</h2>
+                  <span className="block-count">{learning.saved_cards?.length} 张</span>
+                </div>
+                <p className="inline-note">
+                  重新整理后，你的收藏、改写和笔记仍保留在这里，每张卡片都能查看原来的字幕。
+                </p>
+                <div className="cards">
+                  {learning.saved_cards?.map((card) => (
+                    <CardNote key={card.id} card={card} videoUrl={learning.video.original_url}
+                      videoTitle={learning.video.title} onStar={(item) => void toggleStar(item)}
+                      onHide={(item) => void hideCard(item)} onEdit={openEdit} onEvidence={openDrawer} />
+                  ))}
+                </div>
+              </section>
             )}
 
             <section className="block" id="qa">

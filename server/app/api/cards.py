@@ -19,6 +19,7 @@ from ..services.analysis_service import (
     card_out,
     video_brief,
 )
+from ..services.personal_cards import hidden_cards
 
 router = APIRouter(tags=["cards"])
 
@@ -27,10 +28,24 @@ class CardPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     user_title: str | None = Field(default=None, max_length=200)
-    user_explanation: str | None = None
-    user_note: str | None = None
+    user_explanation: str | None = Field(default=None, max_length=20_000)
+    user_note: str | None = Field(default=None, max_length=20_000)
     starred: bool | None = None
     status: Literal["suggested", "published", "hidden"] | None = None
+
+
+@router.get("/cards/hidden")
+def list_hidden_cards(
+    request: Request,
+    limit: int = 20,
+    offset: int = 0,
+    context: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db_session),
+) -> dict:
+    return envelope(
+        hidden_cards(db, context.user.id, limit=max(1, min(limit, 100)), offset=max(0, offset)),
+        request,
+    )
 
 
 @router.patch("/cards/{card_id}")
@@ -44,6 +59,8 @@ def patch_card(
     fields = payload.model_fields_set
     if not fields:
         raise ApiError(400, "INVALID_CARD_PATCH", "至少提供一个可修改字段。")
+    if any(field in fields and getattr(payload, field) is None for field in ("starred", "status")):
+        raise ApiError(422, "INVALID_CARD_PATCH", "收藏与隐藏状态不能为空。")
 
     card = get_owned_or_404(
         db, KnowledgeCard, context.user.id, card_id, message="卡片不存在。"

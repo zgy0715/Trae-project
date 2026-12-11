@@ -155,6 +155,7 @@ export interface LearningCard {
   user_title: string | null;
   user_explanation: string | null;
   user_note: string | null;
+  previous_analysis?: boolean;
   evidence: EvidenceSegment[];
 }
 
@@ -182,6 +183,8 @@ export interface LearningResult {
   quick_summary: QuickSummary | null;
   detailed_summary: DetailedSummary;
   cards: LearningCard[];
+  /** 之前分析中用户收藏、改写或写过笔记的卡片，证据仍指向原字幕。 */
+  saved_cards?: LearningCard[];
   warnings: string[];
 }
 
