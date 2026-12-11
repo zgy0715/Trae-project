@@ -18,7 +18,10 @@ import { downloadCardImage, type CardImageInput } from "../lib/card-image";
 import { errorMessage, formatRange, originalUrlAt, partLabel } from "../lib/format";
 import { Link } from "../router";
 
-const GROUP_LIMIT = 8;
+// 首屏只渲染前 3 组、每组最多 6 张，把初始 DOM 压在 20 张卡片以内；
+// 剩余视频组用「加载更多」逐批展开，避免一次渲染整库卡片。
+const INITIAL_GROUPS = 3;
+const GROUP_LIMIT = 6;
 
 const TYPE_LABELS: Record<LearningCard["type"], string> = {
   fact: "事实",
@@ -60,6 +63,7 @@ export function CardsPage() {
   const [selectedVideo, setSelectedVideo] = useState<string>("all");
   const [starredOnly, setStarredOnly] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+  const [visibleGroups, setVisibleGroups] = useState(INITIAL_GROUPS);
   const [drawerCard, setDrawerCard] = useState<LearningCard | null>(null);
   const [drawerVideo, setDrawerVideo] = useState<LearningVideo | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -95,6 +99,11 @@ export function CardsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // 换筛选条件后回到第一屏，避免「加载更多」的旧状态把首屏重新撑大。
+  useEffect(() => {
+    setVisibleGroups(INITIAL_GROUPS);
+  }, [query, selectedVideo, starredOnly]);
 
   const toggleStar = async (row: CardRow) => {
     const next = !row.card.starred;
@@ -417,7 +426,7 @@ export function CardsPage() {
         </div>
       )}
 
-      {groups.map((group) => {
+      {groups.slice(0, visibleGroups).map((group) => {
         const filteredToOne = selectedVideo === group.videoId;
         const expanded = filteredToOne || expandedGroups.has(group.videoId);
         const shown = expanded ? group.cards : group.cards.slice(0, GROUP_LIMIT);
@@ -456,6 +465,20 @@ export function CardsPage() {
           </section>
         );
       })}
+
+      {groups.length > visibleGroups && (
+        <div className="card-groups-more">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() =>
+              setVisibleGroups((count) => Math.min(groups.length, count + INITIAL_GROUPS))
+            }
+          >
+            加载更多视频（还有 {groups.length - visibleGroups} 组）
+          </button>
+        </div>
+      )}
 
       <EvidenceDrawer
         card={drawerCard}

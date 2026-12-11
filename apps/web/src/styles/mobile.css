@@ -20,6 +20,32 @@
     min-height: 40px;
   }
 
+  /* 触控命中区统一 ≥40px；时间戳与计数类小字不低于 12px。 */
+  .btn-sm,
+  .transcript-row,
+  .timeline-seg,
+  .evidence-chip,
+  .evidence-turn-tab,
+  .hit-open,
+  .card-group-link {
+    min-height: 40px;
+  }
+
+  .card-group-link,
+  .hit-open {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .media-duration,
+  .transcript-cardcount,
+  .evidence-id,
+  .evidence-origin,
+  .qa-turn-index,
+  .evidence-rail-note {
+    font-size: 12px;
+  }
+
   /* 手机上筛选条改为换行，避免右边切掉半个字。 */
   .filter-bar .segmented {
     flex-wrap: wrap;

@@ -48,9 +48,12 @@
   --danger: #c0392b;
   --danger-wash: rgba(192, 57, 43, 0.09);
 
-  /* ---------- 字体：标题衬线，正文无衬线，数据等宽 ---------- */
-  --font-display: Georgia, "Songti SC", "Source Han Serif SC", "Noto Serif SC", SimSun,
-    "Times New Roman", serif;
+  /* ---------- 字体：拉丁标题衬线，中文标题无衬线，正文无衬线，数据等宽 ----------
+     Windows 上没有 Source Han / Noto Serif 时会回落到 SimSun（宋体），
+     大标题呈现强烈的 Word 观感；这里让中文落到系统无衬线字体，
+     拉丁字符仍由 Georgia 承担，避免整站标题变成纯无衬线。 */
+  --font-display: Georgia, "Times New Roman", "Microsoft YaHei UI", "Microsoft YaHei",
+    "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Source Han Sans SC", sans-serif;
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei",
     system-ui, sans-serif;
@@ -64,12 +67,14 @@
   --text-body: 0.9375rem;
   --text-sm: 0.8125rem;
 
-  --track-display: -0.04em;
-  --track-heading: -0.02em;
+  /* 负字距只保留两档：大标题 -0.02em，常规标题 -0.01em。
+     CJK 字面宽，过紧的负字距会让中文标题挤在一起。 */
+  --track-display: -0.02em;
+  --track-heading: -0.01em;
   /* 控制台页面实际使用的别名：此前未定义，标题衬线与字距一直没有生效。 */
   --font-serif: var(--font-display);
-  --track-head: -0.01em;
-  --track-tight: -0.03em;
+  --track-head: var(--track-heading);
+  --track-tight: var(--track-display);
 
   /* ---------- 间距刻度：4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 ---------- */
   --space-1: 0.25rem;

@@ -350,7 +350,7 @@ body.is-resizing {
 .brand-name {
   font-size: var(--text-body);
   font-weight: 600;
-  letter-spacing: -0.015em;
+  letter-spacing: var(--track-heading);
   color: var(--ink);
 }
 
