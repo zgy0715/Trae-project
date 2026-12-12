@@ -355,11 +355,11 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
         </div>
         <div className="metric">
           <span className="metric-value">{kb.concepts.length}</span>
-          <span className="metric-label">概念</span>
+          <span className="metric-label">主题</span>
         </div>
         <div className="metric is-accent">
           <span className="metric-value">{crossConcepts}</span>
-          <span className="metric-label">跨视频概念</span>
+          <span className="metric-label">跨视频主题</span>
         </div>
       </div>
 
@@ -450,11 +450,11 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
 
       <section className="block" id="kb-concepts">
         <div className="block-head">
-          <h2 className="h2">概念</h2>
+          <h2 className="h2">主题</h2>
           <span className="block-count">{kb.concepts.length} 个</span>
         </div>
         {kb.concepts.length === 0 ? (
-          <p className="muted">视频有已发布的解析结果后，这里会出现跨视频概念。</p>
+          <p className="muted">视频有已发布的解析结果后，这里会出现跨视频主题。</p>
         ) : (
           <div className="concepts">
             {kb.concepts.map((concept) => (
@@ -475,8 +475,8 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
           scope={{ type: "kb", ids: [kb.id] }}
           title="问这个知识库"
           examples={[
-            "这个知识库里最核心的几个概念是什么？",
-            "哪些概念在多个视频里都出现过？",
+            "这个知识库里最核心的几个主题是什么？",
+            "哪些主题在多个视频里都出现过？",
             "有没有互相矛盾的说法？",
           ]}
         />
@@ -551,7 +551,7 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
       >
         <div className="stack">
           <p className="muted">
-            导出将下载当前知识库的完整数据，包括视频、卡片、证据和概念关系。
+            导出将下载当前知识库的完整数据，包括视频、卡片、证据和主题关系。
           </p>
           <p className="muted">
             文件将保存为 <strong>{exportConfirm === "json" ? "JSON" : "Markdown"}</strong> 格式。

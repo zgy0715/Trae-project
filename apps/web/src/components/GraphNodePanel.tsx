@@ -9,7 +9,7 @@ import { Link } from "../router";
 
 const CARD_TYPE_LABELS: Record<LearningCard["type"], string> = {
   fact: "事实",
-  concept: "概念",
+  concept: "主题",
   method: "方法",
   pitfall: "易错",
   highlight: "亮点",
@@ -20,7 +20,7 @@ const CARD_TYPE_LABELS: Record<LearningCard["type"], string> = {
 
 const NODE_TYPE_LABELS: Record<GraphNode["type"], string> = {
   video: "视频",
-  concept: "概念",
+  concept: "主题",
   card: "要点卡片",
 };
 

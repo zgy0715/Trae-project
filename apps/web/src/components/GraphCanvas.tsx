@@ -27,7 +27,7 @@ const DIMENSIONS: Record<GraphNode["type"], { w: number; h: number }> = {
 
 const TYPE_LABEL: Record<GraphNode["type"], string> = {
   video: "视频",
-  concept: "概念",
+  concept: "主题",
   card: "要点",
 };
 
@@ -165,7 +165,7 @@ function layout(data: GraphResult, width: number): {
   });
   const conceptPlaced = place(orderedConcepts, "concept", top, width);
   if (concepts.length > 0) {
-    bands.push({ type: "concept", label: "概念", top, height: conceptPlaced.height });
+    bands.push({ type: "concept", label: "主题", top, height: conceptPlaced.height });
     top += conceptPlaced.height + BAND_GAP;
   }
   const conceptCenters = new Map(

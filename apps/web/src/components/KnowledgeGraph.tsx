@@ -27,6 +27,7 @@ export function KnowledgeGraph({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [singleExpanded, setSingleExpanded] = useState(false);
   const [limit, setLimit] = useState(60);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -87,12 +88,24 @@ export function KnowledgeGraph({
   }, [selected]);
 
   const videoCount = data?.nodes.filter((node) => node.type === "video").length ?? 0;
+  const conceptNodes = data?.nodes.filter((node) => node.type === "concept") ?? [];
+  const hasCrossVideoConcept = conceptNodes.some((node) => (node.video_count ?? 0) > 1);
+  // 单视频时图谱只是把卡片重画一遍；默认收起，等第二个视频带来跨视频主题。
+  const collapsedSingle =
+    !loading &&
+    data !== null &&
+    data.nodes.length > 0 &&
+    videoCount <= 1 &&
+    !hasCrossVideoConcept &&
+    !singleExpanded &&
+    !expanded &&
+    !query.trim();
 
   return (
     <section className="graph-shell" aria-labelledby="graph-title">
       <div className="graph-toolbar">
         <h2 className="h2" id="graph-title">
-          概念图谱
+          主题图谱
         </h2>
         <span className="spacer" />
         <label className="search" style={{ width: "min(16rem, 100%)" }}>
@@ -102,7 +115,7 @@ export function KnowledgeGraph({
             type="search"
             value={query}
             onChange={(event) => setQuery(event.currentTarget.value)}
-            placeholder="搜索视频或概念"
+            placeholder="搜索视频或主题"
             autoComplete="off"
           />
         </label>
@@ -139,14 +152,38 @@ export function KnowledgeGraph({
         </div>
       )}
 
-      {!loading && data && data.nodes.length > 0 && (
+      {collapsedSingle && (
+        <div className="graph-collapsed">
+          <p>
+            这个知识库目前只有 1 个视频。再加入一个视频后，跨视频共享的主题会在这里聚合。
+          </p>
+          {conceptNodes.length > 0 && (
+            <div className="graph-collapsed-topics">
+              {conceptNodes.slice(0, 8).map((node) => (
+                <span key={node.id} className="tag">
+                  {node.label}
+                </span>
+              ))}
+            </div>
+          )}
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setSingleExpanded(true)}
+          >
+            展开关系图
+          </button>
+        </div>
+      )}
+
+      {!loading && data && data.nodes.length > 0 && !collapsedSingle && (
         <>
           <div className="graph-legend" aria-label="图谱图例">
             <span className="graph-legend-item">
               <i className="graph-legend-node is-video" /> 视频
             </span>
             <span className="graph-legend-item">
-              <i className="graph-legend-node is-concept" /> 概念
+              <i className="graph-legend-node is-concept" /> 主题
             </span>
             <span className="graph-legend-item">
               <i className="graph-legend-node is-card" /> 要点卡片
@@ -185,7 +222,7 @@ export function KnowledgeGraph({
           <div className="graph-toolbar" style={{ borderTop: "1px solid var(--line)", borderBottom: 0 }}>
             <span className="inline-note">
               点节点查看卡片证据；悬停节点可聚焦一跳关系。
-              {videoCount === 1 ? " 现在只有一个视频，加入更多视频后同一概念会在这里聚合。" : ""}
+              {videoCount === 1 ? " 现在只有一个视频，加入更多视频后同一主题会在这里聚合。" : ""}
             </span>
             <span className="spacer" />
             {data.truncated && (
