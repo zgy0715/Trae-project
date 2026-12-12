@@ -14,6 +14,7 @@ import {
   askQuestion,
   getWatchlist,
   listContinue,
+  listExtensionTokens,
   listKnowledgeBases,
   listQaThreads,
   listVideos,
@@ -23,6 +24,7 @@ import {
 import { AnswerCard } from "../components/AnswerCard";
 import { ErrorBar } from "../components/Bars";
 import { Composer } from "../components/Composer";
+import { HomeFirstRun } from "../components/HomeFirstRun";
 import { ImportVideosDialog } from "../components/ImportVideosDialog";
 import { EmptyState } from "../components/EmptyState";
 import { SkeletonBlock } from "../components/Skeleton";
@@ -59,18 +61,21 @@ export function HomePage() {
   const [citation, setCitation] = useState<QaCitation | null>(null);
   const [importText, setImportText] = useState<string | null>(null);
   const [overview, setOverview] = useState<LibraryOverview | null>(null);
+  const [paired, setPaired] = useState(false);
 
   const load = useCallback(async () => {
     setLoadError(null);
     try {
-      const [kbList, videoList, totals] = await Promise.all([
+      const [kbList, videoList, totals, tokens] = await Promise.all([
         listKnowledgeBases(),
         listVideos({ limit: 6 }),
         getLibraryOverview(),
+        listExtensionTokens().catch(() => []),
       ]);
       setKbs(kbList.items);
       setVideos(videoList.items);
       setOverview(totals);
+      setPaired(tokens.length > 0);
       // 侧栏数据失败不影响首页主体（例如扩展还没上报过任何进度）。
       const [continueResult, threadResult, watchResult] = await Promise.allSettled([
         listContinue(3),
@@ -163,6 +168,20 @@ export function HomePage() {
   const hasKbs = (kbs?.length ?? 0) > 0;
   const hasVideos = (videos?.length ?? 0) > 0;
 
+  if (!loading && !loadError && !hasVideos) {
+    return (
+      <HomeFirstRun
+        paired={paired}
+        importText={importText}
+        loadError={loadError}
+        onOpenImport={() => setImportText("")}
+        onCloseImport={() => setImportText(null)}
+        onImported={() => void load()}
+        onDismissError={() => setLoadError(null)}
+      />
+    );
+  }
+
   return (
     <div className="home">
       <section className="home-hero">
@@ -187,9 +206,9 @@ export function HomePage() {
           }
         />
         <div className="home-shortcuts">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setImportText("")}>+ 添加视频</button>
-          <Link className="btn btn-quiet btn-sm" to="/cards">找收藏与笔记</Link>
-          <Link className="btn btn-quiet btn-sm" to="/settings">连接 B 站插件</Link>
+          <button type="button" className="btn btn-accent btn-sm" onClick={() => setImportText("")}>+ 添加视频</button>
+          <Link className="btn btn-ghost btn-sm" to="/cards">找收藏与笔记</Link>
+          <Link className="btn btn-ghost btn-sm" to="/settings">连接 B 站插件</Link>
         </div>
         {!loading && stats.parsed === 0 && !hasKbs && (
           <section className="home-start" aria-labelledby="home-start-title">

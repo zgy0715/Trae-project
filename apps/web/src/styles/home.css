@@ -352,6 +352,23 @@
   margin-top: 0.15rem;
 }
 
+.home-first-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.home-step-state {
+  color: var(--ok) !important;
+  font-size: var(--text-sm);
+  font-weight: 560;
+}
+
+.home-start-steps li.is-done {
+  border-color: var(--accent-line);
+  background: var(--accent-wash);
+}
+
 @media (max-width: 60rem) {
   .home-start-steps {
     grid-template-columns: minmax(0, 1fr);

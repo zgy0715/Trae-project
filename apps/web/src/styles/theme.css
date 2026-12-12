@@ -127,7 +127,13 @@
 }
 
 :root[data-theme="forest"] .btn-quiet {
+  background: transparent;
   color: var(--ink-2);
+}
+
+:root[data-theme="forest"] .btn-quiet:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--ink);
 }
 
 :root[data-theme="forest"] .timeline-seg.is-active,
@@ -160,6 +166,25 @@
   background: radial-gradient(ellipse at 50% 32%, rgba(196, 90, 61, 0.1), transparent 66%);
 }
 
+:root[data-theme="paper"] .app-shell::before {
+  background:
+    radial-gradient(34% 38% at 12% 20%, rgba(196, 90, 61, 0.07), transparent 70%),
+    radial-gradient(30% 34% at 88% 8%, rgba(214, 160, 80, 0.06), transparent 72%);
+}
+
+:root[data-theme="paper"] .app-shell[data-route="landing"] {
+  background:
+    radial-gradient(60% 55% at 0% 100%, rgba(196, 90, 61, 0.05), transparent 70%),
+    radial-gradient(55% 50% at 100% 0%, rgba(63, 125, 91, 0.035), transparent 70%);
+}
+
+:root[data-theme="mono"] .app-shell::before,
+:root[data-theme="mono"] .app-shell[data-route="landing"] {
+  background:
+    radial-gradient(34% 38% at 12% 20%, rgba(0, 0, 0, 0.04), transparent 70%),
+    radial-gradient(30% 34% at 88% 8%, rgba(0, 0, 0, 0.03), transparent 72%);
+}
+
 :root[data-theme="paper"] .hero-action .btn-accent,
 :root[data-theme="paper"] .cta-inner .btn-accent {
   box-shadow: 0 10px 30px -14px rgba(196, 90, 61, 0.45);
@@ -180,7 +205,13 @@
 }
 
 :root[data-theme="paper"] .btn-quiet {
+  background: transparent;
   color: var(--ink-2);
+}
+
+:root[data-theme="paper"] .btn-quiet:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--ink);
 }
 
 /* 主题化环境光：避免纸白/森林主题仍透出冷蓝。 */
