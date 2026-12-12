@@ -22,6 +22,7 @@ import "./styles/search.css";
 import "./styles/analysis.css";
 import "./styles/mobile.css";
 import "./styles/interactions.css";
+import "./styles/scroll.css";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {

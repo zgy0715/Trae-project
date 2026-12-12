@@ -1,0 +1,73 @@
+/* 全站滚动：主题化细滚动条、稳定滚动槽、嵌套滚动不带动整页。 */
+
+html {
+  scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-3) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--line-3);
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* 这些区域内部滚动时不把整页带着滚。 */
+.app-context,
+.app-evidence,
+.transcript-lines,
+.evidence-list,
+.graph-canvas,
+.chat-side,
+.chat-messages,
+.dialog-panel,
+.drawer-panel,
+.modal-surface,
+.global-search-panel,
+.global-search-sheet .global-search-results,
+.menu-list {
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 触屏不显示桌面式粗滚动条；保留原生惯性滚动。 */
+@media (hover: none), (pointer: coarse), (max-width: 48rem) {
+  * {
+    scrollbar-width: none;
+  }
+
+  *::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
