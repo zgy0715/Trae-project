@@ -393,7 +393,7 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
         </div>
         {kb.videos.length === 0 ? (
           <div className="empty">
-            <p>这个知识库还没有视频。把相关视频加进来，才能跨视频看概念和提问。</p>
+            <p>这个知识库还没有视频。把相关视频加进来，才能跨视频看主题和提问。</p>
             <div className="row row-wrap">
               <button type="button" className="btn btn-sm" onClick={() => setAddOpen(true)}>
                 加入视频

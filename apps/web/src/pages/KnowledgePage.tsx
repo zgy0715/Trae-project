@@ -267,7 +267,7 @@ export function KnowledgePage() {
           </button>
         </div>
         <p className="lede">
-          把相关视频收在一起，跨视频看概念，也能只针对这个范围提问。不用的库可以归档，归档不会删除任何内容。
+          把相关视频收在一起，跨视频看主题，也能只针对这个范围提问。不用的库可以归档，归档不会删除任何内容。
         </p>
         <div className="page-head-row" style={{ marginTop: "0.75rem" }}>
           <div className="segmented" role="tablist" aria-label="知识库状态">
