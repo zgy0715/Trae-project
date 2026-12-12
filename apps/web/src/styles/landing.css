@@ -275,18 +275,25 @@
 }
 
 .hero-title {
-  font-family: var(--font-display);
+  /* 产品介绍页用中文衬线，与参考项目的编辑部气质一致；
+     控制台仍用无衬线，避免整站变成宋体。 */
+  font-family: "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif SC",
+    Georgia, "SimSun", serif;
   font-size: var(--text-display);
-  font-weight: 400;
-  letter-spacing: var(--track-display);
+  font-weight: 500;
+  letter-spacing: var(--track-heading);
   line-height: 1.12;
   text-wrap: balance;
 }
 
 /* 只给最后一行做一层很淡的强调底色，不改变整体纸面感。 */
 .hero-accent {
-  padding-inline: 0.06em;
-  background-image: linear-gradient(transparent 70%, var(--accent-wash) 70%);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+:root[data-theme="mono"] .hero-accent {
+  color: var(--muted);
 }
 
 .hero-lede {

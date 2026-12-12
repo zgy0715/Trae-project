@@ -307,7 +307,7 @@ export function LandingPage({ authed }: LandingPageProps) {
           <h1 className="hero-title hero-in">
             把任何视频，
             <br />
-            变成<span className="hero-accent">能跳回去的知识</span>
+            <span className="hero-accent">变成能跳回去的知识</span>
           </h1>
           <p className="hero-lede hero-in" style={{ animationDelay: "60ms" }}>
             在 B 站视频页点一下，插件保存字幕并给出速览、章节和要点卡片，每条结论都能回到原视频的那一句话。
