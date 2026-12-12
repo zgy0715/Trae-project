@@ -26,7 +26,7 @@
   --ink: #1b1c1e;
   --ink-2: #4b4f55;
   --muted: #7a7f87;
-  --faint: #98a0ad;
+  --faint: #6f7784;
 
   /* ---------- 线条 ---------- */
   --line: rgba(20, 20, 20, 0.08);
@@ -65,7 +65,7 @@
   --text-page: 1.75rem;
   --text-heading: 1.25rem;
   --text-body: 0.9375rem;
-  --text-sm: 0.8125rem;
+  --text-sm: 0.875rem;
 
   /* 负字距只保留两档：大标题 -0.02em，常规标题 -0.01em。
      CJK 字面宽，过紧的负字距会让中文标题挤在一起。 */
