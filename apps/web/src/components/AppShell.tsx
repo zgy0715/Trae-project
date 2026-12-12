@@ -212,6 +212,9 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
         data-evidence={evidenceVisible ? "open" : "closed"}
         style={style}
       >
+        <div className="route-progress" key={key} aria-hidden="true">
+          <span />
+        </div>
         <Rail route={route} user={user} onLogout={onLogout} expanded={railExpanded} />
 
         <header className="topbar app-topbar">
