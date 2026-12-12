@@ -5,7 +5,123 @@
 
 .landing {
   position: relative;
+  isolation: isolate;
   color: var(--ink);
+}
+
+/* ---------- 环境背景：静态网格 + 三团缓慢漂移的光斑 ---------- */
+
+.landing-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ambient-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(20, 20, 20, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 20, 20, 0.045) 1px, transparent 1px);
+  background-size: 4rem 4rem;
+  mask-image: radial-gradient(68% 58% at 50% 16%, #000 24%, transparent 78%);
+  -webkit-mask-image: radial-gradient(68% 58% at 50% 16%, #000 24%, transparent 78%);
+}
+
+.ambient-orb {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+}
+
+.ambient-orb.is-a {
+  top: -20vmax;
+  left: -14vmax;
+  width: 64vmax;
+  height: 64vmax;
+  background: radial-gradient(circle at 48% 48%, rgba(31, 75, 255, 0.15), transparent 62%);
+  animation: ambient-a 34s ease-in-out infinite alternate;
+}
+
+.ambient-orb.is-b {
+  top: 4vmax;
+  right: -20vmax;
+  width: 54vmax;
+  height: 54vmax;
+  background: radial-gradient(circle at 50% 50%, rgba(91, 83, 201, 0.1), transparent 64%);
+  animation: ambient-b 44s ease-in-out infinite alternate;
+}
+
+.ambient-orb.is-c {
+  bottom: -26vmax;
+  left: 24%;
+  width: 58vmax;
+  height: 58vmax;
+  background: radial-gradient(circle at 50% 50%, rgba(15, 122, 85, 0.07), transparent 66%);
+  animation: ambient-c 52s ease-in-out infinite alternate;
+}
+
+.ambient-beam {
+  position: absolute;
+  top: -12rem;
+  left: 50%;
+  width: min(76rem, 130vw);
+  height: 30rem;
+  translate: -50% 0;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.9), transparent 62%);
+  opacity: 0.55;
+}
+
+@keyframes ambient-a {
+  to {
+    transform: translate3d(4vmax, 3vmax, 0) scale(1.06);
+  }
+}
+
+@keyframes ambient-b {
+  to {
+    transform: translate3d(-5vmax, 2vmax, 0) scale(1.05);
+  }
+}
+
+@keyframes ambient-c {
+  to {
+    transform: translate3d(3vmax, -3vmax, 0) scale(1.08);
+  }
+}
+
+.hero,
+.section,
+.cta,
+.lfoot {
+  position: relative;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-orb.is-a,
+  .ambient-orb.is-b,
+  .ambient-orb.is-c {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .ambient-orb.is-a {
+    width: 78vmax;
+    height: 78vmax;
+  }
+
+  .ambient-orb.is-b,
+  .ambient-orb.is-c {
+    display: none;
+  }
+
+  .ambient-grid {
+    background-size: 3rem 3rem;
+  }
 }
 
 .section-inner {
@@ -128,6 +244,24 @@
   padding: clamp(7.5rem, 14vw, 11rem) 0 clamp(3.5rem, 7vw, 5.5rem);
 }
 
+/* 标题与舞台背后的柔光，随滚动衰减由 hero 自身位移负责。 */
+.hero::before {
+  content: "";
+  position: absolute;
+  top: 5%;
+  left: 50%;
+  width: min(72rem, 100vw);
+  height: 34rem;
+  translate: -50% 0;
+  background: radial-gradient(ellipse at 50% 32%, rgba(31, 75, 255, 0.1), transparent 66%);
+  pointer-events: none;
+}
+
+.hero-inner {
+  position: relative;
+  z-index: 1;
+}
+
 .hero-inner {
   width: min(72rem, 100% - 2 * var(--gutter));
   margin-inline: auto;
@@ -147,6 +281,12 @@
   letter-spacing: var(--track-display);
   line-height: 1.12;
   text-wrap: balance;
+}
+
+/* 只给最后一行做一层很淡的强调底色，不改变整体纸面感。 */
+.hero-accent {
+  padding-inline: 0.06em;
+  background-image: linear-gradient(transparent 70%, var(--accent-wash) 70%);
 }
 
 .hero-lede {
@@ -250,6 +390,16 @@
   border: 1px solid var(--line);
   box-shadow: var(--shadow-3);
   text-align: left;
+  transition:
+    transform var(--dur-3) var(--ease),
+    border-color var(--dur-2) var(--ease),
+    box-shadow var(--dur-3) var(--ease);
+}
+
+.stage-preview:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-line);
+  box-shadow: 0 22px 56px -30px rgba(24, 32, 50, 0.32);
 }
 
 .stage-head {
@@ -442,6 +592,16 @@
   border: 1px solid var(--line);
   box-shadow: var(--shadow-3);
   overflow: hidden;
+  transition:
+    transform var(--dur-3) var(--ease),
+    border-color var(--dur-2) var(--ease),
+    box-shadow var(--dur-3) var(--ease);
+}
+
+.mock:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent-line);
+  box-shadow: 0 24px 60px -30px rgba(24, 32, 50, 0.3);
 }
 
 .mock-bar {
@@ -563,6 +723,12 @@
 .rules > div {
   border-top: 1px solid var(--line-2);
   padding-top: 1rem;
+  transition: border-color var(--dur-2) var(--ease);
+}
+
+.caps > div:hover,
+.rules > div:hover {
+  border-top-color: var(--accent-line);
 }
 
 .caps dt,
@@ -606,6 +772,11 @@
 .scenes li {
   border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
+  transition: background-color var(--dur-2) var(--ease);
+}
+
+.scenes li:hover {
+  background: var(--surface);
 }
 
 .scenes .reveal {
@@ -742,5 +913,32 @@
 @media (max-width: 30rem) {
   .hero-title {
     font-size: clamp(2rem, 9.8vw, 2.5rem);
+  }
+}
+
+/* ---------- 主按钮：品牌光晕与轻微抬起 ---------- */
+
+.hero-action .btn-accent,
+.cta-inner .btn-accent {
+  box-shadow: 0 10px 30px -14px rgba(31, 75, 255, 0.45);
+}
+
+.hero-action .btn-accent:hover:not(:disabled),
+.cta-inner .btn-accent:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 16px 38px -16px rgba(31, 75, 255, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-preview,
+  .mock {
+    transition: none;
+  }
+
+  .stage-preview:hover,
+  .mock:hover,
+  .hero-action .btn-accent:hover:not(:disabled),
+  .cta-inner .btn-accent:hover:not(:disabled) {
+    transform: none;
   }
 }

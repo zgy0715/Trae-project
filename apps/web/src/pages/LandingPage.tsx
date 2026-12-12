@@ -266,6 +266,13 @@ export function LandingPage({ authed }: LandingPageProps) {
 
   return (
     <div className="landing">
+      <div className="landing-ambient" aria-hidden="true">
+        <span className="ambient-grid" />
+        <span className="ambient-orb is-a" />
+        <span className="ambient-orb is-b" />
+        <span className="ambient-orb is-c" />
+        <span className="ambient-beam" />
+      </div>
       <div className="scroll-progress" aria-hidden="true">
         <span ref={progressRef} />
       </div>
@@ -293,7 +300,7 @@ export function LandingPage({ authed }: LandingPageProps) {
           <h1 className="hero-title hero-in">
             把任何视频，
             <br />
-            变成能跳回去的知识
+            变成<span className="hero-accent">能跳回去的知识</span>
           </h1>
           <p className="hero-lede hero-in" style={{ animationDelay: "60ms" }}>
             在 B 站视频页点一下，插件保存字幕并给出速览、章节和要点卡片，每条结论都能回到原视频的那一句话。
