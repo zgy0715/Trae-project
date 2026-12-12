@@ -747,8 +747,8 @@ details.panel {
   padding: clamp(1.5rem, 4vw, 2.25rem);
   border-radius: 1.25rem;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.86);
-  box-shadow: 0 30px 60px -40px rgba(25, 25, 25, 0.3);
+  background: var(--surface);
+  box-shadow: var(--shadow-3);
   backdrop-filter: blur(12px);
 }
 

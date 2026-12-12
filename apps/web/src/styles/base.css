@@ -892,3 +892,9 @@ a.tag:hover {
     animation: none;
   }
 }
+
+/* 品牌标前景跟随主题背景：深色主题下不能白箭头叠浅色方块。 */
+.flow-mark > path,
+.flow-mark > rect:not(:first-child) {
+  fill: var(--bg);
+}
