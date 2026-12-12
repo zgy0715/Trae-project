@@ -110,20 +110,33 @@ function JobCard({ video, index, busy, onStart }: CardProps) {
 
 function JobsSkeleton() {
   return (
-    <div className="jobs-board" aria-busy="true">
-      {[0, 1, 2, 3].map((column) => (
-        <section className="jobs-col" key={column}>
-          <header className="jobs-col-head">
-            <span className="jobs-col-dot" aria-hidden="true" />
-            <span className="skeleton" style={{ width: "3.5rem", height: "0.7rem" }} />
-          </header>
-          <div className="jobs-col-body">
-            {[0, 1].map((card) => (
-              <div className="skeleton jobs-skeleton-card" key={card} />
-            ))}
-          </div>
-        </section>
-      ))}
+    <div aria-busy="true">
+      <div className="jobs-board">
+        {[0, 1, 2].map((column) => (
+          <section className="jobs-col" key={column}>
+            <header className="jobs-col-head">
+              <span className="jobs-col-dot" aria-hidden="true" />
+              <span className="skeleton" style={{ width: "3.5rem", height: "0.7rem" }} />
+            </header>
+            <div className="jobs-col-body">
+              {[0, 1].map((card) => (
+                <div className="skeleton jobs-skeleton-card" key={card} />
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+      <section className="jobs-done">
+        <header className="jobs-col-head">
+          <span className="jobs-col-dot" aria-hidden="true" />
+          <span className="skeleton" style={{ width: "3.5rem", height: "0.7rem" }} />
+        </header>
+        <div className="jobs-done-grid">
+          {[0, 1, 2].map((card) => (
+            <div className="skeleton jobs-skeleton-card" key={card} />
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
@@ -186,6 +199,11 @@ export function JobsPage() {
 
   const visibleGroups = statusFilter === "all" ? groups : groups.filter((g) => g.id === statusFilter);
   const filtered = statusFilter !== "all";
+  const activeGroups = visibleGroups.filter((group) => group.id !== "done");
+  const doneGroup = visibleGroups.find((group) => group.id === "done");
+  const showActiveBoard = activeGroups.some(
+    (group) => group.items.length > 0 || statusFilter === group.id,
+  );
 
   return (
     <div>
@@ -244,9 +262,9 @@ export function JobsPage() {
         </div>
       )}
 
-      {videos !== null && videos.length > 0 && (
+      {videos !== null && videos.length > 0 && showActiveBoard && (
         <div className={`jobs-board${filtered ? " is-focused" : ""}`}>
-          {visibleGroups.map((group) => (
+          {activeGroups.map((group) => (
             <section
               className={`jobs-col is-${group.id}`}
               key={group.id}
@@ -279,6 +297,38 @@ export function JobsPage() {
             </section>
           ))}
         </div>
+      )}
+
+      {videos !== null && videos.length > 0 && doneGroup && (
+        <section
+          className="jobs-done"
+          aria-labelledby="jobs-done-title"
+        >
+          <header className="jobs-col-head jobs-done-head">
+            <span className="jobs-col-dot" aria-hidden="true" />
+            <span className="jobs-col-title" id="jobs-done-title">
+              {doneGroup.label}
+            </span>
+            <span className="jobs-col-count">{totals.done ?? 0}</span>
+          </header>
+          <div className="jobs-done-grid">
+            {doneGroup.items.length === 0 ? (
+              <p className="jobs-empty">暂无已完成的视频</p>
+            ) : (
+              doneGroup.items.map((video, index) => (
+                <JobCard
+                  key={video.id}
+                  video={video}
+                  index={index}
+                  busy={busyId === video.id}
+                  onStart={(item) => void start(item)}
+                />
+              ))
+            )}
+          </div>
+          <Pagination total={totals.done ?? 0} offset={offsets.done ?? 0}
+            limit={PAGE_SIZE} onChange={(offset) => setOffsets((current) => ({ ...current, done: offset }))} />
+        </section>
       )}
     </div>
   );

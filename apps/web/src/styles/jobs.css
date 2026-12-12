@@ -82,7 +82,7 @@
 
 .jobs-board {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
   align-items: start;
 }
@@ -115,8 +115,31 @@
   animation-delay: 120ms;
 }
 
-.jobs-col:nth-child(4) {
-  animation-delay: 180ms;
+/* 已完成的视频通常最多：单独占一行，用卡片网格横向铺开。 */
+.jobs-done {
+  --status: var(--ok);
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  animation: jobs-col-in 320ms var(--ease) both;
+}
+
+.jobs-done-head {
+  padding: 0 0.25rem;
+}
+
+.jobs-done-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.6rem;
+  align-items: start;
+}
+
+.jobs-done-grid > .jobs-empty {
+  grid-column: 1 / -1;
 }
 
 .jobs-col.is-running {
@@ -311,7 +334,7 @@
   }
 }
 
-/* ---------- 响应式：>=80rem 四列，48–80rem 2×2，<48rem 单列 ---------- */
+/* ---------- 响应式：>=80rem 三列，48–80rem 两列，<48rem 单列 ---------- */
 
 @media (max-width: 80rem) {
   .jobs-board {
@@ -336,6 +359,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .jobs-col,
+  .jobs-done,
   .job-card {
     animation: none;
     transition: none;
