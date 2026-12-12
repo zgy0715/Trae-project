@@ -792,7 +792,7 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
           <div className="row-wrap">
             <button
               type="button"
-              className={`btn btn-sm ${watching ? "btn-ghost" : ""}`}
+              className="btn btn-ghost btn-sm"
               aria-pressed={watching}
               onClick={() => void toggleWatch()}
               disabled={watchBusy}
@@ -1272,7 +1272,7 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
                 <div className="menu">
                   <button
                     type="button"
-                    className={`btn btn-sm${memberships.length === 0 ? " btn-accent" : " btn-ghost"}`}
+                    className="btn btn-ghost btn-sm"
                     onClick={() => setKbMenuOpen((value) => !value)}
                     aria-expanded={kbMenuOpen}
                   >
