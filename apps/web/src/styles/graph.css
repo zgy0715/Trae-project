@@ -241,8 +241,8 @@
 .graph-band text {
   color: var(--faint);
   font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
+  font-size: 11px;
+  letter-spacing: 0.06em;
   fill: var(--faint);
 }
 
@@ -388,7 +388,7 @@
   border-radius: var(--r-pill);
   background: var(--surface);
   color: var(--faint);
-  font-size: 10px;
+  font-size: 11.5px;
   transform: translateX(-50%);
 }
 
