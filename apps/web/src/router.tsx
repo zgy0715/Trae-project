@@ -1,5 +1,4 @@
 import {
-  startTransition,
   useEffect,
   useSyncExternalStore,
   type AnchorHTMLAttributes,
@@ -148,7 +147,8 @@ async function applyRoute(next: Route): Promise<void> {
   if (token !== pendingNavigation) {
     return;
   }
-  startTransition(() => commitRoute(next));
+  // chunk 已就绪时立即提交；不再套 startTransition，否则繁忙页面会把切页推迟数百毫秒。
+  commitRoute(next);
 }
 
 export function useRoute(): Route {

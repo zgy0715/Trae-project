@@ -67,9 +67,14 @@ html { scrollbar-gutter: stable; }
   .modal-surface[open]::backdrop { opacity: 0; }
 }
 
-/* 页面不位移，只在切页时做一次极短的透明度收束；位移交给局部元素。 */
-.page-transition > * { animation: page-fade var(--dur-1) var(--ease) both; }
-@keyframes page-fade { from { opacity: 0; } }
+/* 页面不横移：切页时一次 200ms 的淡入 + 6px 上浮，接近常见产品路由过渡。 */
+.page-transition > * { animation: page-rise-in 200ms var(--ease) both; }
+@keyframes page-rise-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+}
 .btn, .icon-btn, .tag, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .btn:focus-visible, .icon-btn:focus-visible, a:focus-visible { outline-offset: 4px; }
 .input:disabled, textarea:disabled { opacity: .65; cursor: not-allowed; }
@@ -161,8 +166,14 @@ html { scrollbar-gutter: stable; }
 }
 
 .console-inner {
-  max-width: 96rem;
+  max-width: 80rem;
   margin-inline: auto;
+  padding-top: clamp(1.6rem, 2.8vw, 2.4rem);
+}
+
+/* 页头与首块之间留出更明确的呼吸区，接近产品官网的章节节奏。 */
+.page-head {
+  margin-bottom: clamp(1.75rem, 3.2vw, 2.6rem);
 }
 
 .block {

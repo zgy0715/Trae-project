@@ -4,6 +4,7 @@ import { fetchMe, logout, type WebUser } from "./api";
 import { AppShell } from "./components/AppShell";
 import { Backdrop } from "./components/Backdrop";
 import { FlowMark } from "./components/Brand";
+import { clearCatalogCaches } from "./lib/use-catalog-page";
 import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
 import { routeModules } from "./route-modules";
@@ -93,7 +94,10 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const handleUnauthorized = () => setAuth({ status: "anonymous" });
+    const handleUnauthorized = () => {
+      clearCatalogCaches();
+      setAuth({ status: "anonymous" });
+    };
     window.addEventListener("knowflow:unauthorized", handleUnauthorized);
     return () => window.removeEventListener("knowflow:unauthorized", handleUnauthorized);
   }, []);
@@ -108,6 +112,7 @@ export function App() {
     } catch {
       // 网络失败也回到落地页；服务端会话会在过期后失效。
     }
+    clearCatalogCaches();
     setAuth({ status: "anonymous" });
     navigate("/");
   }, []);

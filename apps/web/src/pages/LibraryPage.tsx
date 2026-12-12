@@ -149,7 +149,7 @@ export function LibraryPage() {
     return () => window.clearTimeout(timer);
   }, [query, debouncedQuery]);
   const catalog = useCatalogPage(JSON.stringify([debouncedQuery, filter, offset]), (signal) =>
-    listVideos({ limit: PAGE_SIZE, offset, q: debouncedQuery, filter }, signal));
+    listVideos({ limit: PAGE_SIZE, offset, q: debouncedQuery, filter }, signal), "library");
   const queryPending = query.trim() !== debouncedQuery;
   const videos = queryPending ? null : catalog.data?.items ?? null;
   const total = catalog.data?.total ?? 0;

@@ -5,7 +5,7 @@
 .home {
   display: grid;
   gap: var(--space-7);
-  max-width: 72rem;
+  max-width: 80rem;
   margin-inline: auto;
   padding-top: var(--space-5);
 }

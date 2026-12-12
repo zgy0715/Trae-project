@@ -84,7 +84,7 @@ export function CardsPage() {
   const catalog = useCatalogPage(JSON.stringify([debouncedQuery, starredOnly, selectedVideo, kindFilter, offset]), (signal) =>
     listCards({ limit: PAGE_SIZE, offset, q: debouncedQuery,
       starred: starredOnly, videoId: selectedVideo === "all" ? undefined : selectedVideo,
-      kind: kindFilter === "all" ? undefined : kindFilter }, signal));
+      kind: kindFilter === "all" ? undefined : kindFilter }, signal), "cards");
   const queryPending = query.trim() !== debouncedQuery;
   const hasFilter = Boolean(debouncedQuery || starredOnly || selectedVideo !== "all" || kindFilter !== "all");
   const rows = queryPending ? null : catalog.data?.items ?? null;

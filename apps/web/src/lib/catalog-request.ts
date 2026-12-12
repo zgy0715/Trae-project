@@ -15,7 +15,13 @@ export function createCatalogRequest<T>() {
     state = next;
     listeners.forEach((listener) => listener());
   };
-  const cancel = () => { sequence += 1; controller?.abort(); controller = null; };
+  const cancel = () => {
+    sequence += 1;
+    controller?.abort();
+    controller = null;
+    // 卸载时也要复位 pending，否则共享 loader 重访会被“仍在加载”挡住后台刷新。
+    if (state.pending) publish({ ...state, pending: false });
+  };
 
   return {
     getSnapshot: () => state,
