@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./App";
+import { PageScrollbar } from "./components/PageScrollbar";
 import { ThemeProvider } from "./lib/theme";
 import "./styles/tailwind.css";
 import "./styles/tokens.css";
@@ -33,6 +34,7 @@ createRoot(rootElement).render(
   <StrictMode>
     <ThemeProvider>
       <App />
+      <PageScrollbar />
     </ThemeProvider>
   </StrictMode>,
 );
