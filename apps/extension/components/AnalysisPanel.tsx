@@ -375,6 +375,32 @@ export function AnalysisPanel({
                       </span>
                     ))}
                   </div>
+                  {learning.detailed_summary.chapters.length > 0 && (
+                    <div style={styles.block}>
+                      <div style={styles.blockHead}>
+                        <span style={styles.blockTitle}>按时间跳转</span>
+                        <span style={styles.spacer} />
+                        <span style={styles.pill}>
+                          {learning.detailed_summary.chapters.length} 节
+                        </span>
+                      </div>
+                      {learning.detailed_summary.chapters.slice(0, 4).map((chapter) => (
+                        <button
+                          key={chapter.index}
+                          type="button"
+                          style={{ ...styles.row, textAlign: "left" }}
+                          onClick={() => onSeek(chapter.start_seconds)}
+                        >
+                          <span style={styles.rowHead}>
+                            <span style={styles.time}>
+                              {formatClock(chapter.start_seconds)}
+                            </span>
+                            <span style={styles.rowTitle}>{chapter.title}</span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </>
               ) : (
                 <p style={styles.note}>这次解析没有生成速览。</p>
