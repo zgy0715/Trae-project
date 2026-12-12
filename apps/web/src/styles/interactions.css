@@ -171,9 +171,48 @@ html { scrollbar-gutter: stable; }
   padding-top: clamp(1.6rem, 2.8vw, 2.4rem);
 }
 
-/* 页头与首块之间留出更明确的呼吸区，接近产品官网的章节节奏。 */
+/* 页头：小号分区眉标 + 细分隔线，给每个控制台页面一个稳定的起点。 */
 .page-head {
+  position: relative;
+  gap: 0.55rem;
   margin-bottom: clamp(1.75rem, 3.2vw, 2.6rem);
+  padding-bottom: 1.15rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.page-head::before {
+  content: "WORKSPACE";
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.18em;
+  color: var(--accent-ink);
+}
+
+.app-shell[data-route="library"] .page-head::before { content: "LIBRARY"; }
+.app-shell[data-route="video"] .page-head::before { content: "VIDEO"; }
+.app-shell[data-route="transcript"] .page-head::before { content: "TRANSCRIPT"; }
+.app-shell[data-route="knowledge"] .page-head::before { content: "KNOWLEDGE"; }
+.app-shell[data-route="knowledge_detail"] .page-head::before { content: "KNOWLEDGE"; }
+.app-shell[data-route="cards"] .page-head::before { content: "CARDS"; }
+.app-shell[data-route="conversations"] .page-head::before { content: "CONVERSATIONS"; }
+.app-shell[data-route="conversation"] .page-head::before { content: "CONVERSATIONS"; }
+.app-shell[data-route="jobs"] .page-head::before { content: "QUEUE"; }
+.app-shell[data-route="settings"] .page-head::before { content: "SETTINGS"; }
+
+/* 内容区块卡片化：知识库、视频解析与字幕问答共用同一层纸面。 */
+.block {
+  margin-top: clamp(1.5rem, 3vw, 2.25rem);
+  padding: clamp(1.1rem, 2vw, 1.6rem);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.7) inset,
+    0 1px 2px rgba(20, 20, 20, 0.035);
+}
+
+.block-head {
+  margin-bottom: 1.1rem;
 }
 
 .block {
