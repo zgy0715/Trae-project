@@ -38,6 +38,11 @@ uv run --project server python -m app.worker
 # 4. Web（另开终端）
 pnpm --filter @knowflow/web dev
 
+# 4b. 如果 Windows 上 Vite dev 偶发 0xC0000409 崩溃，改用稳定 preview：
+pnpm --filter @knowflow/web build
+pnpm --filter @knowflow/web preview
+# 打开 http://127.0.0.1:4173；/api 已由 preview 代理到 8000
+
 # 5. 扩展
 pnpm --filter @knowflow/extension build
 # edge://extensions → 开发人员模式 → 加载 apps/extension/.output/chrome-mv3
