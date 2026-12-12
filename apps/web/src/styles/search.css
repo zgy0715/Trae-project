@@ -11,7 +11,7 @@
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  width: clamp(10rem, 17vw, 17rem);
+  width: min(35rem, calc(100vw - 35rem));
   min-height: 2.25rem;
   padding: 0 0.7rem;
   border: 1px solid var(--line);
