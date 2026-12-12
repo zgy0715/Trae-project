@@ -128,12 +128,26 @@ function download(filename: string, content: string, type: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function toMarkdown(learning: LearningResult): string {
+const SOURCE_LABELS: Record<string, string> = {
+  uploaded_srt: "上传 SRT",
+  uploaded_vtt: "上传 VTT",
+  page_visible: "页面读取",
+};
+
+function toMarkdown(
+  learning: LearningResult,
+  track: SubtitleTrackInfo | null,
+): string {
   const { video, quick_summary: quick, detailed_summary: detailed } = learning;
   const cards = [...learning.cards, ...(learning.saved_cards ?? [])];
   const lines: string[] = [`# ${video.title}`, ""];
   lines.push(`- 原始视频：${video.original_url}`);
   lines.push(`- 分 P：${partLabel(video.part_number)}`);
+  if (track) {
+    lines.push(
+      `- 字幕：${SOURCE_LABELS[track.source_type] ?? track.source_type} · ${track.file_name} · ${track.segment_count} 段 · ${track.pipeline_version}`,
+    );
+  }
   if (learning.analysis) {
     lines.push(
       `- 解析时间：${new Date(learning.analysis.published_at ?? learning.analysis.created_at).toLocaleString("zh-CN")}`,
@@ -821,7 +835,7 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
                 onClick={() =>
                   download(
                     `${learning.video.title}.md`,
-                    toMarkdown(learning),
+                    toMarkdown(learning, latestTrack),
                     "text/markdown;charset=utf-8",
                   )
                 }

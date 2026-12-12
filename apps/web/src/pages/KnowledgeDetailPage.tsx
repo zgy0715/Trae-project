@@ -325,7 +325,7 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
             </button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={openRename}>
               <EditIcon />
-              编辑
+              编辑名称
             </button>
             <KbActionsMenu
               archived={Boolean(kb.archived_at)}

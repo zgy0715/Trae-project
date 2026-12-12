@@ -76,7 +76,7 @@ export function HomePage() {
       setKbs(kbList.items);
       setVideos(videoList.items);
       setOverview(totals);
-      setPaired(tokens.length > 0);
+      setPaired(tokens.some((token) => !token.revoked_at));
       // 侧栏数据失败不影响首页主体（例如扩展还没上报过任何进度）。
       const [continueResult, threadResult, watchResult] = await Promise.allSettled([
         listContinue(3),
