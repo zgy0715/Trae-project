@@ -2,7 +2,10 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./App";
+import { ThemeProvider } from "./lib/theme";
+import "./styles/tailwind.css";
 import "./styles/tokens.css";
+import "./styles/theme.css";
 import "./styles/base.css";
 import "./styles/landing.css";
 import "./styles/console.css";
@@ -27,6 +30,8 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <App />
+    <ThemeProvider>
+      <App />
+    </ThemeProvider>
   </StrictMode>,
 );

@@ -3,7 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f6f7f5" />
+    <meta name="theme-color" content="#f7f3eb" />
+    <script>
+      (() => {
+        try {
+          const allowed = ["paper", "mono", "forest"];
+          const saved = localStorage.getItem("knowflow.theme");
+          const theme = allowed.includes(saved) ? saved : "paper";
+          document.documentElement.dataset.theme = theme;
+          document
+            .querySelector('meta[name="theme-color"]')
+            ?.setAttribute(
+              "content",
+              theme === "forest" ? "#07130e" : theme === "mono" ? "#ffffff" : "#f7f3eb",
+            );
+        } catch {
+          document.documentElement.dataset.theme = "paper";
+        }
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>KnowFlow · 任何视频，拆成能跳回去的知识</title>
     <meta

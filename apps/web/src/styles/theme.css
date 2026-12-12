@@ -1,0 +1,248 @@
+/* 三套设计语言：纸白 / 极简 / 森林。组件只消费 tokens，主题只改 tokens。 */
+
+:root[data-theme="paper"] {
+  --bg: #f7f3eb;
+  --bg-2: #efe8dc;
+  --surface: #fffdf8;
+  --surface-2: #f3ede2;
+  --surface-3: #e8dfd0;
+  --overlay: rgba(36, 28, 20, 0.42);
+
+  --ink: #241f1a;
+  --ink-2: #544b41;
+  --muted: #7d7164;
+  --faint: #a09282;
+
+  --line: rgba(60, 45, 30, 0.1);
+  --line-2: rgba(60, 45, 30, 0.16);
+  --line-3: rgba(60, 45, 30, 0.26);
+
+  --accent: #c45a3d;
+  --accent-ink: #9e3f27;
+  --accent-wash: rgba(196, 90, 61, 0.1);
+  --accent-line: rgba(196, 90, 61, 0.3);
+
+  --ok: #3f7d5b;
+  --ok-wash: rgba(63, 125, 91, 0.1);
+  --warn: #9a6206;
+  --warn-wash: rgba(154, 98, 6, 0.1);
+  --info: #6b5aa8;
+  --info-wash: rgba(107, 90, 168, 0.1);
+  --danger: #b44335;
+  --danger-wash: rgba(180, 67, 53, 0.09);
+
+  --r-card: 1.25rem;
+  --r-lg: 1.15rem;
+  --r-md: 0.85rem;
+  color-scheme: light;
+}
+
+:root[data-theme="mono"] {
+  --bg: #ffffff;
+  --bg-2: #f4f4f4;
+  --surface: #ffffff;
+  --surface-2: #f4f4f4;
+  --surface-3: #e8e8e8;
+  --overlay: rgba(0, 0, 0, 0.42);
+
+  --ink: #111111;
+  --ink-2: #3d3d3d;
+  --muted: #666666;
+  --faint: #999999;
+
+  --line: rgba(0, 0, 0, 0.1);
+  --line-2: rgba(0, 0, 0, 0.16);
+  --line-3: rgba(0, 0, 0, 0.28);
+
+  --accent: #111111;
+  --accent-ink: #000000;
+  --accent-wash: rgba(0, 0, 0, 0.06);
+  --accent-line: rgba(0, 0, 0, 0.24);
+
+  --r-card: 0.5rem;
+  --r-lg: 0.5rem;
+  --r-md: 0.375rem;
+  --r-sm: 0.25rem;
+  color-scheme: light;
+}
+
+:root[data-theme="forest"] {
+  --bg: #07130e;
+  --bg-2: #0b1b14;
+  --surface: #0e2018;
+  --surface-2: #12271d;
+  --surface-3: #183326;
+  --overlay: rgba(0, 0, 0, 0.62);
+
+  --ink: #e8f3ec;
+  --ink-2: #b8cbbf;
+  --muted: #8aa295;
+  --faint: #688176;
+
+  --line: rgba(180, 230, 200, 0.12);
+  --line-2: rgba(180, 230, 200, 0.2);
+  --line-3: rgba(180, 230, 200, 0.34);
+
+  --accent: #34d399;
+  --accent-ink: #6ee7b7;
+  --accent-wash: rgba(52, 211, 153, 0.12);
+  --accent-line: rgba(52, 211, 153, 0.36);
+
+  --ok: #34d399;
+  --ok-wash: rgba(52, 211, 153, 0.12);
+  --warn: #fbbf24;
+  --warn-wash: rgba(251, 191, 36, 0.12);
+  --info: #93c5fd;
+  --info-wash: rgba(147, 197, 253, 0.12);
+  --danger: #f87171;
+  --danger-wash: rgba(248, 113, 113, 0.12);
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-2: 0 12px 32px rgba(0, 0, 0, 0.35);
+  --shadow-3: 0 12px 32px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
+}
+
+:root[data-theme="mono"] body,
+:root[data-theme="mono"] .h1,
+:root[data-theme="mono"] .h2,
+:root[data-theme="mono"] .hero-title {
+  font-family: var(--font-mono);
+  letter-spacing: -0.02em;
+}
+
+/* 暗色主题下，原先写死的浅色条/白底浮层需要跟着换。 */
+:root[data-theme="forest"] .topbar,
+:root[data-theme="forest"] .app-topbar {
+  background: rgba(7, 19, 14, 0.92);
+}
+
+:root[data-theme="forest"] .filter-bar,
+:root[data-theme="forest"] .mobile-analysis-tabs {
+  background: rgba(7, 19, 14, 0.92);
+}
+
+:root[data-theme="forest"] .btn {
+  background: var(--accent);
+  color: #04120c;
+}
+
+:root[data-theme="forest"] .btn:hover:not(:disabled) {
+  background: #6ee7b7;
+}
+
+:root[data-theme="forest"] .btn-accent {
+  background: var(--accent);
+  color: #04120c;
+}
+
+:root[data-theme="forest"] .btn-ghost {
+  background: transparent;
+  color: var(--ink);
+}
+
+:root[data-theme="forest"] .btn-quiet {
+  color: var(--ink-2);
+}
+
+:root[data-theme="forest"] .timeline-seg.is-active,
+:root[data-theme="forest"] .qa-cite-index:hover {
+  color: #04120c;
+}
+
+:root[data-theme="forest"] .media-duration {
+  background: rgba(10, 28, 19, 0.78);
+  color: var(--ink-2);
+}
+
+:root[data-theme="forest"] .app-shell::before {
+  background:
+    radial-gradient(34% 38% at 12% 20%, rgba(52, 211, 153, 0.08), transparent 70%),
+    radial-gradient(30% 34% at 88% 8%, rgba(147, 197, 253, 0.05), transparent 72%);
+}
+
+:root[data-theme="paper"] .topbar,
+:root[data-theme="paper"] .lnav.is-scrolled {
+  background: rgba(247, 243, 235, 0.92);
+}
+
+:root[data-theme="paper"] .filter-bar,
+:root[data-theme="paper"] .mobile-analysis-tabs {
+  background: rgba(247, 243, 235, 0.92);
+}
+
+:root[data-theme="paper"] .hero::before {
+  background: radial-gradient(ellipse at 50% 32%, rgba(196, 90, 61, 0.1), transparent 66%);
+}
+
+:root[data-theme="paper"] .hero-action .btn-accent,
+:root[data-theme="paper"] .cta-inner .btn-accent {
+  box-shadow: 0 10px 30px -14px rgba(196, 90, 61, 0.45);
+}
+
+:root[data-theme="paper"] .btn {
+  background: var(--accent);
+  color: #fffdf8;
+}
+
+:root[data-theme="paper"] .btn:hover:not(:disabled) {
+  background: var(--accent-ink);
+}
+
+:root[data-theme="paper"] .btn-ghost {
+  background: transparent;
+  color: var(--ink);
+}
+
+:root[data-theme="paper"] .btn-quiet {
+  color: var(--ink-2);
+}
+
+/* 主题化环境光：避免纸白/森林主题仍透出冷蓝。 */
+:root[data-theme="paper"] .ambient-orb.is-a {
+  background: radial-gradient(circle at 48% 48%, rgba(196, 90, 61, 0.14), transparent 62%);
+}
+
+:root[data-theme="paper"] .ambient-orb.is-b {
+  background: radial-gradient(circle at 50% 50%, rgba(214, 160, 80, 0.1), transparent 64%);
+}
+
+:root[data-theme="paper"] .ambient-orb.is-c {
+  background: radial-gradient(circle at 50% 50%, rgba(63, 125, 91, 0.07), transparent 66%);
+}
+
+:root[data-theme="paper"] .ambient-beam {
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 250, 240, 0.9), transparent 62%);
+}
+
+:root[data-theme="mono"] .ambient-orb.is-a,
+:root[data-theme="mono"] .ambient-orb.is-b,
+:root[data-theme="mono"] .ambient-orb.is-c {
+  background: radial-gradient(circle, rgba(0, 0, 0, 0.035), transparent 64%);
+}
+
+:root[data-theme="mono"] .ambient-beam {
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.9), transparent 62%);
+}
+
+:root[data-theme="forest"] .ambient-grid {
+  background-image:
+    linear-gradient(to right, rgba(180, 230, 200, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(180, 230, 200, 0.05) 1px, transparent 1px);
+}
+
+:root[data-theme="forest"] .ambient-orb.is-a {
+  background: radial-gradient(circle at 48% 48%, rgba(52, 211, 153, 0.11), transparent 62%);
+}
+
+:root[data-theme="forest"] .ambient-orb.is-b {
+  background: radial-gradient(circle at 50% 50%, rgba(147, 197, 253, 0.06), transparent 64%);
+}
+
+:root[data-theme="forest"] .ambient-orb.is-c {
+  background: radial-gradient(circle at 50% 50%, rgba(251, 191, 36, 0.045), transparent 66%);
+}
+
+:root[data-theme="forest"] .ambient-beam {
+  background: radial-gradient(ellipse at 50% 0%, rgba(14, 32, 24, 0.9), transparent 62%);
+}

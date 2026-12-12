@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { FlowMark } from "../components/Brand";
+import { ThemeSwitcher } from "../components/ThemeSwitcher";
 import { ArrowIcon, CheckIcon, SearchIcon } from "../components/icons";
 import { Reveal } from "../components/Reveal";
 import { AnchorLink, Link, navigate } from "../router";
@@ -289,6 +290,7 @@ export function LandingPage({ authed }: LandingPageProps) {
               </AnchorLink>
             ))}
           </nav>
+          <ThemeSwitcher className="mr-1" />
           <button type="button" className="btn btn-sm" onClick={() => navigate(primaryTo)}>
             {authed ? "进入控制台" : "开始使用"}
           </button>

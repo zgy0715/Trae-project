@@ -25,10 +25,11 @@ import { preloadRoute, type PageModuleName } from "../route-modules";
 import { Link, routeKey, type Route } from "../router";
 import { AccountMenu } from "./AccountMenu";
 import { GlobalSearch } from "./GlobalSearch";
-import { CloseIcon, ContextIcon, PanelIcon, SidebarIcon } from "./icons";
+import { ThemeSwitcher } from "./ThemeSwitcher";
+import { CloseIcon } from "./icons";
 import { Rail } from "./Rail";
-import { ReadingWidthToggle } from "./ReadingWidthToggle";
 import { ResizableSplit } from "./ResizableSplit";
+import { ViewMenu } from "./ViewMenu";
 
 const NAV_NAMES: PageModuleName[] = [
   "home",
@@ -225,44 +226,23 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
 
             <div className="topbar-actions">
               <GlobalSearch />
-              <button
-                type="button"
-                className={`icon-btn${railExpanded ? " is-on" : ""}`}
-                aria-pressed={railExpanded}
-                aria-label={railExpanded ? "收起侧栏" : "展开侧栏"}
-                title={railExpanded ? "收起侧栏" : "展开侧栏"}
-                onClick={() => update({ rail: railExpanded ? "collapsed" : "expanded" })}
-              >
-                <SidebarIcon />
-              </button>
-              {provided.context && (
-                <button
-                  type="button"
-                  className={`icon-btn${contextVisible ? " is-on" : ""}`}
-                  aria-pressed={contextVisible}
-                  aria-label={contextVisible ? "收起上下文栏" : "展开上下文栏"}
-                  title={contextVisible ? "收起上下文栏" : "展开上下文栏"}
-                  onClick={() => setContextOpen((value) => !value)}
-                >
-                  <ContextIcon />
-                </button>
-              )}
-              <ReadingWidthToggle
-                value={prefs.reading}
-                onChange={(reading) => update({ reading })}
+              <ViewMenu
+                railExpanded={railExpanded}
+                contextProvided={provided.context}
+                contextOpen={contextVisible}
+                evidenceProvided={provided.evidence}
+                evidenceOpen={evidenceVisible}
+                reading={prefs.reading}
+                onToggleRail={() =>
+                  update({ rail: railExpanded ? "collapsed" : "expanded" })
+                }
+                onToggleContext={() => setContextOpen((value) => !value)}
+                onToggleEvidence={() =>
+                  evidenceVisible ? closeEvidence() : openEvidence()
+                }
+                onReading={(reading) => update({ reading })}
               />
-              {provided.evidence && (
-                <button
-                  type="button"
-                  className={`icon-btn${evidenceVisible ? " is-on" : ""}`}
-                  aria-pressed={evidenceVisible}
-                  aria-label={evidenceVisible ? "收起证据栏" : "展开证据栏"}
-                  title={evidenceVisible ? "收起证据栏" : "展开证据栏"}
-                  onClick={() => (evidenceVisible ? closeEvidence() : openEvidence())}
-                >
-                  <PanelIcon />
-                </button>
-              )}
+              <ThemeSwitcher className="hidden md:inline-flex" />
               <Link className="topbar-intro" to="/?landing=1">
                 产品介绍
               </Link>
