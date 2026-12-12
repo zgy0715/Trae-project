@@ -25,7 +25,6 @@ import { preloadRoute, type PageModuleName } from "../route-modules";
 import { Link, routeKey, type Route } from "../router";
 import { AccountMenu } from "./AccountMenu";
 import { GlobalSearch } from "./GlobalSearch";
-import { ThemeSwitcher } from "./ThemeSwitcher";
 import { CloseIcon } from "./icons";
 import { Rail } from "./Rail";
 import { ResizableSplit } from "./ResizableSplit";
@@ -245,11 +244,9 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
                 }
                 onReading={(reading) => update({ reading })}
               />
-              <ThemeSwitcher className="hidden md:inline-flex" />
               <Link className="topbar-intro" to="/?landing=1">
                 产品介绍
               </Link>
-              <span className="topbar-user">{user.username}</span>
               <AccountMenu user={user} onLogout={onLogout} />
             </div>
           </div>
