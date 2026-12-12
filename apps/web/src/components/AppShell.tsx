@@ -24,6 +24,7 @@ import { useMediaQuery } from "../lib/use-media-query";
 import { preloadRoute, type PageModuleName } from "../route-modules";
 import { Link, routeKey, type Route } from "../router";
 import { AccountMenu } from "./AccountMenu";
+import { ThemeSwitcher } from "./ThemeSwitcher";
 import { GlobalSearch } from "./GlobalSearch";
 import { CloseIcon } from "./icons";
 import { Rail } from "./Rail";
@@ -228,6 +229,7 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
 
             <div className="topbar-actions">
               <GlobalSearch />
+              <ThemeSwitcher className="hidden md:inline-flex" />
               <ViewMenu
                 railExpanded={railExpanded}
                 contextProvided={provided.context}

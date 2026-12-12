@@ -142,11 +142,11 @@ export function ViewMenu(props: ViewMenuProps) {
               )
             }
           />
-          <div className="my-1 border-t border-border" />
-          <p className="px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+          <div className="my-1 border-t border-border md:hidden" />
+          <p className="px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground md:hidden">
             主题
           </p>
-          <div>
+          <div className="md:hidden">
             {THEMES.map((item) => (
               <Item
                 key={item.key}
