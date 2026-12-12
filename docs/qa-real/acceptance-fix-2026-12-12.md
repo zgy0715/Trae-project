@@ -70,3 +70,15 @@ FIX-01~07：通过 __ / 7
 结论：可放行 / 阻断 / 有条件放行
 签字 / 日期：
 ```
+## 演示库损坏与恢复（2026-12-12 夜）
+
+- 现象：API 日志出现 `database disk image is malformed`，`/api/v1/qa/threads` 500；`PRAGMA integrity_check` 报 btree 页错误，WAL 约 4 MB。
+- 恢复：停止 API/Worker，保留损坏的 `knowflow.db`、`-wal`、`-shm` 到
+  `data/demo/corrupt-20261212-2205/`，从
+  `data/acceptance-2026-12-12/backup/demo-before-acceptance.db` 恢复。
+- 恢复后校验：`integrity_check=ok`，alembic `0011_worker_heartbeat`，
+  11 视频 / 7 知识库 / 86 卡片 / 702 字幕段 / 9 会话 / 12 任务；
+  demo 登录与 `/qa/threads` 均 200。
+- 可能原因：同一 demo 库上曾同时存在多个 API/Worker 进程，加异常关机导致 WAL 未收口。
+- 防复发：同一 demo 库只允许一个 API + 一个 Worker；备份前先停服务；
+  不直接复制运行中的主库，使用 SQLite backup API；异常退出后先 `integrity_check` 再启动。
