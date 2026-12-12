@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { CheckCircle2, Clock3, ShieldCheck, Sparkles } from "lucide-react";
 
 import { FlowMark } from "../components/Brand";
 import { ThemeSwitcher } from "../components/ThemeSwitcher";
@@ -299,6 +300,10 @@ export function LandingPage({ authed }: LandingPageProps) {
 
       <section className="hero">
         <div className="hero-inner" ref={heroRef}>
+          <p className="hero-badge hero-in">
+            <Sparkles size={13} aria-hidden="true" />
+            B 站视频 → 可回跳的知识库
+          </p>
           <h1 className="hero-title hero-in">
             把任何视频，
             <br />
@@ -316,9 +321,26 @@ export function LandingPage({ authed }: LandingPageProps) {
               {authed ? "进入控制台" : "登录并进入控制台"}
               <ArrowIcon />
             </button>
+            <AnchorLink className="btn btn-ghost btn-lg" to="#how">
+              看看怎么用
+            </AnchorLink>
           </div>
+          <ul className="hero-proof hero-in" style={{ animationDelay: "160ms" }}>
+            <li>
+              <CheckCircle2 size={14} aria-hidden="true" />
+              每条结论带字幕证据
+            </li>
+            <li>
+              <Clock3 size={14} aria-hidden="true" />
+              点时间回到原句
+            </li>
+            <li>
+              <ShieldCheck size={14} aria-hidden="true" />
+              资料没有就明确拒答
+            </li>
+          </ul>
 
-          <div className="stage hero-in" style={{ animationDelay: "180ms" }}>
+          <div className="stage hero-in" style={{ animationDelay: "200ms" }}>
             <form
               className="ask"
               onSubmit={(event) => {
