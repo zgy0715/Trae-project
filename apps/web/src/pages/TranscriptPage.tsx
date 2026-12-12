@@ -285,10 +285,15 @@ export function TranscriptPage({ videoId }: TranscriptPageProps) {
       {(tracks?.length ?? 0) === 0 ? (
         <div className="empty">
           <h2>这个视频还没有字幕</h2>
-          <p>先在 B 站视频页用插件读取字幕，或上传 SRT / VTT 后再回来。</p>
-          <Link className="btn btn-sm" to={`/videos/${videoId}`}>
-            回视频详情
-          </Link>
+          <p>在 B 站视频页用插件读取字幕；读不到时，可在插件面板的「字幕」页上传 SRT/VTT 后再回来。</p>
+          <div className="row row-wrap">
+            <Link className="btn btn-sm" to={`/videos/${videoId}`}>
+              回视频详情
+            </Link>
+            <Link className="btn btn-ghost btn-sm" to="/settings">
+              连接 B 站插件
+            </Link>
+          </div>
         </div>
       ) : (
         <>

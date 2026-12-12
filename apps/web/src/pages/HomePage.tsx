@@ -191,6 +191,37 @@ export function HomePage() {
           <Link className="btn btn-quiet btn-sm" to="/cards">找收藏与笔记</Link>
           <Link className="btn btn-quiet btn-sm" to="/settings">连接 B 站插件</Link>
         </div>
+        {!loading && stats.parsed === 0 && !hasKbs && (
+          <section className="home-start" aria-labelledby="home-start-title">
+            <div className="home-start-head">
+              <h2 className="h2" id="home-start-title">第一次用？按这三步走</h2>
+              <p className="inline-note">插件负责读字幕，Web 负责沉淀和提问。</p>
+            </div>
+            <ol className="home-start-steps">
+              <li>
+                <span className="home-start-num" aria-hidden="true">1</span>
+                <strong>连接 B 站插件</strong>
+                <span>在扩展里打开配对，输入一次性配对码；配对后插件才能保存字幕。</span>
+                <Link className="btn btn-ghost btn-sm" to="/settings">去配对</Link>
+              </li>
+              <li>
+                <span className="home-start-num" aria-hidden="true">2</span>
+                <strong>在 B 站视频页读取字幕</strong>
+                <span>点插件面板的「读取字幕」，保存成功后会出现在视频库。</span>
+                <a className="btn btn-ghost btn-sm" href="https://www.bilibili.com" target="_blank" rel="noreferrer">打开 B 站</a>
+              </li>
+              <li>
+                <span className="home-start-num" aria-hidden="true">3</span>
+                <strong>回来看总结、提问</strong>
+                <span>解析完成后看速览、章节和卡片，把相关视频收进知识库。</span>
+                <Link className="btn btn-ghost btn-sm" to="/videos">去视频库</Link>
+              </li>
+            </ol>
+            <p className="inline-note">
+              视频没有字幕、或插件读不到时，在插件面板的「字幕」页上传 SRT/VTT，再回到视频页解析。
+            </p>
+          </section>
+        )}
         <ErrorBar message={askError} onDismiss={() => setAskError(null)} />
         {answer && (
           <div className="home-answer reading">

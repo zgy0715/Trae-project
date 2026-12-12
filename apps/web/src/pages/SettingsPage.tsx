@@ -289,6 +289,13 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
             </button>
           </header>
           <div className="setting-body">
+            <details className="inline-note">
+              <summary>扩展还没装好？</summary>
+              <p>
+                Edge / Chrome 打开扩展管理 → 开启「开发者模式」→「加载解压缩的扩展」→
+                选择 apps/extension/.output/chrome-mv3；装好后刷新 B 站页面。
+              </p>
+            </details>
             {pairing && (
               <div className="pairing-code">
                 <span className="code">{pairing.code}</span>

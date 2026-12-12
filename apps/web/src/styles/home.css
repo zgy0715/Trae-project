@@ -289,6 +289,75 @@
   color: var(--muted);
 }
 
+/* ---------- 首次使用三步引导 ---------- */
+
+.home-start {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.home-start-head {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.home-start-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-start-steps li {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.home-start-num {
+  display: grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+  font-size: var(--text-sm);
+  font-weight: 620;
+}
+
+.home-start-steps strong {
+  font-size: var(--text-sm);
+}
+
+.home-start-steps span:not(.home-start-num) {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+
+.home-start-steps .btn {
+  justify-self: start;
+  margin-top: 0.15rem;
+}
+
+@media (max-width: 60rem) {
+  .home-start-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .home-list {
   display: grid;
   border-top: 1px solid var(--line);

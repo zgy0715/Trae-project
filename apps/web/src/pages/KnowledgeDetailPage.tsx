@@ -392,9 +392,17 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
           <span className="block-count">{kb.videos.length} 个</span>
         </div>
         {kb.videos.length === 0 ? (
-          <p className="muted">
-            这个知识库还没有视频。点右上角「加入视频」，或去视频详情页点「加入知识库」。
-          </p>
+          <div className="empty">
+            <p>这个知识库还没有视频。把相关视频加进来，才能跨视频看概念和提问。</p>
+            <div className="row row-wrap">
+              <button type="button" className="btn btn-sm" onClick={() => setAddOpen(true)}>
+                加入视频
+              </button>
+              <Link className="btn btn-ghost btn-sm" to="/videos">
+                去视频库
+              </Link>
+            </div>
+          </div>
         ) : (
           <div className="vlist">
             {kb.videos.map((video) => (

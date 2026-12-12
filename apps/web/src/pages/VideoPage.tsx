@@ -975,9 +975,9 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
           <p className="inline-note">
             {hasSubtitle
               ? "从字幕里整理速览、章节和要点卡片，通常需要几十秒。每张卡片都会保留可回跳的字幕证据。"
-              : "在 B 站视频页用插件保存字幕后，再回到这里开始解析。"}
+              : "在 B 站视频页用插件读取字幕，读到后回到这里解析；没有字幕文件时，可在插件面板的「字幕」页上传 SRT/VTT。"}
           </p>
-          {hasSubtitle && (
+          {hasSubtitle ? (
             <div className="row">
               <button
                 type="button"
@@ -987,6 +987,21 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
               >
                 {busy ? "正在创建" : "开始解析"}
               </button>
+            </div>
+          ) : (
+            <div className="row row-wrap">
+              <Link className="btn btn-sm" to="/settings">连接 B 站插件</Link>
+              <a
+                className="btn btn-ghost btn-sm"
+                href={learning.video.original_url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                打开 B 站视频
+              </a>
+              <Link className="btn btn-ghost btn-sm" to={`/videos/${videoId}/transcript`}>
+                查看字幕页
+              </Link>
             </div>
           )}
         </section>

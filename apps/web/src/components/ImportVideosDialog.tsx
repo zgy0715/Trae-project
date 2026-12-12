@@ -67,7 +67,7 @@ export function ImportVideosDialog({ open, initialText = "", onClose, onImported
   const ready = result?.items.filter((item) => item.status === "ready").length ?? 0;
   return <Dialog open={open} title={done ? "链接已保存" : "添加 B 站视频"} onClose={() => { if (!pending.current) onClose(); }}>
     <div className="stack">
-      <p className="inline-note">粘贴 BV 号或完整视频链接，一行一个，最多 100 条。先保存链接，再到视频页用插件读取字幕。</p>
+      <p className="inline-note">粘贴 BV 号或完整视频链接，一行一个，最多 100 条。分 P 用链接里的 ?p=2 指定；保存后打开视频，标题会自动补全，再用插件读取字幕。</p>
       <ErrorBar message={error} onDismiss={() => setError(null)} />
       {!done && <>
         <label className="label" htmlFor="video-link-input">视频链接 / BV 号</label>
