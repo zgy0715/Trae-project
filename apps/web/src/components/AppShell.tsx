@@ -239,7 +239,6 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
                 contextOpen={contextVisible}
                 evidenceProvided={provided.evidence}
                 evidenceOpen={evidenceVisible}
-                reading={prefs.reading}
                 onToggleRail={() =>
                   update({ rail: railExpanded ? "collapsed" : "expanded" })
                 }
@@ -247,7 +246,6 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
                 onToggleEvidence={() =>
                   evidenceVisible ? closeEvidence() : openEvidence()
                 }
-                onReading={(reading) => update({ reading })}
               />
               <AccountMenu user={user} onLogout={onLogout} />
             </div>
@@ -270,7 +268,7 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
           />
         )}
 
-        <main className="console-main app-main" data-reading={prefs.reading}>
+        <main className="console-main app-main">
           <div className="console-inner">{children}</div>
         </main>
 

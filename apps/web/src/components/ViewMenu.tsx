@@ -1,8 +1,6 @@
 import {
   BookOpen,
   Check,
-  Maximize2,
-  Minimize2,
   Palette,
   PanelLeft,
   PanelRight,
@@ -10,7 +8,6 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import type { ReadingWidth } from "../lib/layout";
 import { THEMES, useTheme } from "../lib/theme";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
@@ -21,11 +18,9 @@ interface ViewMenuProps {
   contextOpen: boolean;
   evidenceProvided: boolean;
   evidenceOpen: boolean;
-  reading: ReadingWidth;
   onToggleRail: () => void;
   onToggleContext: () => void;
   onToggleEvidence: () => void;
-  onReading: (reading: ReadingWidth) => void;
 }
 
 interface ItemProps {
@@ -132,16 +127,6 @@ export function ViewMenu(props: ViewMenuProps) {
               onClick={() => run(props.onToggleEvidence)}
             />
           )}
-          <Item
-            icon={props.reading === "wide" ? Maximize2 : Minimize2}
-            label="阅读宽度"
-            value={props.reading === "wide" ? "宽" : "舒适"}
-            onClick={() =>
-              run(() =>
-                props.onReading(props.reading === "wide" ? "comfortable" : "wide"),
-              )
-            }
-          />
           <div className="my-1 border-t border-border md:hidden" />
           <p className="px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground md:hidden">
             主题

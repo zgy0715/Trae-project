@@ -5,7 +5,6 @@ export interface LayoutPrefs {
   context: number;
   evidence: number;
   evidenceOpen: boolean;
-  reading: ReadingWidth;
   rail: RailMode;
 }
 
@@ -28,7 +27,6 @@ export const LAYOUT_DEFAULTS: LayoutPrefs = {
   context: CONTEXT_RANGE.default,
   evidence: EVIDENCE_RANGE.default,
   evidenceOpen: false,
-  reading: "comfortable",
   rail: "collapsed",
 };
 
@@ -58,7 +56,6 @@ export function readLayout(): LayoutPrefs {
         typeof parsed.evidenceOpen === "boolean"
           ? parsed.evidenceOpen
           : LAYOUT_DEFAULTS.evidenceOpen,
-      reading: parsed.reading === "wide" ? "wide" : "comfortable",
       rail: parsed.rail === "expanded" ? "expanded" : "collapsed",
     };
   } catch {

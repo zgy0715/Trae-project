@@ -298,9 +298,6 @@ body.is-resizing {
   max-width: var(--reading-measure);
 }
 
-.app-main[data-reading="wide"] .reading {
-  max-width: 100%;
-}
 
 /* ---------- 覆盖式抽屉 ---------- */
 
