@@ -56,6 +56,7 @@ import {
   partLabel,
 } from "../lib/format";
 import { downloadCardImage, type CardImageInput } from "../lib/card-image";
+import { cardTypeLabel, contentKindOf } from "../lib/content-kind";
 import { forgetHiddenCard, rememberHiddenCard } from "../lib/hidden-cards";
 import { useNow, useVisibleInterval } from "../lib/use-visible-interval";
 import { Link } from "../router";
@@ -76,16 +77,7 @@ const STAGE_LABELS: Record<JobStage, string> = {
   validating: "证据校验",
 };
 
-const CARD_TYPE_LABELS: Record<LearningCard["type"], string> = {
-  fact: "事实",
-  concept: "概念",
-  method: "方法",
-  pitfall: "易错",
-  highlight: "亮点",
-  quote: "原话",
-  opinion: "观点",
-  context: "背景",
-};
+
 
 const ERROR_LABELS: Record<string, string> = {
   LLM_NOT_CONFIGURED: "服务端还没有配置模型密钥。",
@@ -180,7 +172,7 @@ function toMarkdown(learning: LearningResult): string {
     lines.push("## 要点卡片", "");
     cards.forEach((card, index) => {
       lines.push(
-        `### ${index + 1}. [${CARD_TYPE_LABELS[card.type]}] ${card.user_title ?? card.title}`,
+        `### ${index + 1}. [${cardTypeLabel(contentKindOf(learning.video), card.type)}] ${card.user_title ?? card.title}`,
         "",
         card.user_explanation ?? card.explanation,
         "",
@@ -216,7 +208,7 @@ function cardImageInput(card: LearningCard, videoTitle: string): CardImageInput 
   return {
     title: card.user_title ?? card.title,
     explanation: card.user_explanation ?? card.explanation,
-    typeLabel: CARD_TYPE_LABELS[card.type],
+    typeLabel: cardTypeLabel(contentKindOf({ title: videoTitle }), card.type),
     keyPoints: card.key_points,
     videoTitle,
     evidence: first
@@ -243,7 +235,7 @@ function CardNote({
   return (
     <article className="card" id={`card-${card.id}`}>
       <header className="card-head">
-        <span className={`card-type is-${card.type}`}>{CARD_TYPE_LABELS[card.type]}</span>
+        <span className={`card-type is-${card.type}`}>{cardTypeLabel(contentKindOf({ title: videoTitle }), card.type)}</span>
         <span className="spacer" />
         <button
           type="button"

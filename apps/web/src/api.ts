@@ -355,11 +355,12 @@ export function listHiddenCards(offset = 0) {
   );
 }
 
-export function listCards(params: { limit?: number; offset?: number; q?: string; starred?: boolean; videoId?: string }, signal?: AbortSignal) {
+export function listCards(params: { limit?: number; offset?: number; q?: string; starred?: boolean; videoId?: string; kind?: string }, signal?: AbortSignal) {
   const query = new URLSearchParams({ limit: String(params.limit ?? 30), offset: String(params.offset ?? 0) });
   if (params.q) query.set("q", params.q);
   if (params.starred) query.set("starred", "true");
   if (params.videoId) query.set("video_id", params.videoId);
+  if (params.kind) query.set("kind", params.kind);
   return requestData<{ items: { card: LearningCard; video: LearningVideo }[]; total: number; limit: number; offset: number }>(
     `/api/v1/cards?${query}`, { signal },
   );

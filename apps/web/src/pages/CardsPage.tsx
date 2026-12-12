@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import type { LearningCard, LearningVideo } from "@knowflow/contracts";
+import type { ContentKind, LearningCard, LearningVideo } from "@knowflow/contracts";
 
 import { listCards, patchCard } from "../api";
 import { ErrorBar } from "../components/Bars";
@@ -17,6 +17,7 @@ import {
   StarIcon,
 } from "../components/icons";
 import { downloadCardImage, type CardImageInput } from "../lib/card-image";
+import { CONTENT_KIND_LABELS, cardTypeLabel, contentKindOf } from "../lib/content-kind";
 import { errorMessage, formatRange, originalUrlAt, partLabel } from "../lib/format";
 import { Link } from "../router";
 import { useCatalogPage } from "../lib/use-catalog-page";
@@ -26,16 +27,14 @@ import { useCatalogPage } from "../lib/use-catalog-page";
 const INITIAL_GROUPS = 3;
 const GROUP_LIMIT = 6;
 
-const TYPE_LABELS: Record<LearningCard["type"], string> = {
-  fact: "事实",
-  concept: "概念",
-  method: "方法",
-  pitfall: "坑点",
-  highlight: "亮点",
-  quote: "原话",
-  opinion: "观点",
-  context: "背景",
-};
+const KIND_OPTIONS: { value: "all" | "learning" | ContentKind; label: string }[] = [
+  { value: "all", label: "全部内容" },
+  { value: "learning", label: "只看学习" },
+  { value: "game", label: "游戏" },
+  { value: "food", label: "美食" },
+  { value: "interview", label: "访谈" },
+  { value: "other", label: "其他" },
+];
 
 interface CardRow {
   card: LearningCard;
@@ -47,7 +46,7 @@ function imageInput(row: CardRow): CardImageInput {
   return {
     title: row.card.user_title ?? row.card.title,
     explanation: row.card.user_explanation ?? row.card.explanation,
-    typeLabel: TYPE_LABELS[row.card.type],
+    typeLabel: cardTypeLabel(contentKindOf(row.video), row.card.type),
     keyPoints: row.card.key_points,
     videoTitle: row.video.title,
     evidence: first
@@ -63,6 +62,7 @@ export function CardsPage() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [selectedVideo, setSelectedVideo] = useState<string>("all");
+  const [kindFilter, setKindFilter] = useState<"all" | "learning" | ContentKind>("all");
   const [starredOnly, setStarredOnly] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [visibleGroups, setVisibleGroups] = useState(INITIAL_GROUPS);
@@ -81,10 +81,12 @@ export function CardsPage() {
     const timer = window.setTimeout(() => { setDebouncedQuery(query.trim()); setOffset(0); }, 250);
     return () => window.clearTimeout(timer);
   }, [query, debouncedQuery]);
-  const catalog = useCatalogPage(JSON.stringify([debouncedQuery, starredOnly, selectedVideo, offset]), (signal) =>
+  const catalog = useCatalogPage(JSON.stringify([debouncedQuery, starredOnly, selectedVideo, kindFilter, offset]), (signal) =>
     listCards({ limit: PAGE_SIZE, offset, q: debouncedQuery,
-      starred: starredOnly, videoId: selectedVideo === "all" ? undefined : selectedVideo }, signal));
+      starred: starredOnly, videoId: selectedVideo === "all" ? undefined : selectedVideo,
+      kind: kindFilter === "all" ? undefined : kindFilter }, signal));
   const queryPending = query.trim() !== debouncedQuery;
+  const hasFilter = Boolean(debouncedQuery || starredOnly || selectedVideo !== "all" || kindFilter !== "all");
   const rows = queryPending ? null : catalog.data?.items ?? null;
   const total = catalog.data?.total ?? 0;
   useEffect(() => {
@@ -98,7 +100,7 @@ export function CardsPage() {
   // 换筛选条件后回到第一屏，避免「加载更多」的旧状态把首屏重新撑大。
   useEffect(() => {
     setVisibleGroups(INITIAL_GROUPS);
-  }, [query, selectedVideo, starredOnly]);
+  }, [query, selectedVideo, kindFilter, starredOnly]);
 
   const toggleStar = async (row: CardRow) => {
     if (starRequests.current.has(row.card.id)) return;
@@ -199,11 +201,12 @@ export function CardsPage() {
 
   const renderCard = (row: CardRow) => {
     const first = row.card.evidence[0];
+    const kind = contentKindOf(row.video);
     return (
       <article className={`note-card is-${row.card.type}`} key={row.card.id}>
         <header className="note-head">
           <span className={`card-type is-${row.card.type}`}>
-            {TYPE_LABELS[row.card.type]}
+            {cardTypeLabel(kind, row.card.type)}
           </span>
           <span className="spacer" />
           <button
@@ -342,6 +345,23 @@ export function CardsPage() {
             </button>
           ))}
         </div>
+        <label className="card-kind-filter">
+          <span className="sr-only">按内容类型筛选</span>
+          <select
+            className="input"
+            value={kindFilter}
+            onChange={(event) => {
+              setKindFilter(event.currentTarget.value as "all" | "learning" | ContentKind);
+              setOffset(0);
+            }}
+          >
+            {KIND_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <button
           type="button"
           className={`tag${starredOnly ? " is-active" : ""}`}
@@ -365,12 +385,12 @@ export function CardsPage() {
         actions={<button type="button" className="btn btn-ghost" onClick={catalog.reload}>重新加载</button>} />}
 
       {!catalog.error && rows !== null && rows.length === 0 && (
-        <EmptyState title={debouncedQuery || starredOnly || selectedVideo !== "all" ? "没有匹配的卡片" : "还没有卡片"}
-          body={debouncedQuery || starredOnly || selectedVideo !== "all"
+        <EmptyState title={hasFilter ? "没有匹配的卡片" : "还没有卡片"}
+          body={hasFilter
             ? "换一个关键词，或清除筛选查看全部卡片。" : "视频整理完成后，要点卡片会出现在这里。"}
-          actions={debouncedQuery || starredOnly || selectedVideo !== "all"
+          actions={hasFilter
             ? <button type="button" className="btn btn-ghost" onClick={() => {
-                setQuery(""); setDebouncedQuery(""); setSelectedVideo("all"); setStarredOnly(false); setOffset(0);
+                setQuery(""); setDebouncedQuery(""); setSelectedVideo("all"); setKindFilter("all"); setStarredOnly(false); setOffset(0);
               }}>清除筛选</button>
             : <Link className="btn btn-ghost" to="/videos">去视频库</Link>} />
       )}
@@ -390,6 +410,9 @@ export function CardsPage() {
                 {group.video.title}
               </Link>
               <span className="card-group-count">{group.cards.length} 张卡片</span>
+              <span className="card-group-kind">
+                {CONTENT_KIND_LABELS[contentKindOf(group.video)]}
+              </span>
               {group.video.part_number !== null && (
                 <span className="card-group-part">{partLabel(group.video.part_number)}</span>
               )}

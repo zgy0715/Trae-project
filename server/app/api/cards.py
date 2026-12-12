@@ -37,10 +37,11 @@ class CardPatch(BaseModel):
 
 @router.get("/cards")
 def list_cards(request: Request, limit: int = 30, offset: int = 0, q: str = "",
-    starred: bool = False, video_id: str | None = None,
+    starred: bool = False, video_id: str | None = None, kind: str = "",
     context: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db_session)):
     return envelope(page_cards(db, context.user.id, limit=max(1, min(limit, 100)),
-        offset=max(0, offset), q=q, starred=starred, video_id=video_id), request)
+        offset=max(0, offset), q=q, starred=starred, video_id=video_id,
+        kind=kind), request)
 
 
 @router.get("/cards/hidden")

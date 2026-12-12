@@ -10,3 +10,21 @@
   justify-content: center;
   padding: 0.25rem 0 1.5rem;
 }
+
+.card-kind-filter {
+  display: inline-flex;
+  align-items: center;
+}
+
+.card-kind-filter .input {
+  width: auto;
+  min-height: 2.25rem;
+  padding: 0 0.65rem;
+  border-radius: var(--r-pill);
+  font-size: var(--text-sm);
+}
+
+.card-group-kind {
+  font-size: var(--text-sm);
+  color: var(--accent-ink);
+}

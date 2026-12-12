@@ -34,6 +34,7 @@ from ..models import (
     utcnow,
 )
 from .auth import add_audit
+from .content_kind import infer_content_kind
 from .evidence import (
     ContentInvalid,
     EvidenceInvalid,
@@ -630,6 +631,7 @@ def video_brief(video: Video) -> dict[str, Any]:
         "video_key": video.video_key,
         "part_number": video.part_number,
         "original_url": video.original_url,
+        "content_kind": infer_content_kind(video.title),
     }
 
 

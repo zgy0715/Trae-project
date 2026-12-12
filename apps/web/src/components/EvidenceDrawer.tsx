@@ -3,19 +3,11 @@ import { ModalSurface } from "./ModalSurface";
 
 import type { LearningCard, LearningVideo } from "@knowflow/contracts";
 
+import { cardTypeLabel, contentKindOf } from "../lib/content-kind";
 import { formatRange, originalUrlAt } from "../lib/format";
 import { CloseIcon, ExternalIcon } from "./icons";
 
-const CARD_TYPE_LABELS: Record<LearningCard["type"], string> = {
-  fact: "事实",
-  concept: "概念",
-  method: "方法",
-  pitfall: "易错",
-  highlight: "亮点",
-  quote: "原话",
-  opinion: "观点",
-  context: "背景",
-};
+
 
 interface EvidenceDrawerProps {
   card: LearningCard | null;
@@ -42,7 +34,7 @@ export function EvidenceDrawer({ card, video, open, onClose }: EvidenceDrawerPro
         <div className="dialog-head">
           <div>
             <p className="label">
-              字幕证据 · {card.evidence.length} 段 · {CARD_TYPE_LABELS[card.type]}
+              字幕证据 · {card.evidence.length} 段 · {cardTypeLabel(video ? contentKindOf(video) : "other", card.type)}
             </p>
             <h2 className="h2" id={titleId} style={{ marginTop: "0.25rem" }}>
               {card.user_title ?? card.title}

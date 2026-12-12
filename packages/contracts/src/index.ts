@@ -159,12 +159,16 @@ export interface LearningCard {
   evidence: EvidenceSegment[];
 }
 
+export type ContentKind = "course" | "game" | "food" | "interview" | "other";
+
 export interface LearningVideo {
   id: string;
   title: string;
   video_key: string;
   part_number: number | null;
   original_url: string;
+  /** 标题级粗分，用于卡片文案与筛选；不是视频事实。 */
+  content_kind?: ContentKind;
 }
 
 export interface LearningAnalysis {

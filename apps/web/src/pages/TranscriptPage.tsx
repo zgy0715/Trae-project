@@ -12,6 +12,7 @@ import {
 import { ErrorBar, NoticeBar } from "../components/Bars";
 import { QaWorkbench } from "../components/QaWorkbench";
 import { ChevronIcon, ExternalIcon } from "../components/icons";
+import { cardTypeLabel, contentKindOf } from "../lib/content-kind";
 import { errorMessage, formatClock, formatRange, originalUrlAt } from "../lib/format";
 import { Link } from "../router";
 
@@ -21,16 +22,7 @@ const SOURCE_LABELS: Record<string, string> = {
   page_visible: "页面读取",
 };
 
-const CARD_TYPE_LABELS: Record<LearningCard["type"], string> = {
-  fact: "事实",
-  concept: "概念",
-  method: "方法",
-  pitfall: "易错",
-  highlight: "亮点",
-  quote: "原话",
-  opinion: "观点",
-  context: "背景",
-};
+
 
 function highlight(text: string, keyword: string): ReactNode {
   const clean = keyword.trim();
@@ -449,7 +441,7 @@ export function TranscriptPage({ videoId }: TranscriptPageProps) {
                         {selectedCards.map((card) => (
                           <li key={card.id}>
                             <span className={`card-type is-${card.type}`}>
-                              {CARD_TYPE_LABELS[card.type]}
+                              {cardTypeLabel(contentKindOf(learning.video), card.type)}
                             </span>
                             <span>{card.user_title ?? card.title}</span>
                           </li>
