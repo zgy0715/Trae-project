@@ -226,6 +226,9 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
               </span>
               <span className="topbar-here">{routeLabel(route)}</span>
             </nav>
+            <Link className="topbar-intro" to="/?landing=1">
+              产品介绍
+            </Link>
 
             <div className="topbar-actions">
               <GlobalSearch />
@@ -246,9 +249,6 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
                 }
                 onReading={(reading) => update({ reading })}
               />
-              <Link className="topbar-intro" to="/?landing=1">
-                产品介绍
-              </Link>
               <AccountMenu user={user} onLogout={onLogout} />
             </div>
           </div>
