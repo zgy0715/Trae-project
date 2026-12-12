@@ -25,6 +25,7 @@ import { AnswerCard } from "../components/AnswerCard";
 import { ErrorBar } from "../components/Bars";
 import { Composer } from "../components/Composer";
 import { HomeFirstRun } from "../components/HomeFirstRun";
+import { LearningDonut } from "../components/LearningDonut";
 import { ImportVideosDialog } from "../components/ImportVideosDialog";
 import { EmptyState } from "../components/EmptyState";
 import { SkeletonBlock } from "../components/Skeleton";
@@ -163,7 +164,6 @@ export function HomePage() {
     };
   }, [overview, videos, kbs, threadTotal, watchlistTotal]);
 
-  const progress = stats.videos > 0 ? Math.round((stats.parsed / stats.videos) * 100) : 0;
   const loading = kbs === null || videos === null;
   const hasKbs = (kbs?.length ?? 0) > 0;
   const hasVideos = (videos?.length ?? 0) > 0;
@@ -392,16 +392,7 @@ export function HomePage() {
               <span className="block-count">本机</span>
             </div>
             <div className="overview-main">
-              <div
-                className="overview-ring"
-                style={{
-                  background: `conic-gradient(var(--accent) ${progress}%, var(--surface-3) 0)`,
-                }}
-                role="img"
-                aria-label={`解析完成 ${progress}%`}
-              >
-                <span>{progress}%</span>
-              </div>
+              <LearningDonut parsed={stats.parsed} total={stats.videos} />
               <div className="overview-copy">
                 <strong>
                   {stats.parsed} / {stats.videos} 个视频已解析
