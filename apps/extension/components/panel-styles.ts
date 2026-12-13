@@ -103,6 +103,23 @@ export const styles: Record<string, CSSProperties> = {
   },
   dot: { width: "6px", height: "6px", borderRadius: "50%", background: OK },
   dotIdle: { width: "6px", height: "6px", borderRadius: "50%", background: FAINT },
+  resultTabs: {
+    display: "flex",
+    gap: "2px",
+    marginBottom: "2px",
+    borderBottom: `1px solid ${LINE}`,
+  },
+  resultTab: {
+    padding: "6px 8px",
+    borderBottom: "2px solid transparent",
+    fontSize: "12.5px",
+    color: MUTED,
+  },
+  resultTabActive: {
+    borderBottomColor: ACCENT,
+    color: INK,
+    fontWeight: 600,
+  },
   tabs: {
     display: "grid",
     gridAutoFlow: "column",

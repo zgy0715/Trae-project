@@ -391,7 +391,7 @@ export function AnalysisPanel({
 
       {learning && (
         <>
-          <div style={styles.tabs}>
+          <div style={styles.resultTabs}>
             {(
               [
                 ["cards", "要点"],
@@ -403,7 +403,7 @@ export function AnalysisPanel({
               <button
                 key={id}
                 type="button"
-                style={{ ...styles.tab, ...(tab === id ? styles.tabActive : {}) }}
+                style={{ ...styles.resultTab, ...(tab === id ? styles.resultTabActive : {}) }}
                 onClick={() => setTab(id)}
               >
                 {label}
