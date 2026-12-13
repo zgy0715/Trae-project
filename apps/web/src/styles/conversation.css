@@ -346,6 +346,43 @@
   text-align: center;
 }
 
+/* 空会话占满主画布并垂直居中，输入框用正常聊天宽度，不再缩成一张小卡。 */
+.chat-main.is-empty {
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-main.is-empty .chat-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: auto;
+}
+
+.chat-empty-intro {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+}
+
+.chat-empty-compose {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.chat-empty .composer {
+  width: min(42rem, 100%);
+  text-align: left;
+}
+
 .chat-empty-actions {
   justify-content: center;
 }

@@ -270,43 +270,47 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
         />
       )}
 
-      <main className="chat-main">
+      <main className={`chat-main${threadId === null ? " is-empty" : ""}`}>
         {threadId === null && (
           <div className="chat-empty">
-            <h1 className="h2">开始一段新对话</h1>
-            <p className="inline-note">
-              选一个知识库直接提问，回答会带字幕引用；也可以从左侧打开历史会话继续追问。
-            </p>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm chat-empty-list"
-              onClick={() => setListOpen(true)}
-            >
-              <SidebarIcon />
-              会话列表
-            </button>
-            {composeScopes === null ? (
-              <p className="inline-note">正在读取知识库…</p>
-            ) : composeScopes.length === 0 ? (
+            <div className="chat-empty-intro">
+              <h1 className="h2">开始一段新对话</h1>
               <p className="inline-note">
-                还没有知识库，先<Link to="/knowledge">创建一个</Link>，再回来提问。
+                选一个知识库直接提问，回答会带字幕引用；也可以从左侧打开历史会话继续追问。
               </p>
-            ) : (
-              <Composer
-                scopes={composeScopes}
-                scopeId={composeScopeId}
-                onScopeChange={(id) => {
-                  setComposeScopeId(id);
-                  writeLastKbId(id);
-                }}
-                onSubmit={handleNewAsk}
-                busy={busy}
-                placeholder="问这个知识库，例如：最核心的几个主题是什么？"
-                hint={
-                  askError ? <span className="inline-note">{askError}</span> : null
-                }
-              />
-            )}
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm chat-empty-list"
+                onClick={() => setListOpen(true)}
+              >
+                <SidebarIcon />
+                会话列表
+              </button>
+            </div>
+            <div className="chat-empty-compose">
+              {composeScopes === null ? (
+                <p className="inline-note">正在读取知识库…</p>
+              ) : composeScopes.length === 0 ? (
+                <p className="inline-note">
+                  还没有知识库，先<Link to="/knowledge">创建一个</Link>，再回来提问。
+                </p>
+              ) : (
+                <Composer
+                  scopes={composeScopes}
+                  scopeId={composeScopeId}
+                  onScopeChange={(id) => {
+                    setComposeScopeId(id);
+                    writeLastKbId(id);
+                  }}
+                  onSubmit={handleNewAsk}
+                  busy={busy}
+                  placeholder="问这个知识库，例如：最核心的几个主题是什么？"
+                  hint={
+                    askError ? <span className="inline-note">{askError}</span> : null
+                  }
+                />
+              )}
+            </div>
           </div>
         )}
 
