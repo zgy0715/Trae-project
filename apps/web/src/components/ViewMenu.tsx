@@ -80,16 +80,14 @@ export function ViewMenu(props: ViewMenuProps) {
   useEffect(() => {
     if (!open) return;
     const raf = window.requestAnimationFrame(() => {
-      menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+      visibleItems()[0]?.focus();
     });
     return () => window.cancelAnimationFrame(raf);
   }, [open]);
 
   const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    const items = Array.from(
-      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [],
-    );
+    const items = visibleItems();
     if (items.length === 0) return;
     event.preventDefault();
     const current = items.indexOf(document.activeElement as HTMLButtonElement);
@@ -97,6 +95,11 @@ export function ViewMenu(props: ViewMenuProps) {
     const next = (current + step + items.length) % items.length;
     items[next]?.focus();
   };
+
+  const visibleItems = (): HTMLButtonElement[] =>
+    Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [],
+    ).filter((item) => item.getClientRects().length > 0 && !item.disabled);
 
   const run = (action: () => void) => {
     action();
@@ -110,9 +113,7 @@ export function ViewMenu(props: ViewMenuProps) {
       onKeyDown={(event) => {
         if (!open) return;
         if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-        const items = Array.from(
-          rootRef.current?.querySelectorAll<HTMLButtonElement>('[role="menu"] button') ?? [],
-        );
+        const items = visibleItems();
         if (items.length === 0) return;
         event.preventDefault();
         const current = items.indexOf(document.activeElement as HTMLButtonElement);
