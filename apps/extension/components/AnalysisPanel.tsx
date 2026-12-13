@@ -16,6 +16,7 @@ import type { SubtitleDraftState } from "../lib/subtitles";
 import { formatClock } from "../lib/format";
 import { AnalysisCards } from "./AnalysisCards";
 import { PanelQa } from "./PanelQa";
+import { useStaleLearningWarning } from "./useStaleLearningWarning";
 import { SaveToKnowledgeBase } from "./SaveToKnowledgeBase";
 import { submitDraftAnalysis } from "../lib/analysis-submission";
 import { styles } from "./panel-styles";
@@ -145,6 +146,8 @@ export function AnalysisPanel({
   }, [draftState, session]);
 
   const autoStartHandled = useRef(0);
+
+  const staleWarning = useStaleLearningWarning(learning);
   useEffect(() => {
     if (!autoStartSignal || autoStartSignal === autoStartHandled.current) {
       return;
@@ -367,6 +370,15 @@ export function AnalysisPanel({
               {track ? "重试解析" : "重新读取字幕"}
             </button>
           )}
+        </div>
+      )}
+
+      {staleWarning && (
+        <div style={styles.warnBox} role="alert">
+          <p style={styles.warnText}>{staleWarning}</p>
+          <button type="button" style={styles.secondary} onClick={onReadSubtitles}>
+            重新读取并整理
+          </button>
         </div>
       )}
 

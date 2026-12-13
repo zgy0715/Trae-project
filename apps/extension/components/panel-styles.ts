@@ -344,6 +344,14 @@ export const styles: Record<string, CSSProperties> = {
     WebkitLineClamp: 2,
   },
   quoteMeta: { fontSize: "13px", color: ACCENT_INK, textAlign: "left" },
+  warnBox: {
+    display: "grid",
+    gap: "6px",
+    padding: "8px 10px",
+    border: "1px solid rgba(154,98,6,.24)",
+    borderRadius: "9px",
+    background: WARN_WASH,
+  },
   seekToast: {
     position: "sticky",
     top: "56px",
