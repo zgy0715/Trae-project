@@ -3,7 +3,7 @@ import type { LearningCard, LearningVideo } from "@knowflow/contracts";
 import { downloadCardImage, type CardImageInput } from "../lib/card-image";
 import { cardTypeLabel, contentKindOf } from "../lib/content-kind";
 import { formatRange, originalUrlAt } from "../lib/format";
-import { DownloadIcon, EditIcon, ExternalIcon, EyeIcon, StarIcon } from "./icons";
+import { DownloadIcon, EditIcon, ExternalIcon, EyeOffIcon, StarIcon } from "./icons";
 
 export interface CardRow {
   card: LearningCard;
@@ -79,12 +79,12 @@ export function CardTile({
         <button
           type="button"
           className="icon-btn"
-          aria-label="隐藏卡片"
-          title="隐藏卡片"
+          aria-label="隐藏这张卡片"
+          title="隐藏卡片（可在设置里恢复）"
           disabled={hiding}
           onClick={onHide}
         >
-          <EyeIcon />
+          <EyeOffIcon />
         </button>
       </header>
 

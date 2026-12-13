@@ -40,6 +40,8 @@ export function CardsPage() {
     new URLSearchParams(window.location.search).get("video") ?? "all",
   );
   const [hidingId, setHidingId] = useState<string | null>(null);
+  const [hiddenNotice, setHiddenNotice] = useState<{ cardId: string; title: string } | null>(null);
+  const hiddenNoticeTimer = useRef<number | null>(null);
   const [expandedCards, setExpandedCards] = useState<Set<string>>(() => new Set());
   const lastData = useRef<CardsPageData | null>(null);
   const [kindFilter, setKindFilter] = useState<"all" | "learning" | ContentKind>("all");
@@ -133,6 +135,14 @@ export function CardsPage() {
     try {
       await patchCard(row.card.id, { status: "hidden" });
       setRows((previous) => previous.filter((item) => item.card.id !== row.card.id));
+      setHiddenNotice({
+        cardId: row.card.id,
+        title: row.card.user_title ?? row.card.title,
+      });
+      if (hiddenNoticeTimer.current !== null) {
+        window.clearTimeout(hiddenNoticeTimer.current);
+      }
+      hiddenNoticeTimer.current = window.setTimeout(() => setHiddenNotice(null), 6000);
       catalog.refresh(true);
     } catch (caught) {
       setError(errorMessage(caught));
@@ -140,6 +150,26 @@ export function CardsPage() {
       setHidingId(null);
     }
   };
+
+  const undoHide = async () => {
+    if (!hiddenNotice) return;
+    setError(null);
+    try {
+      await patchCard(hiddenNotice.cardId, { status: "published" });
+      setHiddenNotice(null);
+      catalog.refresh(true);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (hiddenNoticeTimer.current !== null) {
+        window.clearTimeout(hiddenNoticeTimer.current);
+      }
+    };
+  }, []);
 
   const openEdit = (row: CardRow) => setEditing(row);
   // 接口会同时检索生成原文与个人改写；页面不能再按当前显示文字二次过滤。
@@ -284,6 +314,17 @@ export function CardsPage() {
       </div>
 
       <ErrorBar message={error} onDismiss={() => setError(null)} />
+
+      {hiddenNotice && (
+        <div className="banner" role="status" style={{ marginBottom: "1rem" }}>
+          <span className="banner-text">
+            已隐藏《{hiddenNotice.title}》，可以在设置里恢复。
+          </span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void undoHide()}>
+            撤销
+          </button>
+        </div>
+      )}
 
       {loading && !page && <CardGroupsSkeleton />}
       {!queryPending && catalog.error && <EmptyState
