@@ -123,7 +123,7 @@ export function EvidenceRail({
       {citations.length === 0 ? (
         <p className="inline-note">
           {emptyText ??
-            "这次回答没有可用的字幕引用。可以换一种问法，或先确认视频有字幕。"}
+            "提问后，回答引用的字幕会显示在这里。"}
         </p>
       ) : (
         <ol className="evidence-list">
@@ -139,9 +139,11 @@ export function EvidenceRail({
           ))}
         </ol>
       )}
-      <p className="evidence-rail-note">
-        引用来自当次字幕证据包，未通过校验的引用不会出现在这里。
-      </p>
+      {citations.length > 0 && (
+        <p className="evidence-rail-note">
+          引用来自当次字幕证据包，未通过校验的引用不会出现在这里。
+        </p>
+      )}
     </aside>
   );
 }

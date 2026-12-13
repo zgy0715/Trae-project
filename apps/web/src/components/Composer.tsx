@@ -72,7 +72,7 @@ export function Composer({
       />
       <div className="composer-bar">
         <label className="composer-scope">
-          <span className="sr-only">提问范围</span>
+          <span className="composer-scope-label">范围</span>
           <select
             className="input"
             value={scopeId ?? ""}
