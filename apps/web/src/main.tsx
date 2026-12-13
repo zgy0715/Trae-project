@@ -17,6 +17,7 @@ import "./styles/transcript.css";
 import "./styles/shell.css";
 import "./styles/home.css";
 import "./styles/collections.css";
+import "./styles/settings.css";
 import "./styles/knowledge.css";
 import "./styles/cards.css";
 import "./styles/search.css";

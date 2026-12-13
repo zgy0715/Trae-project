@@ -19,6 +19,7 @@ import {
 import { ErrorBar, NoticeBar } from "../components/Bars";
 import { SkeletonBlock } from "../components/Skeleton";
 import { errorMessage, formatDateTime } from "../lib/format";
+import { Link } from "../router";
 import {
   forgetHiddenCard,
   loadHiddenCards,
@@ -45,6 +46,7 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
   const [restoringId, setRestoringId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [section, setSection] = useState<"account" | "status" | "pairing" | "hidden">("account");
   const copiedTimer = useRef<number | null>(null);
   const hiddenRequest = useRef(0);
 
@@ -191,8 +193,32 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
       <ErrorBar message={error} onDismiss={() => setError(null)} />
       <NoticeBar message={notice} onDismiss={() => setNotice(null)} />
 
-      <div className="settings-grid">
-        <section className="setting-card">
+      <div className="settings-layout">
+        <nav className="settings-nav" aria-label="设置分区">
+          {(
+            [
+              ["account", "账号"],
+              ["status", "服务状态"],
+              ["pairing", "扩展配对"],
+              ["hidden", "隐藏的卡片"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={`settings-nav-item${section === id ? " is-active" : ""}`}
+              aria-current={section === id ? "page" : undefined}
+              onClick={() => setSection(id)}
+            >
+              {label}
+              {id === "hidden" && hiddenTotal !== null && (
+                <span className="settings-nav-count">{hiddenTotal}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+        <div className="settings-panel">
+        <section className="setting-card" hidden={section !== "account"}>
           <header className="setting-head">
             <div>
               <h2 className="setting-title">账号</h2>
@@ -217,7 +243,7 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
           </div>
         </section>
 
-        <section className="setting-card">
+        <section className="setting-card" hidden={section !== "status"}>
           <header className="setting-head">
             <div>
               <h2 className="setting-title">服务状态</h2>
@@ -268,10 +294,13 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
                 </div>
               </dl>
             )}
+            <Link className="btn btn-ghost btn-sm" to="/jobs">
+              打开解析队列（排查用）
+            </Link>
           </div>
         </section>
 
-        <section className="setting-card is-wide">
+        <section className="setting-card" hidden={section !== "pairing"}>
           <header className="setting-head">
             <div>
               <h2 className="setting-title">扩展配对</h2>
@@ -351,7 +380,7 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
           </div>
         </section>
 
-        <section className="setting-card is-wide">
+        <section className="setting-card" hidden={section !== "hidden"}>
           <header className="setting-head">
             <div>
               <h2 className="setting-title">隐藏的卡片</h2>
@@ -396,6 +425,7 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
             )}
           </div>
         </section>
+        </div>
       </div>
     </div>
   );
