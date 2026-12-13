@@ -188,6 +188,11 @@ export function LibraryPage() {
   const [menuId, setMenuId] = useState<string | null>(null);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<VideoListItem | null>(null);
+  const [undoNotice, setUndoNotice] = useState<{
+    video: VideoListItem;
+    previousArchived: boolean;
+  } | null>(null);
+  const undoNoticeTimer = useRef<number | null>(null);
   const [query, setQuery] = useState(() => {
     const raw = new URLSearchParams(window.location.search).get("q");
     return raw ?? "";
@@ -253,6 +258,11 @@ export function LibraryPage() {
     try {
       await patchVideo(video.id, archived);
       setMenuId(null);
+      setUndoNotice({ video, previousArchived: !archived });
+      if (undoNoticeTimer.current !== null) {
+        window.clearTimeout(undoNoticeTimer.current);
+      }
+      undoNoticeTimer.current = window.setTimeout(() => setUndoNotice(null), 6000);
       catalog.refresh(true);
     } catch (caught) {
       setError(errorMessage(caught));
@@ -260,6 +270,30 @@ export function LibraryPage() {
       setActionBusyId(null);
     }
   };
+
+  const handleUndoArchive = async () => {
+    if (!undoNotice) return;
+    const { video, previousArchived } = undoNotice;
+    setActionBusyId(video.id);
+    setError(null);
+    try {
+      await patchVideo(video.id, previousArchived);
+      setUndoNotice(null);
+      catalog.refresh(true);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (undoNoticeTimer.current !== null) {
+        window.clearTimeout(undoNoticeTimer.current);
+      }
+    };
+  }, []);
 
   const handleDelete = async () => {
     if (!pendingDelete) {
@@ -271,6 +305,7 @@ export function LibraryPage() {
       await deleteVideo(pendingDelete.id);
       setPendingDelete(null);
       setMenuId(null);
+      setUndoNotice(null);
       catalog.refresh(true);
     } catch (caught) {
       setError(errorMessage(caught));
@@ -353,6 +388,24 @@ export function LibraryPage() {
 
       <ErrorBar message={error} onDismiss={() => setError(null)} />
 
+      {undoNotice && (
+        <div className="banner" role="status" style={{ marginBottom: "1rem" }}>
+          <span className="banner-text">
+            {undoNotice.previousArchived
+              ? `已恢复《${undoNotice.video.title}》到视频库。`
+              : `已归档《${undoNotice.video.title}》，可在「已归档」里找回。`}
+          </span>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => void handleUndoArchive()}
+            disabled={actionBusyId === undoNotice.video.id}
+          >
+            撤销
+          </button>
+        </div>
+      )}
+
       {(queryPending || catalog.loading) && <PosterGridSkeleton />}
       {!queryPending && catalog.error && <EmptyState
         title={catalog.data ? "更新暂时失败，仍显示上次结果" : "暂时没能加载视频"}
@@ -425,6 +478,18 @@ export function LibraryPage() {
               删除《{pendingDelete.title}》后，它的字幕、分析、卡片和证据会一起清理，
               并从所有知识库移除；这个操作不能撤销。
             </p>
+            <p className="inline-note">
+              {partLabel(pendingDelete.part_number)} ·{" "}
+              {pendingDelete.duration_seconds
+                ? `${formatClock(pendingDelete.duration_seconds)} · `
+                : ""}
+              {pendingDelete.segment_count} 段字幕 · {pendingDelete.video_key}
+            </p>
+            {all.filter((video) => video.title === pendingDelete.title).length > 1 && (
+              <p className="inline-note">
+                当前列表有多个同名视频，请用分 P、时长和 BV 号确认要删的是哪一个。
+              </p>
+            )}
             <p className="inline-note">
               想保留内容又不想在列表里看到它，可以先用「归档」。
             </p>
