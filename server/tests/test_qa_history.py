@@ -176,6 +176,33 @@ def test_threads_pagination(workspace) -> None:
     assert next_page["items"][0]["id"] == first["thread_id"]
 
 
+def test_delete_thread_is_owner_scoped(workspace, make_user) -> None:
+    client = workspace["client"]
+    csrf = workspace["csrf"]
+    answer = ask(client, csrf, workspace["scope"], "进程和线程的区别是什么？")
+    thread_id = answer["thread_id"]
+
+    deleted = client.delete(
+        f"/api/v1/qa/threads/{thread_id}", headers=web_headers(csrf)
+    )
+    assert deleted.status_code == 204, deleted.text
+    assert client.get(f"/api/v1/qa/threads/{thread_id}").status_code == 404
+    assert client.delete(
+        f"/api/v1/qa/threads/{thread_id}", headers=web_headers(csrf)
+    ).status_code == 404
+
+    other = ask(client, csrf, workspace["scope"], "另一个问题")
+    make_user("bob")
+    bob_client = client.__class__(client.app)
+    with bob_client:
+        bob_csrf = login(bob_client, "bob")
+        blocked = bob_client.delete(
+            f"/api/v1/qa/threads/{other['thread_id']}",
+            headers=web_headers(bob_csrf),
+        )
+        assert blocked.status_code == 404
+
+
 def test_unknown_thread_is_404(workspace) -> None:
     response = workspace["client"].get("/api/v1/qa/threads/does-not-exist")
     assert response.status_code == 404

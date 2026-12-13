@@ -7,7 +7,13 @@ import type {
   QaThreadSummary,
 } from "@knowflow/contracts";
 
-import { askQuestion, getQaThread, listKnowledgeBases, listQaThreads } from "../../api";
+import {
+  askQuestion,
+  deleteQaThread,
+  getQaThread,
+  listKnowledgeBases,
+  listQaThreads,
+} from "../../api";
 import { ErrorBar } from "../Bars";
 import { Composer } from "../Composer";
 import { EvidenceRail } from "../EvidenceRail";
@@ -238,6 +244,22 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
 
   const canAsk = Boolean(detail && detail.thread.scope.ids.length > 0);
 
+  const handleDeleteThread = async (thread: QaThreadSummary) => {
+    if (!window.confirm(`删除对话《${thread.title}》？此操作不能撤销。`)) {
+      return;
+    }
+    try {
+      await deleteQaThread(thread.id);
+      if (thread.id === threadId) {
+        setDetail(null);
+        navigate("/conversations");
+      }
+      await loadThreads();
+    } catch (caught) {
+      setListError(errorMessage(caught));
+    }
+  };
+
   const handleNewAsk = async (text: string) => {
     if (!composeScopeId) {
       setAskError("还没有可提问的知识库，先去知识库创建一个。");
@@ -268,6 +290,7 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
         onNew={() => navigate("/conversations")}
         onNavigate={() => setListOpen(false)}
         onClose={() => setListOpen(false)}
+        onDelete={(thread) => void handleDeleteThread(thread)}
         total={threadTotal}
         loadingMore={loadingMore}
         onLoadMore={() => void loadMore()}

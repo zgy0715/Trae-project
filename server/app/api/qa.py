@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..api.deps import AuthContext, get_auth_context, get_db_session, require_csrf
 from ..api.responses import envelope
+from ..core.errors import not_found
 from ..models import QaThread
+from ..services.auth import add_audit
 from ..services.qa import run_qa
 from ..services.qa_history import list_threads, thread_detail
 
@@ -88,3 +90,30 @@ def read_qa_thread(
         thread_detail(db, owner_id=context.user.id, thread_id=thread_id),
         request,
     )
+
+
+@router.delete("/qa/threads/{thread_id}", status_code=204)
+def delete_qa_thread(
+    thread_id: str,
+    context: AuthContext = Depends(require_csrf),
+    db: Session = Depends(get_db_session),
+) -> Response:
+    thread = db.scalar(
+        select(QaThread).where(
+            QaThread.id == thread_id,
+            QaThread.owner_id == context.user.id,
+        )
+    )
+    if thread is None:
+        raise not_found("对话不存在。")
+    add_audit(
+        db,
+        context.user.id,
+        "qa.thread_deleted",
+        "qa_thread",
+        thread.id,
+        {"scope_type": thread.scope_type},
+    )
+    db.delete(thread)
+    db.commit()
+    return Response(status_code=204)

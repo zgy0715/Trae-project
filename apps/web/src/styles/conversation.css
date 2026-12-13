@@ -99,6 +99,36 @@
   background: var(--surface-2);
 }
 
+.chat-item-row {
+  position: relative;
+}
+
+.chat-item-row .chat-item {
+  padding-right: 2.2rem;
+}
+
+.chat-item-delete {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  width: 30px;
+  height: 30px;
+  color: var(--faint);
+  opacity: 0;
+  transform: translateY(-50%);
+}
+
+.chat-item-row:hover .chat-item-delete,
+.chat-item-delete:focus-visible {
+  opacity: 1;
+}
+
+@media (max-width: 64rem) {
+  .chat-item-delete {
+    opacity: 1;
+  }
+}
+
 .chat-item.is-active {
   border-color: var(--accent-line);
   background: var(--accent-wash);

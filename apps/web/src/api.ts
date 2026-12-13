@@ -507,6 +507,12 @@ export function getQaThread(threadId: string) {
   );
 }
 
+export function deleteQaThread(threadId: string) {
+  return requestData<void>(`/api/v1/qa/threads/${encodeURIComponent(threadId)}`, {
+    method: "DELETE",
+  });
+}
+
 export function getKnowledgeGraph(
   kbId: string,
   params: { types?: string; q?: string; limit?: number } = {},

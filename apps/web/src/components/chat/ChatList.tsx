@@ -27,6 +27,7 @@ interface ChatListProps {
   onNew: () => void;
   onNavigate: () => void;
   onClose: () => void;
+  onDelete: (thread: QaThreadSummary) => void;
   total?: number;
   loadingMore?: boolean;
   onLoadMore?: () => void;
@@ -41,6 +42,7 @@ export function ChatList({
   onNew,
   onNavigate,
   onClose,
+  onDelete,
   total = 0,
   loadingMore = false,
   onLoadMore,
@@ -122,20 +124,30 @@ export function ChatList({
           </p>
           <div className="chat-group-list">
             {group.items.map((thread, index) => (
-              <Link
-                key={thread.id}
-                to={`/conversations/${thread.id}`}
-                className={`chat-item${thread.id === activeId ? " is-active" : ""}`}
-                style={{ "--i": Math.min(index, 8) } as CSSProperties}
-                onClick={onNavigate}
-                aria-current={thread.id === activeId ? "page" : undefined}
-              >
-                <span className="chat-item-title">{thread.title}</span>
-                <span className="chat-item-meta">
-                  <span>{thread.scope.label}</span>
-                  <span>{thread.message_count} 条</span>
-                </span>
-              </Link>
+              <div className="chat-item-row" key={thread.id}>
+                <Link
+                  to={`/conversations/${thread.id}`}
+                  className={`chat-item${thread.id === activeId ? " is-active" : ""}`}
+                  style={{ "--i": Math.min(index, 8) } as CSSProperties}
+                  onClick={onNavigate}
+                  aria-current={thread.id === activeId ? "page" : undefined}
+                >
+                  <span className="chat-item-title">{thread.title}</span>
+                  <span className="chat-item-meta">
+                    <span>{thread.scope.label}</span>
+                    <span>{thread.message_count} 条</span>
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  className="icon-btn chat-item-delete"
+                  aria-label={`删除对话 ${thread.title}`}
+                  title="删除对话"
+                  onClick={() => onDelete(thread)}
+                >
+                  <CloseIcon />
+                </button>
+              </div>
             ))}
           </div>
         </section>
