@@ -8,4 +8,5 @@ export * from "./format";
 export * from "./file";
 export * from "./draft-controller";
 export * from "./page-track";
+export * from "./page-coverage";
 export * from "./page-identity";

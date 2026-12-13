@@ -16,6 +16,7 @@ import {
   type SeekablePlayer,
 } from "../lib/player-seek";
 import {
+  assessPageTrackCoverage,
   buildPageTrack,
   parseSubtitleFile,
   SubtitleDraftController,
@@ -389,6 +390,19 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
         (result.part && result.part !== context.partKey)
       ) {
         setPageReadError("页面已经切换，读取到的字幕不属于当前视频，请重试。");
+        return;
+      }
+      const player = document.querySelector<HTMLVideoElement>("video");
+      const coverage = assessPageTrackCoverage(
+        result.segments[result.segments.length - 1]?.end ?? null,
+        player && Number.isFinite(player.duration) ? player.duration : null,
+      );
+      if (!coverage.plausible) {
+        setPageReadError(
+          `读取到的字幕结束于 ${formatClock(coverage.lastEndSeconds ?? 0)}，视频时长约 ${formatClock(
+            coverage.durationSeconds ?? 0,
+          )}，字幕和视频对不上，可能读到了别的视频。请重新读取，或上传 SRT / VTT。`,
+        );
         return;
       }
       const track = await buildPageTrack(result);
