@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 
 import type { QaCitation, QaThreadMessage } from "@knowflow/contracts";
 
-import { evidenceId } from "../../lib/evidence";
+import { splitCitationText } from "../../lib/citation-text";
 import { formatDateTime } from "../../lib/format";
 
 interface ChatMessageProps {
@@ -23,6 +23,7 @@ export function ChatMessage({
 }: ChatMessageProps) {
   const isUser = message.role === "user";
   const citations = message.citations;
+  const citationsByIndex = new Map(citations.map((citation) => [citation.index, citation]));
 
   return (
     <article
@@ -42,7 +43,25 @@ export function ChatMessage({
       )}
 
       <div className="chat-bubble">
-        <p className="chat-text">{message.content}</p>
+        <p className="chat-text">
+          {splitCitationText(message.content).map((part, partIndex) => {
+            const citation = part.index === null ? null : citationsByIndex.get(part.index);
+            if (citation) {
+              return (
+                <button
+                  key={`${part.text}-${partIndex}`}
+                  type="button"
+                  className="chat-inline-cite"
+                  aria-label={`第 ${citation.index} 条证据`}
+                  onClick={() => onCitation(message, citation)}
+                >
+                  {part.text}
+                </button>
+              );
+            }
+            return <span key={`text-${partIndex}`}>{part.text}</span>;
+          })}
+        </p>
 
         {!isUser && citations.length > 0 && (
           <div className="chat-cites">
@@ -54,7 +73,7 @@ export function ChatMessage({
                 aria-label={`第 ${citation.index} 条证据`}
                 onClick={() => onCitation(message, citation)}
               >
-                {evidenceId(citation.index)}
+                [{citation.index}]
               </button>
             ))}
             {citations.length > 6 && (

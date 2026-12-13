@@ -244,6 +244,21 @@
   white-space: pre-wrap;
 }
 
+.chat-inline-cite {
+  display: inline;
+  padding: 0 1px;
+  border-radius: 3px;
+  color: var(--accent-ink);
+  font-size: inherit;
+  font-weight: 600;
+  line-height: inherit;
+}
+
+.chat-inline-cite:hover {
+  background: var(--accent-wash);
+  text-decoration: underline;
+}
+
 .chat-cites {
   display: flex;
   flex-wrap: wrap;

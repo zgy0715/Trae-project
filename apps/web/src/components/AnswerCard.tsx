@@ -13,7 +13,7 @@ interface AnswerCardProps {
 
 const MARKER = /\[(\d+)\]/g;
 
-/** 助手回答：正文里的 [n] 变成 E01 证据编号，没有内联标记的引用列在下方。 */
+/** 助手回答：正文里的 [n] 变成可点击引用，没有内联标记的引用列在下方。 */
 export function AnswerCard({
   response,
   onCitation,
