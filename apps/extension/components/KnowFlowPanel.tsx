@@ -143,6 +143,10 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
   const [serverError, setServerError] = useState<string | null>(null);
   const [pageReadBusy, setPageReadBusy] = useState(false);
   const [pageReadError, setPageReadError] = useState<string | null>(null);
+  const [pageReadErrorCode, setPageReadErrorCode] = useState<string | null>(null);
+  const pairingBlockRef = useRef<HTMLDivElement | null>(null);
+  const pairingInputRef = useRef<HTMLInputElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   // 读取并解析：读完后让 AnalysisPanel 自动开始一次，避免第二次点击。
   const [autoStartSignal, setAutoStartSignal] = useState(0);
   const [uploadResult, setUploadResult] = useState<{
@@ -192,6 +196,16 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
   const previousAuthSession = useRef(authSessionKey);
   const pairingKnown = authInfo !== null;
   const authStatusRequest = useRef(0);
+
+  // 未配对时进入字幕页，把配对块滚到可视区并聚焦输入框，不让“去配对”落在折叠线下。
+  useEffect(() => {
+    if (tab !== "subtitle" || !pairingKnown || connected) return;
+    const raf = window.requestAnimationFrame(() => {
+      pairingBlockRef.current?.scrollIntoView({ block: "center" });
+      pairingInputRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [tab, pairingKnown, connected]);
 
   useEffect(() => {
     if (previousAuthSession.current !== "unpaired" && previousAuthSession.current !== authSessionKey) {
@@ -372,6 +386,7 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
     }
     setPageReadBusy(true);
     setPageReadError(null);
+    setPageReadErrorCode(null);
     setServerError(null);
     try {
       const result = await readPageSubtitles();
@@ -379,6 +394,7 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
         return;
       }
       if (!result.ok) {
+        setPageReadErrorCode(result.code);
         setPageReadError(result.message);
         return;
       }
@@ -439,6 +455,8 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
     if (!file) {
       return;
     }
+    setPageReadError(null);
+    setPageReadErrorCode(null);
     seekEpochRef.current += 1;
     setSelectedFile({ name: file.name, size: file.size });
     seekController.invalidate();
@@ -499,6 +517,7 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
             <p style={styles.note}>
               用你的 B 站登录状态读取当前页字幕，只存进本地知识库；没有字幕或读取失败时仍可上传。
             </p>
+            {!connected && <p style={styles.note}>先完成上方配对，再读取字幕；也可以直接上传字幕文件。</p>}
             <button
               type="button"
               style={{ ...styles.primary, opacity: pageReadBusy || !connected ? 0.6 : 1 }}
@@ -516,6 +535,28 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
               只读取，稍后解析
             </button>
             {pageReadError && <p style={styles.errorText}>{pageReadError}</p>}
+            {pageReadErrorCode === "LOGIN_REQUIRED" && (
+              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                <a
+                  style={styles.secondary}
+                  href="https://passport.bilibili.com/login"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  去 B 站登录
+                </a>
+                <button
+                  type="button"
+                  style={styles.secondary}
+                  onClick={() => {
+                    fileInputRef.current?.scrollIntoView({ block: "center" });
+                    fileInputRef.current?.click();
+                  }}
+                >
+                  改用上传字幕
+                </button>
+              </div>
+            )}
           </div>
 
           <div style={styles.block}>
@@ -547,6 +588,7 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
 
             <label style={styles.fileLabel}>
               <input
+                ref={fileInputRef}
                 type="file"
                 accept=".srt,.vtt"
                 onChange={handleFileChange}
@@ -612,7 +654,10 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
             </div>
           )}
 
-          <div style={styles.block}>
+          <div
+            ref={pairingBlockRef}
+            style={{ ...styles.block, order: pairingKnown && !connected ? -1 : 0 }}
+          >
             <div style={styles.blockHead}>
               <span style={styles.blockTitle}>账号</span>
               <span style={styles.spacer} />
@@ -632,6 +677,7 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
                 </p>
                 <div style={{ display: "flex", gap: "6px" }}>
                   <input
+                    ref={pairingInputRef}
                     value={pairingCode}
                     onChange={(event) => setPairingCode(event.currentTarget.value)}
                     onKeyDown={(event) => {
