@@ -11,9 +11,10 @@ interface TourStep {
 const STEPS: TourStep[] = [
   {
     target: '[data-tour="rail"]',
+    fallback: ".tabbar",
     placement: "right",
-    title: "从左侧进入各个工作区",
-    body: "视频库、知识库、卡片库、对话都在这里。先从视频库打开一个已解析的视频，看它整理出了什么。",
+    title: "从导航进入各个工作区",
+    body: "视频库、知识库、卡片库、对话都在导航里。先从视频库打开一个已解析的视频，看它整理出了什么。",
   },
   {
     target: '[data-tour="search"]',
@@ -56,9 +57,22 @@ interface OnboardingTourProps {
 }
 
 const POPOVER_WIDTH = 330;
-const POPOVER_HEIGHT = 214;
+const POPOVER_HEIGHT = 260;
 const GAP = 14;
 const MARGIN = 16;
+
+function resolveTarget(step: TourStep): HTMLElement | null {
+  for (const selector of [step.target, step.fallback]) {
+    if (!selector) continue;
+    const element = document.querySelector<HTMLElement>(selector);
+    if (!element) continue;
+    const box = element.getBoundingClientRect();
+    if (box.width > 0 && box.height > 0) {
+      return element;
+    }
+  }
+  return null;
+}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), Math.max(min, max));
@@ -79,9 +93,7 @@ export function OnboardingTour({ open, onClose }: OnboardingTourProps) {
   const measure = useCallback(() => {
     const current = STEPS[step];
     if (!current) return;
-    const target =
-      document.querySelector<HTMLElement>(current.target) ??
-      (current.fallback ? document.querySelector<HTMLElement>(current.fallback) : null);
+    const target = resolveTarget(current);
     if (!target) {
       setRect(null);
       return;
@@ -110,9 +122,7 @@ export function OnboardingTour({ open, onClose }: OnboardingTourProps) {
       setRect(null);
       return;
     }
-    const target =
-      document.querySelector<HTMLElement>(current.target) ??
-      (current.fallback ? document.querySelector<HTMLElement>(current.fallback) : null);
+    const target = resolveTarget(current);
     if (target) {
       const box = target.getBoundingClientRect();
       if (box.top < 0 || box.bottom > window.innerHeight) {
@@ -146,13 +156,26 @@ export function OnboardingTour({ open, onClose }: OnboardingTourProps) {
   let popoverLeft = (window.innerWidth - popoverWidth) / 2;
   let popoverTop = (window.innerHeight - POPOVER_HEIGHT) / 2;
   if (rect) {
-    if (current.placement === "right") {
+    // 首选位置放不下就自动翻到另一侧，避免手机/窄屏浮层跑出视口。
+    let placement = current.placement;
+    if (placement === "right" && rect.left + rect.width + GAP + popoverWidth > window.innerWidth - MARGIN) {
+      placement = "bottom";
+    } else if (placement === "left" && rect.left - GAP - popoverWidth < MARGIN) {
+      placement = "bottom";
+    }
+    if (placement === "bottom" && rect.top + rect.height + GAP + POPOVER_HEIGHT > window.innerHeight - MARGIN) {
+      placement = "top";
+    } else if (placement === "top" && rect.top - GAP - POPOVER_HEIGHT < MARGIN) {
+      placement = "bottom";
+    }
+
+    if (placement === "right") {
       popoverLeft = rect.left + rect.width + GAP;
       popoverTop = rect.top + 8;
-    } else if (current.placement === "left") {
+    } else if (placement === "left") {
       popoverLeft = rect.left - popoverWidth - GAP;
       popoverTop = rect.top + 8;
-    } else if (current.placement === "top") {
+    } else if (placement === "top") {
       popoverLeft = rect.left + rect.width / 2 - popoverWidth / 2;
       popoverTop = rect.top - POPOVER_HEIGHT - GAP;
     } else {
