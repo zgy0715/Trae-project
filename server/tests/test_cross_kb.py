@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models import CrossKbEvidence, CrossKbLink, KnowledgeBase, utcnow
+from app.services.cross_kb import _payload_crosses_videos
 
 from conftest import login, web_headers
 from test_knowledge import add_video, create_kb
@@ -30,6 +31,15 @@ def workspace(client, make_user, app):
         "kb_a": network,
         "kb_b": system,
     }
+
+
+def test_cross_video_payload_requires_different_videos() -> None:
+    assert not _payload_crosses_videos(
+        {"left": [{"video_id": "v1"}], "right": [{"video_id": "v1"}]}
+    )
+    assert _payload_crosses_videos(
+        {"left": [{"video_id": "v1"}], "right": [{"video_id": "v1"}, {"video_id": "v2"}]}
+    )
 
 
 def generate(client, csrf, kb_a, kb_b):
@@ -68,8 +78,8 @@ def test_generates_shared_concept_with_two_sided_evidence(workspace) -> None:
     assert "不会合并概念" in link["reason"]
 
 
-def test_same_video_on_both_sides_allows_the_same_segment(workspace) -> None:
-    """同一视频可属于多个库，左右证据不能因 segment_id 相同而冲突。"""
+def test_same_video_on_both_sides_does_not_duplicate_evidence(workspace) -> None:
+    """同一视频可属于多个库，但跨库候选不能拿同一视频/同一片段当两侧证据。"""
     client = workspace["client"]
     add_video(
         client,
@@ -79,21 +89,38 @@ def test_same_video_on_both_sides_allows_the_same_segment(workspace) -> None:
     )
 
     data = generate(client, workspace["csrf"], workspace["kb_a"], workspace["kb_b"])
-    shared_segment_links = []
+    assert data["candidate_count"] >= 1
     for link in data["items"]:
         left_ids = {item["segment_id"] for item in link["left"]["evidence"]}
         right_ids = {item["segment_id"] for item in link["right"]["evidence"]}
-        if left_ids & right_ids:
-            shared_segment_links.append(link)
-    assert shared_segment_links, "共享同一视频时，两侧应能保留同一真实字幕片段"
+        left_videos = {item["video_id"] for item in link["left"]["evidence"]}
+        right_videos = {item["video_id"] for item in link["right"]["evidence"]}
+        assert not (left_ids & right_ids), "同一段字幕不能同时充当两侧证据"
+        assert any(
+            left_video != right_video
+            for left_video in left_videos
+            for right_video in right_videos
+        ), "两侧必须存在不同视频的证据对"
 
+    # 分享同一视频仍可生成候选，只要另一侧有不同视频的证据。
+    link = data["items"][0]
     accepted = client.post(
-        f"/api/v1/cross-kb/links/{shared_segment_links[0]['id']}/review",
+        f"/api/v1/cross-kb/links/{link['id']}/review",
         json={"status": "accepted"},
         headers=web_headers(workspace["csrf"]),
     )
     assert accepted.status_code == 200, accepted.text
     assert accepted.json()["data"]["status"] == "accepted"
+
+
+def test_only_shared_video_produces_no_cross_kb_candidate(workspace) -> None:
+    """两个库只共同收录同一个视频时，不生成跨库候选。"""
+    client = workspace["client"]
+    other = create_kb(client, workspace["csrf"], "另一个只收 TCP 的库")
+    add_video(client, workspace["csrf"], other, workspace["dataset"]["tcp"]["video_id"])
+
+    data = generate(client, workspace["csrf"], workspace["kb_a"], other)
+    assert data["candidate_count"] == 0
 
 
 def test_regeneration_repairs_incomplete_pending_candidate(workspace) -> None:

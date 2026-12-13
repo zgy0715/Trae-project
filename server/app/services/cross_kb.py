@@ -65,9 +65,9 @@ def _concept_cards(
 
 def _side_evidence(
     db: Session, owner_id: str, rows: list[dict[str, Any]]
-) -> list[tuple[str | None, TranscriptSegment]]:
+) -> list[tuple[str | None, TranscriptSegment, str]]:
     """取该概念下前 N 条真实字幕片段（去重、按时间稳定排序）。"""
-    picked: list[tuple[str | None, TranscriptSegment]] = []
+    picked: list[tuple[str | None, TranscriptSegment, str]] = []
     seen: set[str] = set()
     for row in rows:
         card = row["card"]
@@ -86,7 +86,7 @@ def _side_evidence(
             if segment.id in seen:
                 continue
             seen.add(segment.id)
-            picked.append((card.id, segment))
+            picked.append((card.id, segment, row["video"].id))
             break
         if len(picked) >= EVIDENCE_PER_SIDE:
             break
@@ -96,11 +96,11 @@ def _side_evidence(
 def _write_link_evidence(
     db: Session,
     link: CrossKbLink,
-    left_evidence: list[tuple[str | None, TranscriptSegment]],
-    right_evidence: list[tuple[str | None, TranscriptSegment]],
+    left_evidence: list[tuple[str | None, TranscriptSegment, str]],
+    right_evidence: list[tuple[str | None, TranscriptSegment, str]],
 ) -> None:
     for side, evidence in (("left", left_evidence), ("right", right_evidence)):
-        for card_id, segment in evidence:
+        for card_id, segment, _video_id in evidence:
             db.add(
                 CrossKbEvidence(
                     owner_id=link.owner_id,
@@ -115,8 +115,8 @@ def _write_link_evidence(
 def _repair_incomplete_link(
     db: Session,
     link: CrossKbLink,
-    left_evidence: list[tuple[str | None, TranscriptSegment]],
-    right_evidence: list[tuple[str | None, TranscriptSegment]],
+    left_evidence: list[tuple[str | None, TranscriptSegment, str]],
+    right_evidence: list[tuple[str | None, TranscriptSegment, str]],
 ) -> None:
     """修复旧版本留下的半成品，不改变用户已经作出的审核决定。"""
     sides = set(
@@ -157,6 +157,25 @@ def generate_candidates(
         candidate_key = candidate_key_for(left_kb.id, right_kb.id, key, key)
         left_evidence = _side_evidence(db, owner_id, left_concepts[key])
         right_evidence = _side_evidence(db, owner_id, right_concepts[key])
+        left_videos = {video_id for _card, _segment, video_id in left_evidence}
+        right_videos = {video_id for _card, _segment, video_id in right_evidence}
+
+        # 同一视频同时属于两个库时，不能把同一段字幕当成跨库独立佐证。
+        # 优先取对方库没有的视频；取不到时保留本侧全部，但最终必须存在不同视频的证据对。
+        left_preferred = [
+            item for item in left_evidence if item[2] not in right_videos
+        ] or left_evidence
+        right_preferred = [
+            item for item in right_evidence if item[2] not in left_videos
+        ] or right_evidence
+        if not any(
+            left_item[2] != right_item[2]
+            for left_item in left_preferred
+            for right_item in right_preferred
+        ):
+            continue
+        left_evidence = left_preferred
+        right_evidence = right_preferred
         existing = db.scalar(
             select(CrossKbLink).where(
                 CrossKbLink.owner_id == owner_id,
@@ -259,6 +278,21 @@ def _evidence_payload(db: Session, link: CrossKbLink) -> dict[str, list[dict[str
     return payload
 
 
+def _payload_crosses_videos(evidence: dict[str, list[dict[str, Any]]]) -> bool:
+    """两侧必须存在不同视频的证据对；同视频重复收录不算跨库佐证。"""
+    left_videos = {
+        item.get("video_id") for item in evidence.get("left", []) if item.get("video_id")
+    }
+    right_videos = {
+        item.get("video_id") for item in evidence.get("right", []) if item.get("video_id")
+    }
+    return any(
+        left_video != right_video
+        for left_video in left_videos
+        for right_video in right_videos
+    )
+
+
 @dataclass
 class _KbNames:
     """单个知识库的概念显示名缓存，避免按候选重复扫描全部卡片。"""
@@ -343,7 +377,14 @@ def list_links(
         db.scalars(query.order_by(CrossKbLink.created_at.desc())).all()
     )
     cache: dict[str, _KbNames] = {}
-    return [link_payload(db, link, cache) for link in links]
+    payloads = [link_payload(db, link, cache) for link in links]
+    return [
+        payload
+        for payload in payloads
+        if _payload_crosses_videos(
+            {"left": payload["left"]["evidence"], "right": payload["right"]["evidence"]}
+        )
+    ]
 
 
 def get_link(db: Session, owner_id: str, link_id: str) -> CrossKbLink:
@@ -423,6 +464,9 @@ def cross_kb_graph_data(
             target = concept_node_id(link.kb_b_id, link.right_ref)
             if source not in merged_nodes or target not in merged_nodes:
                 # 概念被改名/移除或未通过 q 过滤时不上图，避免出现悬空边。
+                continue
+            if not _payload_crosses_videos(_evidence_payload(db, link)):
+                # 旧版本留下的同视频候选不进入图谱，避免把重复收录画成跨库关系。
                 continue
             evidence_ids = [
                 row.card_id
