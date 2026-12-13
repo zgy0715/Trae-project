@@ -247,6 +247,8 @@ export interface VideoListItem {
   last_error: JobError | null;
   /** 归档只从视频库默认列表隐藏，不删字幕、分析、卡片或知识库归属。 */
   archived_at?: string | null;
+  /** 当前分页视频所属的知识库名称（仅列表接口附带）。 */
+  kb_names?: string[];
   updated_at: string;
 }
 

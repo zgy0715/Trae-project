@@ -8,7 +8,17 @@ from sqlalchemy import and_, case, func, not_, or_, select
 from sqlalchemy.orm import Session
 
 from ..core.errors import ApiError
-from ..models import Analysis, AnalysisJob, KnowledgeBase, QaThread, SubtitleTrack, TranscriptSegment, Video, WatchlistItem
+from ..models import (
+    Analysis,
+    AnalysisJob,
+    KnowledgeBase,
+    KnowledgeBaseVideo,
+    QaThread,
+    SubtitleTrack,
+    TranscriptSegment,
+    Video,
+    WatchlistItem,
+)
 from .analysis_service import video_list_item
 
 
@@ -46,11 +56,22 @@ def catalog_conditions(owner_id: str):
 
 
 def page_videos(db: Session, owner_id: str, *, limit: int, offset: int,
-    q: str = "", status: str = "", filter_name: str = "all") -> dict[str, Any]:
+    q: str = "", status: str = "", filter_name: str = "all",
+    sort_name: str = "created", kb_id: str | None = None) -> dict[str, Any]:
     filters = catalog_conditions(owner_id)
     if filter_name not in filters and filter_name != "archived":
         raise ApiError(400, "FILTER_INVALID", "这个筛选条件不可用，请重新选择。")
+    if sort_name not in ("created", "title"):
+        raise ApiError(400, "SORT_INVALID", "排序方式不可用。")
     base = [Video.owner_id == owner_id]
+    if kb_id:
+        base.append(
+            select(KnowledgeBaseVideo.id).where(
+                KnowledgeBaseVideo.owner_id == owner_id,
+                KnowledgeBaseVideo.kb_id == kb_id,
+                KnowledgeBaseVideo.video_id == Video.id,
+            ).exists()
+        )
     keyword = q.strip()[:200]
     if keyword:
         escaped = keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -76,8 +97,33 @@ def page_videos(db: Session, owner_id: str, *, limit: int, offset: int,
         else select(Video).where(*active, filters[filter_name])
     )
     total = int(db.scalar(select(func.count()).select_from(query.subquery())) or 0)
-    videos = db.scalars(query.order_by(Video.created_at.desc(), Video.id.desc()).limit(limit).offset(offset)).all()
-    return {"items": [video_list_item(db, video) for video in videos],
+    order = (
+        (Video.title.asc(), Video.id.asc())
+        if sort_name == "title"
+        else (Video.created_at.desc(), Video.id.desc())
+    )
+    videos = db.scalars(query.order_by(*order).limit(limit).offset(offset)).all()
+    video_ids = [video.id for video in videos]
+    kb_names: dict[str, list[str]] = {}
+    if video_ids:
+        rows = db.execute(
+            select(KnowledgeBaseVideo.video_id, KnowledgeBase.name)
+            .join(KnowledgeBase, KnowledgeBase.id == KnowledgeBaseVideo.kb_id)
+            .where(
+                KnowledgeBaseVideo.owner_id == owner_id,
+                KnowledgeBase.owner_id == owner_id,
+                KnowledgeBaseVideo.video_id.in_(video_ids),
+            )
+            .order_by(KnowledgeBase.created_at.asc())
+        ).all()
+        for video_id, name in rows:
+            kb_names.setdefault(video_id, []).append(name)
+    items = []
+    for video in videos:
+        item = video_list_item(db, video)
+        item["kb_names"] = kb_names.get(video.id, [])
+        items.append(item)
+    return {"items": items,
         "total": total, "limit": limit, "offset": offset, "counts": counts}
 
 

@@ -201,7 +201,15 @@ export async function fetchHealth(): Promise<HealthSnapshot> {
 }
 
 export function listVideos(
-  params: { limit?: number; offset?: number; q?: string; status?: string; filter?: string } = {},
+  params: {
+    limit?: number;
+    offset?: number;
+    q?: string;
+    status?: string;
+    filter?: string;
+    sort?: string;
+    kbId?: string;
+  } = {},
   signal?: AbortSignal,
 ) {
   const search = new URLSearchParams();
@@ -218,6 +226,8 @@ export function listVideos(
     search.set("status", params.status);
   }
   if (params.filter) search.set("filter", params.filter);
+  if (params.sort) search.set("sort", params.sort);
+  if (params.kbId) search.set("kb_id", params.kbId);
   const suffix = search.toString() ? `?${search.toString()}` : "";
   return requestData<VideoListResult>(`/api/v1/videos${suffix}`, { signal });
 }

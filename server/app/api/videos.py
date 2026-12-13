@@ -320,6 +320,8 @@ def list_videos(
     q: str = "",
     status: str = "",
     filter: str = "all",
+    sort: str = "created",
+    kb_id: str = "",
     context: AuthContext = Depends(get_auth_context),
     db: Session = Depends(get_db_session),
 ) -> dict:
@@ -327,7 +329,8 @@ def list_videos(
     offset = max(0, offset)
 
     return envelope(page_videos(db, context.user.id, limit=limit, offset=offset,
-        q=q, status=status, filter_name=filter), request)
+        q=q, status=status, filter_name=filter, sort_name=sort,
+        kb_id=kb_id or None), request)
 
 
 @router.get("/library/overview")

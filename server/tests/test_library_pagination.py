@@ -94,3 +94,19 @@ def test_conversation_pages_reach_55th_without_building_all(large_library):
     assert first["total"] == last["total"] == 55
     assert len(last["items"]) == 5
     assert last["items"][-1]["title"] == "问题 0"
+
+
+def test_video_list_sorts_and_filters_by_knowledge_base(qa_workspace) -> None:
+    ctx = qa_workspace
+    sorted_page = ctx["client"].get("/api/v1/videos", params={"sort": "title"}).json()["data"]
+    titles = [item["title"] for item in sorted_page["items"]]
+    assert titles == sorted(titles)
+
+    filtered = ctx["client"].get(
+        "/api/v1/videos", params={"kb_id": ctx["kb_id"]}
+    ).json()["data"]
+    assert {item["id"] for item in filtered["items"]} == {
+        ctx["dataset"]["tcp"]["video_id"],
+        ctx["dataset"]["os"]["video_id"],
+    }
+    assert all(item["kb_names"] for item in filtered["items"])

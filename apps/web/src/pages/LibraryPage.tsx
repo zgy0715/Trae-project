@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { VideoListItem } from "@knowflow/contracts";
+import type { KnowledgeBaseSummary, VideoListItem } from "@knowflow/contracts";
 
-import { createAnalysis, deleteVideo, listVideos, patchVideo } from "../api";
+import {
+  createAnalysis,
+  deleteVideo,
+  listKnowledgeBases,
+  listVideos,
+  patchVideo,
+} from "../api";
 import { ErrorBar } from "../components/Bars";
-import { Dialog } from "../components/Dialog";
 import { EmptyState } from "../components/EmptyState";
+import { LibraryFilters } from "../components/LibraryFilters";
 import { MediaMenu } from "../components/MediaMenu";
+import { VideoDeleteDialog } from "../components/VideoDeleteDialog";
 import { SearchIcon } from "../components/icons";
 import { PosterGridSkeleton } from "../components/Skeleton";
 import { Pagination } from "../components/Pagination";
@@ -130,6 +137,12 @@ function VideoCard({
             <span>{partLabel(video.part_number)}</span>
             {video.duration_seconds ? <span>{formatClock(video.duration_seconds)}</span> : null}
             <span>{video.segment_count > 0 ? `${video.segment_count} 段字幕` : "尚无字幕"}</span>
+            {video.kb_names && video.kb_names.length > 0 && (
+              <span title={video.kb_names.join("、")}>
+                {video.kb_names.slice(0, 2).join(" · ")}
+                {video.kb_names.length > 2 ? ` +${video.kb_names.length - 2}` : ""}
+              </span>
+            )}
             {archived && <span className="media-archived">已归档</span>}
             <span>更新于 {formatUpdated(video.updated_at)}</span>
           </div>
@@ -203,6 +216,29 @@ export function LibraryPage() {
       ? (raw as Filter)
       : "all";
   });
+  const [sort, setSort] = useState<"created" | "title">(() =>
+    new URLSearchParams(window.location.search).get("sort") === "title"
+      ? "title"
+      : "created",
+  );
+  const [kbFilter, setKbFilter] = useState(
+    () => new URLSearchParams(window.location.search).get("kb") ?? "",
+  );
+  const [kbs, setKbs] = useState<KnowledgeBaseSummary[] | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    listKnowledgeBases()
+      .then((data) => {
+        if (active) setKbs(data.items);
+      })
+      .catch(() => {
+        if (active) setKbs([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [offset, setOffset] = useState(0);
   const PAGE_SIZE = 24;
   useEffect(() => {
@@ -210,8 +246,22 @@ export function LibraryPage() {
     const timer = window.setTimeout(() => { setDebouncedQuery(query.trim()); setOffset(0); }, 250);
     return () => window.clearTimeout(timer);
   }, [query, debouncedQuery]);
-  const catalog = useCatalogPage(JSON.stringify([debouncedQuery, filter, offset]), (signal) =>
-    listVideos({ limit: PAGE_SIZE, offset, q: debouncedQuery, filter }, signal), "library");
+  const catalog = useCatalogPage(
+    JSON.stringify([debouncedQuery, filter, offset, sort, kbFilter]),
+    (signal) =>
+      listVideos(
+        {
+          limit: PAGE_SIZE,
+          offset,
+          q: debouncedQuery,
+          filter,
+          sort,
+          kbId: kbFilter || undefined,
+        },
+        signal,
+      ),
+    "library",
+  );
   const queryPending = query.trim() !== debouncedQuery;
   const videos = queryPending ? null : catalog.data?.items ?? null;
   const total = catalog.data?.total ?? 0;
@@ -226,12 +276,16 @@ export function LibraryPage() {
     else params.delete("q");
     if (filter !== "all") params.set("filter", filter);
     else params.delete("filter");
+    if (sort !== "created") params.set("sort", sort);
+    else params.delete("sort");
+    if (kbFilter) params.set("kb", kbFilter);
+    else params.delete("kb");
     const search = params.toString();
     const next = `/videos${search ? `?${search}` : ""}`;
     if (`${window.location.pathname}${window.location.search}` !== next) {
       window.history.replaceState(null, "", next);
     }
-  }, [debouncedQuery, filter]);
+  }, [debouncedQuery, filter, kbFilter, sort]);
 
   const serverCounts = catalog.data?.counts ?? {};
   const hasActiveJob = !queryPending && (videos ?? []).some((video) => video.active_job !== null);
@@ -329,7 +383,6 @@ export function LibraryPage() {
 
   const all = videos ?? [];
   const visible = all;
-  const stats = { total: serverCounts.all ?? total, done: serverCounts.done ?? 0 };
   const counts = serverCounts;
 
   const searching = debouncedQuery.length > 0;
@@ -361,10 +414,10 @@ export function LibraryPage() {
       {videos !== null && (serverCounts.all ?? 0) > 0 && (
         <p className="stat-strip" aria-label="视频库概览">
           <span>
-            <b>{stats.total}</b> 个视频
+            <b>{serverCounts.all ?? total}</b> 个视频
           </span>
           <span>
-            <b>{stats.done}</b> 已解析
+            <b>{serverCounts.done ?? 0}</b> 已解析
           </span>
           <span>
             <b>{serverCounts.running ?? 0}</b> 正在整理
@@ -404,6 +457,19 @@ export function LibraryPage() {
           >
             稍后看 <span className="n">{counts.watchlist ?? 0}</span>
           </button>
+          <LibraryFilters
+            sort={sort}
+            kbFilter={kbFilter}
+            kbs={kbs}
+            onSort={(value) => {
+              setSort(value);
+              setOffset(0);
+            }}
+            onKb={(value) => {
+              setKbFilter(value);
+              setOffset(0);
+            }}
+          />
           <span className="spacer" />
           <span className="inline-note">
             显示 {visible.length} / {total}
@@ -492,53 +558,15 @@ export function LibraryPage() {
       <ImportVideosDialog open={importOpen} onClose={() => setImportOpen(false)} onImported={() => refresh(true)} />
 
       {pendingDelete && (
-        <Dialog
-          open
-          title="删除视频"
-          onClose={() => { if (!actionBusyId) setPendingDelete(null); }}
-          closeDisabled={Boolean(actionBusyId)}
-        >
-          <div className="stack">
-            <p>
-              删除《{pendingDelete.title}》后，它的字幕、分析、卡片和证据会一起清理，
-              并从所有知识库移除；这个操作不能撤销。
-            </p>
-            <p className="inline-note">
-              {partLabel(pendingDelete.part_number)} ·{" "}
-              {pendingDelete.duration_seconds
-                ? `${formatClock(pendingDelete.duration_seconds)} · `
-                : ""}
-              {pendingDelete.segment_count} 段字幕 · {pendingDelete.video_key}
-            </p>
-            {all.filter((video) => video.title === pendingDelete.title).length > 1 && (
-              <p className="inline-note">
-                当前列表有多个同名视频，请用分 P、时长和 BV 号确认要删的是哪一个。
-              </p>
-            )}
-            <p className="inline-note">
-              想保留内容又不想在列表里看到它，可以先用「归档」。
-            </p>
-            <ErrorBar message={error} onDismiss={() => setError(null)} />
-            <div className="row" style={{ justifyContent: "flex-end" }}>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => setPendingDelete(null)}
-                disabled={Boolean(actionBusyId)}
-              >
-                取消
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger"
-                onClick={() => void handleDelete()}
-                disabled={Boolean(actionBusyId)}
-              >
-                {actionBusyId ? "正在删除…" : "确认删除"}
-              </button>
-            </div>
-          </div>
-        </Dialog>
+        <VideoDeleteDialog
+          video={pendingDelete}
+          duplicateCount={all.filter((video) => video.title === pendingDelete.title).length}
+          error={error}
+          busy={Boolean(actionBusyId)}
+          onDismissError={() => setError(null)}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => void handleDelete()}
+        />
       )}
     </div>
   );
