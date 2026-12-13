@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from "react";
 
 import type { QaThreadSummary } from "@knowflow/contracts";
 
-import { CloseIcon, PlusIcon, SearchIcon } from "../icons";
+import { CloseIcon, EditIcon, PlusIcon, SearchIcon } from "../icons";
 import { Link } from "../../router";
 
 function dayBucket(value: string): "今天" | "昨天" | "更早" {
@@ -28,6 +28,7 @@ interface ChatListProps {
   onNavigate: () => void;
   onClose: () => void;
   onDelete: (thread: QaThreadSummary) => void;
+  onRename: (thread: QaThreadSummary) => void;
   total?: number;
   loadingMore?: boolean;
   onLoadMore?: () => void;
@@ -43,6 +44,7 @@ export function ChatList({
   onNavigate,
   onClose,
   onDelete,
+  onRename,
   total = 0,
   loadingMore = false,
   onLoadMore,
@@ -138,6 +140,15 @@ export function ChatList({
                     <span>{thread.message_count} 条</span>
                   </span>
                 </Link>
+                <button
+                  type="button"
+                  className="icon-btn chat-item-rename"
+                  aria-label={`重命名对话 ${thread.title}`}
+                  title="重命名对话"
+                  onClick={() => onRename(thread)}
+                >
+                  <EditIcon />
+                </button>
                 <button
                   type="button"
                   className="icon-btn chat-item-delete"

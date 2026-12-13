@@ -517,6 +517,13 @@ export function getQaThread(threadId: string) {
   );
 }
 
+export function renameQaThread(threadId: string, title: string) {
+  return requestData<QaThreadDetail>(
+    `/api/v1/qa/threads/${encodeURIComponent(threadId)}`,
+    { method: "PATCH", body: JSON.stringify({ title }) },
+  );
+}
+
 export function deleteQaThread(threadId: string) {
   return requestData<void>(`/api/v1/qa/threads/${encodeURIComponent(threadId)}`, {
     method: "DELETE",

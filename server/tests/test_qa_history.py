@@ -207,3 +207,30 @@ def test_unknown_thread_is_404(workspace) -> None:
     response = workspace["client"].get("/api/v1/qa/threads/does-not-exist")
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "RESOURCE_NOT_FOUND"
+
+def test_rename_thread_is_owner_scoped(workspace, make_user) -> None:
+    client = workspace["client"]
+    csrf = workspace["csrf"]
+    answer = ask(client, csrf, workspace["scope"], "进程和线程的区别是什么？")
+    thread_id = answer["thread_id"]
+
+    renamed = client.patch(
+        f"/api/v1/qa/threads/{thread_id}",
+        json={"title": "我的复习对话"},
+        headers=web_headers(csrf),
+    )
+    assert renamed.status_code == 200, renamed.text
+    assert renamed.json()["data"]["thread"]["title"] == "我的复习对话"
+    listed = client.get("/api/v1/qa/threads").json()["data"]["items"]
+    assert [item["title"] for item in listed if item["id"] == thread_id] == ["我的复习对话"]
+
+    make_user("bob")
+    bob_client = client.__class__(client.app)
+    with bob_client:
+        bob_csrf = login(bob_client, "bob")
+        blocked = bob_client.patch(
+            f"/api/v1/qa/threads/{thread_id}",
+            json={"title": "越权"},
+            headers=web_headers(bob_csrf),
+        )
+        assert blocked.status_code == 404

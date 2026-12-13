@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..api.deps import AuthContext, get_auth_context, get_db_session, require_csrf
 from ..api.responses import envelope
-from ..core.errors import not_found
+from ..core.errors import ApiError, not_found
 from ..models import QaThread
 from ..services.auth import add_audit
 from ..services.qa import run_qa
@@ -31,6 +31,12 @@ class QaRequest(BaseModel):
     scope: QaScope
     question: str
     thread_id: str | None = Field(default=None, max_length=36)
+
+
+class QaThreadPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=120)
 
 
 @router.post("/qa")
@@ -90,6 +96,38 @@ def read_qa_thread(
         thread_detail(db, owner_id=context.user.id, thread_id=thread_id),
         request,
     )
+
+
+@router.patch("/qa/threads/{thread_id}")
+def patch_qa_thread(
+    thread_id: str,
+    payload: QaThreadPatch,
+    request: Request,
+    context: AuthContext = Depends(require_csrf),
+    db: Session = Depends(get_db_session),
+) -> dict:
+    thread = db.scalar(
+        select(QaThread).where(
+            QaThread.id == thread_id,
+            QaThread.owner_id == context.user.id,
+        )
+    )
+    if thread is None:
+        raise not_found("对话不存在。")
+    title = payload.title.strip()
+    if not title:
+        raise ApiError(422, "TITLE_INVALID", "对话标题不能为空。")
+    thread.title = title
+    add_audit(
+        db,
+        context.user.id,
+        "qa.thread_renamed",
+        "qa_thread",
+        thread.id,
+        {"title": title},
+    )
+    db.commit()
+    return envelope(thread_detail(db, owner_id=context.user.id, thread_id=thread.id), request)
 
 
 @router.delete("/qa/threads/{thread_id}", status_code=204)

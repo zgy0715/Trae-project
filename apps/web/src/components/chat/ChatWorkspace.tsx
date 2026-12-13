@@ -13,6 +13,7 @@ import {
   getQaThread,
   listKnowledgeBases,
   listQaThreads,
+  renameQaThread,
 } from "../../api";
 import { ErrorBar } from "../Bars";
 import { Composer } from "../Composer";
@@ -244,6 +245,22 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
 
   const canAsk = Boolean(detail && detail.thread.scope.ids.length > 0);
 
+  const handleRenameThread = async (thread: QaThreadSummary) => {
+    const next = window.prompt("重命名对话", thread.title);
+    if (next === null || !next.trim() || next.trim() === thread.title) {
+      return;
+    }
+    try {
+      await renameQaThread(thread.id, next.trim());
+      await loadThreads();
+      if (thread.id === threadId) {
+        await loadDetail(thread.id);
+      }
+    } catch (caught) {
+      setListError(errorMessage(caught));
+    }
+  };
+
   const handleDeleteThread = async (thread: QaThreadSummary) => {
     if (!window.confirm(`删除对话《${thread.title}》？此操作不能撤销。`)) {
       return;
@@ -291,6 +308,7 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
         onNavigate={() => setListOpen(false)}
         onClose={() => setListOpen(false)}
         onDelete={(thread) => void handleDeleteThread(thread)}
+        onRename={(thread) => void handleRenameThread(thread)}
         total={threadTotal}
         loadingMore={loadingMore}
         onLoadMore={() => void loadMore()}

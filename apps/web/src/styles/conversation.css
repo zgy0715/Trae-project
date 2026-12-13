@@ -104,13 +104,13 @@
 }
 
 .chat-item-row .chat-item {
-  padding-right: 2.2rem;
+  padding-right: 3.9rem;
 }
 
-.chat-item-delete {
+.chat-item-delete,
+.chat-item-rename {
   position: absolute;
   top: 50%;
-  right: 2px;
   width: 30px;
   height: 30px;
   color: var(--faint);
@@ -118,13 +118,24 @@
   transform: translateY(-50%);
 }
 
+.chat-item-delete {
+  right: 2px;
+}
+
+.chat-item-rename {
+  right: 34px;
+}
+
 .chat-item-row:hover .chat-item-delete,
-.chat-item-delete:focus-visible {
+.chat-item-row:hover .chat-item-rename,
+.chat-item-delete:focus-visible,
+.chat-item-rename:focus-visible {
   opacity: 1;
 }
 
 @media (max-width: 64rem) {
-  .chat-item-delete {
+  .chat-item-delete,
+  .chat-item-rename {
     opacity: 1;
   }
 }

@@ -381,6 +381,8 @@ class QaThread(Base):
     )
     scope_type: Mapped[str] = mapped_column(String(16))
     scope_ids: Mapped[str] = mapped_column(Text, default="[]")
+    # 用户重命名后的标题；为空时仍取第一条提问。
+    title: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 

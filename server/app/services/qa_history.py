@@ -79,7 +79,8 @@ def thread_summary(
     ids = _scope_ids(thread)
     return {
         "id": thread.id,
-        "title": _clip(first_question) if first_question else "（没有记录到问题）",
+        "title": _clip(thread.title) if thread.title
+        else _clip(first_question) if first_question else "（没有记录到问题）",
         "scope": {
             "type": thread.scope_type,
             "ids": ids,
