@@ -34,6 +34,7 @@ import {
 import { formatClock, formatFileSize } from "../lib/format";
 import { AnalysisPanel } from "./AnalysisPanel";
 import { FavoritesPanel } from "./FavoritesPanel";
+import { OverlayScrollbar } from "./OverlayScrollbar";
 import { styles } from "./panel-styles";
 
 const adapter = createBilibiliAdapter();
@@ -863,6 +864,8 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
 
 export function KnowFlowPanel() {
   const sessionRef = useRef<VideoContextSession | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
+  const panelContentRef = useRef<HTMLDivElement | null>(null);
   if (sessionRef.current === null) {
     sessionRef.current = new VideoContextSession(adapter);
   }
@@ -1000,54 +1003,62 @@ export function KnowFlowPanel() {
   return (
     <>
       <PanelStyles />
-      <section style={styles.panel} aria-label="KnowFlow 面板">
-        <header style={styles.header}>
-          <span style={styles.mark} aria-hidden="true">
-            K
-          </span>
-          <span style={styles.brand}>KnowFlow</span>
-          <span style={styles.spacer} />
-          <button
-            type="button"
-            style={styles.iconButton}
-            onClick={() => setCollapsed(true)}
-            aria-label="收起面板"
-            title="收起"
-          >
-            ✕
-          </button>
-        </header>
+      <section
+        ref={panelRef}
+        className="kf-panel"
+        style={styles.panel}
+        aria-label="KnowFlow 面板"
+      >
+        <OverlayScrollbar scrollRef={panelRef} contentRef={panelContentRef} />
+        <div ref={panelContentRef}>
+          <header style={styles.header}>
+            <span style={styles.mark} aria-hidden="true">
+              K
+            </span>
+            <span style={styles.brand}>KnowFlow</span>
+            <span style={styles.spacer} />
+            <button
+              type="button"
+              style={styles.iconButton}
+              onClick={() => setCollapsed(true)}
+              aria-label="收起面板"
+              title="收起"
+            >
+              ✕
+            </button>
+          </header>
 
-        {context ? (
-          <div style={styles.video}>
-            <p style={styles.videoEyebrow}>当前视频 · P{context.partNumber ?? context.partKey}</p>
-            <h1 style={styles.videoTitle}>{context.title || "标题尚未获得"}</h1>
-            <p style={styles.videoMeta}>
-              <span
-                style={context.playerState === "ready" ? styles.dot : styles.dotIdle}
-                aria-hidden="true"
-              />
-              <span>{playerLabel(context)}</span>
-            </p>
-          </div>
-        ) : (
-          <div style={styles.video}>
-            <p style={styles.note}>
-              {panelState.resolution.status === "ready"
-                ? "正在识别视频…"
-                : panelState.resolution.message || "当前页面不是受支持的 B 站视频页。"}
-            </p>
-          </div>
-        )}
+          {context ? (
+            <div style={styles.video}>
+              <p style={styles.videoEyebrow}>当前视频 · P{context.partNumber ?? context.partKey}</p>
+              <h1 style={styles.videoTitle}>{context.title || "标题尚未获得"}</h1>
+              <p style={styles.videoMeta}>
+                <span
+                  style={context.playerState === "ready" ? styles.dot : styles.dotIdle}
+                  aria-hidden="true"
+                />
+                <span>{playerLabel(context)}</span>
+              </p>
+            </div>
+          ) : (
+            <div style={styles.video}>
+              <p style={styles.note}>
+                {panelState.resolution.status === "ready"
+                  ? "正在识别视频…"
+                  : panelState.resolution.message || "当前页面不是受支持的 B 站视频页。"}
+              </p>
+            </div>
+          )}
 
-        <PanelBody
-          key={`${panelState.generation}:${context?.pageVideoKey ?? "none"}`}
-          session={sessionRef.current as VideoContextSession}
-          context={context}
-          version={version}
-          backgroundStatus={backgroundStatus}
-          generation={panelState.generation}
-        />
+          <PanelBody
+            key={`${panelState.generation}:${context?.pageVideoKey ?? "none"}`}
+            session={sessionRef.current as VideoContextSession}
+            context={context}
+            version={version}
+            backgroundStatus={backgroundStatus}
+            generation={panelState.generation}
+          />
+        </div>
       </section>
     </>
   );
@@ -1073,6 +1084,8 @@ function PanelStyles() {
       button:not(:disabled):active { transform: scale(.98); }
       button:disabled { opacity: .45; cursor: default; }
       :focus-visible { outline: 2px solid rgba(31, 75, 255, .6); outline-offset: 3px; }
+      .kf-panel { scrollbar-width: none; }
+      .kf-panel::-webkit-scrollbar { width: 0; height: 0; }
       input:focus, select:focus { outline: 2px solid rgba(31, 75, 255, .25); outline-offset: 1px; }
       p { margin-block: 0; }
       input, select { min-width: 0; transition: border-color .14s ease, box-shadow .14s ease; }
