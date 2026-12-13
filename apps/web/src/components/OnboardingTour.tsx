@@ -6,6 +6,8 @@ interface TourStep {
   placement: "right" | "bottom" | "left" | "top";
   title: string;
   body: string;
+  /** 点击高亮目标本身（例如导航）后自动进入下一步。 */
+  advanceOnClick?: boolean;
 }
 
 const STEPS: TourStep[] = [
@@ -15,6 +17,7 @@ const STEPS: TourStep[] = [
     placement: "right",
     title: "从导航进入各个工作区",
     body: "视频库、知识库、卡片库、对话都在导航里。先从视频库打开一个已解析的视频，看它整理出了什么。",
+    advanceOnClick: true,
   },
   {
     target: '[data-tour="search"]',
@@ -24,14 +27,12 @@ const STEPS: TourStep[] = [
   },
   {
     target: '[data-tour="composer"]',
-    fallback: ".app-main",
     placement: "bottom",
     title: "在这里提问或保存视频",
     body: "在首页或对话页选一个知识库提问；也可以直接粘贴 BV 号，把视频先保存下来。",
   },
   {
     target: '[data-tour="shortcuts"]',
-    fallback: ".app-main",
     placement: "bottom",
     title: "插件负责读，Web 负责用",
     body: "B 站插件读取字幕并生成带时间的要点；加入知识库后，Web 可以跨视频提问和找回原话。",
@@ -83,12 +84,82 @@ export function OnboardingTour({ open, onClose }: OnboardingTourProps) {
   const [step, setStep] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
   const frame = useRef<number | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (open) {
       setStep(0);
     }
   }, [open]);
+
+  // 打开时把焦点送进指引；关闭时回到原触发点或账号按钮。
+  useEffect(() => {
+    if (!open) {
+      const previous = previousFocus.current;
+      const fallback = document.querySelector<HTMLElement>('[data-tour="account"]');
+      if (previous && previous !== document.body && previous.isConnected) {
+        previous.focus();
+      } else {
+        fallback?.focus();
+      }
+      return;
+    }
+    previousFocus.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const raf = window.requestAnimationFrame(() => {
+      popoverRef.current
+        ?.querySelector<HTMLButtonElement>(".tour-actions .btn:last-child")
+        ?.focus();
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [open]);
+
+  // Esc 关闭；Tab 在指引按钮内循环，避免键盘用户掉进背景页面。
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const buttons = Array.from(
+        popoverRef.current?.querySelectorAll<HTMLButtonElement>(".tour-actions button") ?? [],
+      );
+      if (buttons.length === 0) return;
+      const first = buttons[0]!;
+      const last = buttons[buttons.length - 1]!;
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !popoverRef.current?.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !popoverRef.current?.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onClose, open]);
+
+  // 第 1 步高亮导航：用户点了导航就自动推进，不用再找“下一步”。
+  useEffect(() => {
+    if (!open) return;
+    const current = STEPS[step];
+    if (!current?.advanceOnClick) return;
+    const target = resolveTarget(current);
+    if (!target) return;
+    const onClick = (event: MouseEvent) => {
+      if (!target.contains(event.target as Node)) return;
+      window.setTimeout(() => {
+        setStep((value) => Math.min(STEPS.length - 1, value + 1));
+      }, 160);
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, [open, step]);
 
   const measure = useCallback(() => {
     const current = STEPS[step];
@@ -187,7 +258,7 @@ export function OnboardingTour({ open, onClose }: OnboardingTourProps) {
   }
 
   return (
-    <div className="tour-layer" role="dialog" aria-label="使用指引" aria-modal="false">
+    <div className="tour-layer" role="dialog" aria-label="使用指引" aria-modal="true">
       {rect && (
         <div
           className="tour-spotlight"
@@ -201,9 +272,11 @@ export function OnboardingTour({ open, onClose }: OnboardingTourProps) {
         />
       )}
       <div
+        ref={popoverRef}
         className="tour-popover"
         style={{ left: `${popoverLeft}px`, top: `${popoverTop}px` }}
         aria-live="polite"
+        tabIndex={-1}
       >
         <p className="tour-eyebrow">
           新手指引 · 第 {step + 1} / {STEPS.length} 步
