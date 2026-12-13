@@ -87,6 +87,30 @@
   transform: translateY(-3px);
 }
 
+.media-card.is-archived .media-poster {
+  opacity: 0.72;
+  filter: saturate(0.55);
+}
+
+.media-card.is-archived .media-poster::after {
+  opacity: 0;
+}
+
+/* 卡片操作放左上角，避开右上角的解析状态与时长。 */
+.media-actions {
+  left: 0.55rem;
+  right: auto;
+}
+
+.media-actions .media-menu {
+  left: 0;
+  right: auto;
+}
+
+.media-archived {
+  color: var(--faint);
+}
+
 .media-main {
   display: grid;
   gap: 0.65rem;

@@ -48,7 +48,7 @@ def catalog_conditions(owner_id: str):
 def page_videos(db: Session, owner_id: str, *, limit: int, offset: int,
     q: str = "", status: str = "", filter_name: str = "all") -> dict[str, Any]:
     filters = catalog_conditions(owner_id)
-    if filter_name not in filters:
+    if filter_name not in filters and filter_name != "archived":
         raise ApiError(400, "FILTER_INVALID", "这个筛选条件不可用，请重新选择。")
     base = [Video.owner_id == owner_id]
     keyword = q.strip()[:200]
@@ -60,12 +60,21 @@ def page_videos(db: Session, owner_id: str, *, limit: int, offset: int,
         if status not in mapping:
             raise ApiError(400, "FILTER_INVALID", "解析状态不可用，请重新选择。")
         base.append(filters[mapping[status]])
+    active = [*base, Video.archived_at.is_(None)]
+    archived = [*base, Video.archived_at.is_not(None)]
     names = ["all", "done", "running", "failed", "no_subtitle", "watchlist", "idle"]
     aggregates = db.execute(select(*[
         func.coalesce(func.sum(case((filters[name], 1), else_=0)), 0).label(name) for name in names
-    ]).select_from(Video).where(*base)).one()
+    ]).select_from(Video).where(*active)).one()
     counts = {name: int(getattr(aggregates, name)) for name in names}
-    query = select(Video).where(*base, filters[filter_name])
+    counts["archived"] = int(
+        db.scalar(select(func.count()).select_from(Video).where(*archived)) or 0
+    )
+    query = (
+        select(Video).where(*archived)
+        if filter_name == "archived"
+        else select(Video).where(*active, filters[filter_name])
+    )
     total = int(db.scalar(select(func.count()).select_from(query.subquery())) or 0)
     videos = db.scalars(query.order_by(Video.created_at.desc(), Video.id.desc()).limit(limit).offset(offset)).all()
     return {"items": [video_list_item(db, video) for video in videos],
@@ -75,15 +84,20 @@ def page_videos(db: Session, owner_id: str, *, limit: int, offset: int,
 def overview(db: Session, owner_id: str) -> dict[str, int]:
     count = lambda model: int(db.scalar(select(func.count()).select_from(model).where(model.owner_id == owner_id)) or 0)
     parsed = int(db.scalar(select(func.count()).select_from(Video).where(
-        Video.owner_id == owner_id, catalog_conditions(owner_id)["done"]
+        Video.owner_id == owner_id, Video.archived_at.is_(None), catalog_conditions(owner_id)["done"]
     )) or 0)
     latest = select(SubtitleTrack.id).where(SubtitleTrack.owner_id == owner_id,
         SubtitleTrack.video_id == Video.id).order_by(SubtitleTrack.created_at.desc(), SubtitleTrack.id.desc()).limit(1).correlate(Video).scalar_subquery()
-    tracks = select(latest).select_from(Video).where(Video.owner_id == owner_id)
+    tracks = select(latest).select_from(Video).where(
+        Video.owner_id == owner_id, Video.archived_at.is_(None)
+    )
     segments = int(db.scalar(select(func.count()).select_from(TranscriptSegment).where(
         TranscriptSegment.owner_id == owner_id, TranscriptSegment.track_id.in_(tracks)
     )) or 0)
-    return {"videos": count(Video), "parsed": parsed, "segments": segments,
+    videos = int(db.scalar(select(func.count()).select_from(Video).where(
+        Video.owner_id == owner_id, Video.archived_at.is_(None)
+    )) or 0)
+    return {"videos": videos, "parsed": parsed, "segments": segments,
         "kbs": int(db.scalar(select(func.count()).select_from(KnowledgeBase).where(
             KnowledgeBase.owner_id == owner_id, KnowledgeBase.archived_at.is_(None))) or 0),
         "threads": count(QaThread), "watchlist": count(WatchlistItem)}

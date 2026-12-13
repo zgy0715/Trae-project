@@ -235,11 +235,28 @@ export interface VideoDetail {
   title: string;
   part_number: number | null;
   original_url: string;
+  archived_at: string | null;
   state: VideoListItem;
 }
 
 export function getVideoState(videoId: string) {
   return requestData<VideoDetail>(`/api/v1/videos/${encodeURIComponent(videoId)}`).then((data) => data.state);
+}
+
+export function patchVideo(videoId: string, archived: boolean) {
+  return requestData<VideoDetail & { archived_at: string | null }>(
+    `/api/v1/videos/${encodeURIComponent(videoId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ archived }),
+    },
+  );
+}
+
+export function deleteVideo(videoId: string) {
+  return requestData<void>(`/api/v1/videos/${encodeURIComponent(videoId)}`, {
+    method: "DELETE",
+  });
 }
 
 const videoDetailCache = new Map<string, Promise<VideoDetail>>();

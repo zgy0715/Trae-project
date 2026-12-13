@@ -791,5 +791,6 @@ def video_list_item(db: Session, video: Video) -> dict[str, Any]:
             if analysis_status == "failed" and latest_job is not None
             else None
         ),
+        "archived_at": iso_utc(video.archived_at),
         "updated_at": iso_utc(max(timestamps)),
     }

@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 
 import type { VideoListItem } from "@knowflow/contracts";
 
-import { createAnalysis, listVideos } from "../api";
+import { createAnalysis, deleteVideo, listVideos, patchVideo } from "../api";
 import { ErrorBar } from "../components/Bars";
+import { Dialog } from "../components/Dialog";
 import { EmptyState } from "../components/EmptyState";
 import { SearchIcon } from "../components/icons";
 import { PosterGridSkeleton } from "../components/Skeleton";
@@ -15,7 +16,7 @@ import { useCatalogPage } from "../lib/use-catalog-page";
 import { useVisibleInterval } from "../lib/use-visible-interval";
 import { Link, navigate } from "../router";
 
-type Filter = "all" | "done" | "running" | "failed" | "no_subtitle" | "watchlist";
+type Filter = "all" | "done" | "running" | "failed" | "no_subtitle" | "watchlist" | "archived";
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "全部" },
@@ -24,6 +25,7 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "running", label: "进行中" },
   { id: "failed", label: "失败" },
   { id: "no_subtitle", label: "无字幕" },
+  { id: "archived", label: "已归档" },
 ];
 
 function statusOf(video: VideoListItem): { label: string; tone: string } {
@@ -65,11 +67,26 @@ function formatUpdated(value: string): string {
 interface CardProps {
   video: VideoListItem;
   busy: boolean;
+  menuOpen: boolean;
   onStart: (video: VideoListItem) => void;
+  onMenu: () => void;
+  onArchive: () => void;
+  onRestore: () => void;
+  onDelete: () => void;
 }
 
-function VideoCard({ video, busy, onStart }: CardProps) {
+function VideoCard({
+  video,
+  busy,
+  menuOpen,
+  onStart,
+  onMenu,
+  onArchive,
+  onRestore,
+  onDelete,
+}: CardProps) {
   const status = statusOf(video);
+  const archived = Boolean(video.archived_at);
   const canAnalyze = video.subtitle_status === "ready" && video.segment_count > 0;
   const progress =
     video.analysis_status === "processing" && typeof video.active_job?.progress === "number"
@@ -87,7 +104,13 @@ function VideoCard({ video, busy, onStart }: CardProps) {
 
   return (
     <article
-      className={startable ? "media-card has-action" : "media-card"}
+      className={[
+        "media-card",
+        startable ? "has-action" : "",
+        archived ? "is-archived" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       style={coverStyle(video.id)}
     >
       <Link className="media-main" to={`/videos/${video.id}`}>
@@ -108,10 +131,50 @@ function VideoCard({ video, busy, onStart }: CardProps) {
           <div className="media-meta">
             <span>{partLabel(video.part_number)}</span>
             <span>{video.segment_count > 0 ? `${video.segment_count} 段字幕` : "尚无字幕"}</span>
+            {archived && <span className="media-archived">已归档</span>}
             <span>更新于 {formatUpdated(video.updated_at)}</span>
           </div>
         </div>
       </Link>
+
+      <div
+        className="media-actions bento-actions"
+        onClick={(event) => event.stopPropagation()}
+        onPointerDown={(event) => event.stopPropagation()}
+      >
+        <button
+          type="button"
+          className="bento-menu-btn"
+          aria-label={`${video.title} 的操作`}
+          aria-expanded={menuOpen}
+          onClick={onMenu}
+          disabled={busy}
+        >
+          ⋯
+        </button>
+        {menuOpen && (
+          <div className="bento-menu media-menu" role="menu">
+            {archived ? (
+              <button type="button" role="menuitem" onClick={onRestore} disabled={busy}>
+                恢复
+              </button>
+            ) : (
+              <button type="button" role="menuitem" onClick={onArchive} disabled={busy}>
+                归档
+              </button>
+            )}
+            <button
+              type="button"
+              role="menuitem"
+              className="is-danger"
+              onClick={onDelete}
+              disabled={busy}
+            >
+              删除…
+            </button>
+          </div>
+        )}
+      </div>
 
       {startable && (
         <button
@@ -131,6 +194,9 @@ export function LibraryPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [actionBusyId, setActionBusyId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<VideoListItem | null>(null);
   const [query, setQuery] = useState(() => {
     const raw = new URLSearchParams(window.location.search).get("q");
     return raw ?? "";
@@ -163,6 +229,20 @@ export function LibraryPage() {
   useVisibleInterval(catalog.refresh, 2500, hasActiveJob);
   const refresh = catalog.refresh;
 
+  useEffect(() => {
+    if (!menuId) {
+      return;
+    }
+    const close = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest(".media-actions")) {
+        setMenuId(null);
+      }
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [menuId]);
+
   const handleStart = async (video: VideoListItem) => {
     setBusyId(video.id);
     setError(null);
@@ -173,6 +253,38 @@ export function LibraryPage() {
       setError(errorMessage(caught));
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleArchive = async (video: VideoListItem, archived: boolean) => {
+    setActionBusyId(video.id);
+    setError(null);
+    try {
+      await patchVideo(video.id, archived);
+      setMenuId(null);
+      catalog.refresh(true);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!pendingDelete) {
+      return;
+    }
+    setActionBusyId(pendingDelete.id);
+    setError(null);
+    try {
+      await deleteVideo(pendingDelete.id);
+      setPendingDelete(null);
+      setMenuId(null);
+      catalog.refresh(true);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setActionBusyId(null);
     }
   };
 
@@ -234,7 +346,7 @@ export function LibraryPage() {
                 role="tab"
                 aria-selected={filter === item.id}
                 className={filter === item.id ? "is-active" : undefined}
-                onClick={() => { setFilter(item.id); setOffset(0); }}
+                onClick={() => { setFilter(item.id); setOffset(0); setMenuId(null); }}
               >
                 {item.label}
                 <span className="n">{counts[item.id] ?? "—"}</span>
@@ -258,11 +370,23 @@ export function LibraryPage() {
 
       {!catalog.error && videos !== null && all.length === 0 && (
         <div className="empty">
-          <h2>{searching ? "没有匹配的视频" : filter !== "all" ? "这个筛选下没有视频" : "视频库还是空的"}</h2>
+          <h2>
+            {searching
+              ? "没有匹配的视频"
+              : filter === "archived"
+                ? "还没有归档的视频"
+                : filter !== "all"
+                  ? "这个筛选下没有视频"
+                  : "视频库还是空的"}
+          </h2>
           <p>
             {searching
               ? "换个关键词试试，或清空搜索查看全部视频。"
-              : filter !== "all" ? "切换到全部视频，或试试其他筛选。" : "在 B 站视频页用插件保存字幕后，视频会自动出现在这里。"}
+              : filter === "archived"
+                ? "归档会从默认列表隐藏视频，但保留字幕、分析和卡片；需要时在这里恢复。"
+                : filter !== "all"
+                  ? "切换到全部视频，或试试其他筛选。"
+                  : "在 B 站视频页用插件保存字幕后，视频会自动出现在这里。"}
           </p>
           {searching && (
             <button type="button" className="btn btn-ghost" onClick={() => setQuery("")}>
@@ -280,14 +404,61 @@ export function LibraryPage() {
             <VideoCard
               key={video.id}
               video={video}
-              busy={busyId === video.id}
+              busy={busyId === video.id || actionBusyId === video.id}
+              menuOpen={menuId === video.id}
               onStart={(item) => void handleStart(item)}
+              onMenu={() => setMenuId((current) => (current === video.id ? null : video.id))}
+              onArchive={() => void handleArchive(video, true)}
+              onRestore={() => void handleArchive(video, false)}
+              onDelete={() => {
+                setMenuId(null);
+                setError(null);
+                setPendingDelete(video);
+              }}
             />
           ))}
         </div>
       )}
       <Pagination total={total} offset={offset} limit={PAGE_SIZE} busy={catalog.pending || queryPending} onChange={setOffset} />
       <ImportVideosDialog open={importOpen} onClose={() => setImportOpen(false)} onImported={() => refresh(true)} />
+
+      {pendingDelete && (
+        <Dialog
+          open
+          title="删除视频"
+          onClose={() => { if (!actionBusyId) setPendingDelete(null); }}
+          closeDisabled={Boolean(actionBusyId)}
+        >
+          <div className="stack">
+            <p>
+              删除《{pendingDelete.title}》后，它的字幕、分析、卡片和证据会一起清理，
+              并从所有知识库移除；这个操作不能撤销。
+            </p>
+            <p className="inline-note">
+              想保留内容又不想在列表里看到它，可以先用「归档」。
+            </p>
+            <ErrorBar message={error} onDismiss={() => setError(null)} />
+            <div className="row" style={{ justifyContent: "flex-end" }}>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => setPendingDelete(null)}
+                disabled={Boolean(actionBusyId)}
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={() => void handleDelete()}
+                disabled={Boolean(actionBusyId)}
+              >
+                {actionBusyId ? "正在删除…" : "确认删除"}
+              </button>
+            </div>
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 }

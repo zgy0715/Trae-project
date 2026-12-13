@@ -245,6 +245,8 @@ export interface VideoListItem {
   failed_job_count: number;
   /** 最近一次解析失败时的错误码与原因，成功/未解析为 null。 */
   last_error: JobError | null;
+  /** 归档只从视频库默认列表隐藏，不删字幕、分析、卡片或知识库归属。 */
+  archived_at?: string | null;
   updated_at: string;
 }
 

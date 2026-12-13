@@ -5,8 +5,8 @@ import math
 from datetime import timezone
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, Field, field_validator
+from fastapi import APIRouter, Depends, Request, Response
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -15,12 +15,15 @@ from ..api.responses import envelope, json_response
 from ..core.errors import ApiError
 from ..db import get_owned_one, get_owned_or_404, owned_stmt
 from ..models import (
+    AnalysisJob,
     KnowledgeBase,
     KnowledgeBaseVideo,
+    QaThread,
     SubtitleTrack,
     TranscriptSegment,
     Video,
 )
+from ..models.entities import utcnow
 
 from ..services.analysis_service import video_list_item
 from ..services.auth import add_audit
@@ -58,6 +61,14 @@ class VideoImportRequest(BaseModel):
 
     kb_id: str = Field(min_length=1, max_length=36)
     videos: list[VideoCreate] = Field(min_length=1, max_length=50)
+
+
+class VideoPatch(BaseModel):
+    """视频库列表操作：归档只隐藏，恢复不动内容。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    archived: bool
 
 
 class SegmentIn(BaseModel):
@@ -103,6 +114,7 @@ def video_out(video: Video) -> dict:
         "title": video.title,
         "uploader_name": video.uploader_name,
         "original_url": video.original_url,
+        "archived_at": iso_utc(video.archived_at),
         "created_at": iso_utc(video.created_at),
     }
 
@@ -333,6 +345,82 @@ def get_video(
 ) -> dict:
     video = get_owned_video(db, context.user.id, video_id)
     return envelope({**video_out(video), "state": video_list_item(db, video)}, request)
+
+
+@router.patch("/videos/{video_id}")
+def patch_video(
+    video_id: str,
+    payload: VideoPatch,
+    request: Request,
+    context: AuthContext = Depends(require_csrf),
+    db: Session = Depends(get_db_session),
+) -> dict:
+    video = get_owned_video(db, context.user.id, video_id)
+    was_archived = video.archived_at is not None
+    video.archived_at = utcnow() if payload.archived else None
+    if was_archived != payload.archived:
+        add_audit(
+            db,
+            context.user.id,
+            "video.archived" if payload.archived else "video.restored",
+            "video",
+            video.id,
+            {"video_key": video.video_key, "title": video.title},
+        )
+    db.commit()
+    return envelope({**video_out(video), "state": video_list_item(db, video)}, request)
+
+
+@router.delete("/videos/{video_id}", status_code=204)
+def delete_video(
+    video_id: str,
+    context: AuthContext = Depends(require_csrf),
+    db: Session = Depends(get_db_session),
+) -> Response:
+    video = get_owned_video(db, context.user.id, video_id)
+    active_job = db.scalar(
+        select(AnalysisJob.id).where(
+            AnalysisJob.owner_id == context.user.id,
+            AnalysisJob.video_id == video.id,
+            AnalysisJob.status.in_(("queued", "running")),
+        ).limit(1)
+    )
+    if active_job is not None:
+        raise ApiError(
+            409,
+            "VIDEO_BUSY",
+            "这个视频还有解析任务在排队或进行中，等任务结束后再删除。",
+        )
+
+    # 视频范围的对话随视频一起删除；知识库范围的对话保留为历史，
+    # 不因为其中一个视频被删就销毁整条跨视频问答。
+    threads = db.scalars(
+        select(QaThread).where(
+            QaThread.owner_id == context.user.id,
+            QaThread.scope_type == "video",
+        )
+    ).all()
+    for thread in threads:
+        try:
+            scope_ids = json.loads(thread.scope_ids or "[]")
+        except json.JSONDecodeError:
+            scope_ids = []
+        if isinstance(scope_ids, list) and video.id in scope_ids:
+            db.delete(thread)
+
+    add_audit(
+        db,
+        context.user.id,
+        "video.deleted",
+        "video",
+        video.id,
+        {"video_key": video.video_key, "title": video.title},
+    )
+    # 字幕、片段、分析、卡片、证据、任务、知识库归属、待看与进度
+    # 都由外键级联清理。
+    db.delete(video)
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.post("/videos/{video_id}/transcripts")

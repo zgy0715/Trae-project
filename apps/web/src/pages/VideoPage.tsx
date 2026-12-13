@@ -26,6 +26,7 @@ import {
   listTranscripts,
   getVideoState,
   patchCard,
+  patchVideo,
   retryJob,
   type SubtitleTrackInfo,
 } from "../api";
@@ -345,6 +346,8 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
   const [job, setJob] = useState<JobInfo | null>(null);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [listStatus, setListStatus] = useState<AnalysisStatus | null>(null);
+  const [archivedAt, setArchivedAt] = useState<string | null>(null);
+  const [archiveBusy, setArchiveBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -390,6 +393,7 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
       try {
         const item = await getVideoState(videoId);
         setListStatus(item?.analysis_status ?? null);
+        setArchivedAt(item?.archived_at ?? null);
         if (item?.active_job) {
           setActiveJobId(item.active_job.id);
           const jobData = await getJob(item.active_job.id);
@@ -778,6 +782,18 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
       setWatchBusy(false);
     }
   };
+  const restoreArchived = async () => {
+    setArchiveBusy(true);
+    setActionError(null);
+    try {
+      const data = await patchVideo(videoId, false);
+      setArchivedAt(data?.archived_at ?? null);
+    } catch (caught) {
+      setActionError(errorMessage(caught));
+    } finally {
+      setArchiveBusy(false);
+    }
+  };
   const openKbPanel = () => {
     setKbMenuOpen(true);
     const panel = document.getElementById("kb-panel");
@@ -792,6 +808,21 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
 
   return (
     <div>
+      {archivedAt && (
+        <div className="banner" role="status" style={{ marginBottom: "1rem" }}>
+          <span className="banner-text">
+            这个视频已归档：只从视频库默认列表隐藏，字幕、分析和卡片都还在。
+          </span>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => void restoreArchived()}
+            disabled={archiveBusy}
+          >
+            {archiveBusy ? "正在恢复…" : "恢复"}
+          </button>
+        </div>
+      )}
       <header className="page-head">
         <nav className="crumbs" aria-label="面包屑">
           <Link to="/videos">视频库</Link>

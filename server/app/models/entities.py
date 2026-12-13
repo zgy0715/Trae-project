@@ -99,6 +99,8 @@ class Video(Base):
     title: Mapped[str] = mapped_column(String(500))
     uploader_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     original_url: Mapped[str] = mapped_column(Text)
+    # 归档只从视频库默认列表隐藏，不删字幕、分析、卡片或知识库归属。
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
