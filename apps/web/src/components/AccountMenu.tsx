@@ -43,6 +43,7 @@ export function AccountMenu({ user, onLogout, onTour }: AccountMenuProps) {
       <button
         type="button"
         className="avatar-btn"
+        data-tour="account"
         aria-haspopup="true"
         aria-expanded={open}
         aria-label="账号菜单"

@@ -60,7 +60,7 @@ export function Composer({
   };
 
   return (
-    <form className="composer" onSubmit={handleSubmit}>
+    <form className="composer" data-tour="composer" onSubmit={handleSubmit}>
       <textarea
         className="composer-input"
         value={text}

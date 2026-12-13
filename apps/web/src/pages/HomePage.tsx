@@ -205,7 +205,7 @@ export function HomePage() {
             ) : null
           }
         />
-        <div className="home-shortcuts">
+        <div className="home-shortcuts" data-tour="shortcuts">
           <button type="button" className="btn btn-accent btn-sm" onClick={() => setImportText("")}>+ 添加视频</button>
           <Link className="btn btn-ghost btn-sm" to="/cards">找收藏与笔记</Link>
           <Link className="btn btn-ghost btn-sm" to="/settings">连接 B 站插件</Link>

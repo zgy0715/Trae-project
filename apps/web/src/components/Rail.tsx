@@ -48,7 +48,7 @@ interface RailProps {
 export function Rail({ route, expanded }: RailProps) {
   return (
     <>
-      <aside className="app-rail">
+      <aside className="app-rail" data-tour="rail">
         <Link to="/" className="rail-brand" aria-label="KnowFlow 首页" title="KnowFlow">
           <FlowMark size={24} decorative />
           {expanded && <span className="brand-name">KnowFlow</span>}

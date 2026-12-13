@@ -263,7 +263,7 @@ export function GlobalSearch() {
   );
 
   return (
-    <div className="global-search" data-open={open} ref={rootRef}>
+    <div className="global-search" data-open={open} data-tour="search" ref={rootRef}>
       {!compact && (
         <label className="global-search-field">
           <SearchIcon />

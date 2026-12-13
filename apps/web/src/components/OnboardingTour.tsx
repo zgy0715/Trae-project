@@ -1,38 +1,74 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { Dialog } from "./Dialog";
+interface TourStep {
+  target: string;
+  fallback?: string;
+  placement: "right" | "bottom" | "left" | "top";
+  title: string;
+  body: string;
+}
 
-const STEPS = [
+const STEPS: TourStep[] = [
   {
-    title: "先把插件连上",
-    body: "Web 设置 → 扩展配对 → 生成一次性配对码；打开 B 站任意有字幕的视频，在 KnowFlow 面板的「字幕」页填入配对码。",
+    target: '[data-tour="rail"]',
+    placement: "right",
+    title: "从左侧进入各个工作区",
+    body: "视频库、知识库、卡片库、对话都在这里。先从视频库打开一个已解析的视频，看它整理出了什么。",
   },
   {
-    title: "在视频页读取并整理",
-    body: "面板识别到当前视频后，点「读取并整理」。它只读这个视频的字幕，生成速览、章节和要点，通常需要几十秒。",
+    target: '[data-tour="search"]',
+    placement: "bottom",
+    title: "搜字幕原文",
+    body: "顶栏搜索会找回具体那句话。点结果直接跳到原视频时间，不用重新翻视频。",
   },
   {
-    title: "点时间，跳回原话",
-    body: "在速览或要点里点任意时间，播放器会跳到原视频的那一刻。每条结论都带字幕证据，看到不对可以直接核对原话。",
+    target: '[data-tour="composer"]',
+    fallback: ".app-main",
+    placement: "bottom",
+    title: "在这里提问或保存视频",
+    body: "在首页或对话页选一个知识库提问；也可以直接粘贴 BV 号，把视频先保存下来。",
   },
   {
-    title: "沉淀成自己的知识库",
-    body: "把视频加入知识库后，可以在 Web 里跨视频提问。回答只使用库里的字幕片段，并标出引用；资料没讲到会明确拒答。",
+    target: '[data-tour="shortcuts"]',
+    fallback: ".app-main",
+    placement: "bottom",
+    title: "插件负责读，Web 负责用",
+    body: "B 站插件读取字幕并生成带时间的要点；加入知识库后，Web 可以跨视频提问和找回原话。",
   },
   {
-    title: "以后怎么找回来",
-    body: "视频库、卡片库和顶栏搜索负责找回内容。主题图谱和跨库候选在知识库底部的「高级」里，不是日常主流程。",
+    target: '[data-tour="account"]',
+    placement: "left",
+    title: "随时重开这份指引",
+    body: "账号菜单里有使用指引、设置和退出登录。遇到不会用的页面，从这里再打开一次。",
   },
 ];
+
+interface Rect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
 
 interface OnboardingTourProps {
   open: boolean;
   onClose: () => void;
 }
 
-/** 首次进入时的 5 步使用指引；也可以从账号菜单重新打开。 */
+const POPOVER_WIDTH = 330;
+const POPOVER_HEIGHT = 214;
+const GAP = 14;
+const MARGIN = 16;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), Math.max(min, max));
+}
+
+/** 跟随真实页面元素的使用指引：高亮目标、滚动和尺寸变化时持续跟踪。 */
 export function OnboardingTour({ open, onClose }: OnboardingTourProps) {
   const [step, setStep] = useState(0);
+  const [rect, setRect] = useState<Rect | null>(null);
+  const frame = useRef<number | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -40,12 +76,112 @@ export function OnboardingTour({ open, onClose }: OnboardingTourProps) {
     }
   }, [open]);
 
+  const measure = useCallback(() => {
+    const current = STEPS[step];
+    if (!current) return;
+    const target =
+      document.querySelector<HTMLElement>(current.target) ??
+      (current.fallback ? document.querySelector<HTMLElement>(current.fallback) : null);
+    if (!target) {
+      setRect(null);
+      return;
+    }
+    const box = target.getBoundingClientRect();
+    if (box.width === 0 && box.height === 0) {
+      setRect(null);
+      return;
+    }
+    setRect({
+      left: clamp(box.left, 0, window.innerWidth),
+      top: clamp(box.top, 0, window.innerHeight),
+      width: Math.min(box.width, window.innerWidth),
+      height: Math.min(box.height, window.innerHeight),
+    });
+  }, [step]);
+
+  // 切步骤时先把目标滚进视口，再测一次；滚动/缩放时持续跟踪。
+  useLayoutEffect(() => {
+    if (!open) {
+      setRect(null);
+      return;
+    }
+    const current = STEPS[step];
+    if (!current) {
+      setRect(null);
+      return;
+    }
+    const target =
+      document.querySelector<HTMLElement>(current.target) ??
+      (current.fallback ? document.querySelector<HTMLElement>(current.fallback) : null);
+    if (target) {
+      const box = target.getBoundingClientRect();
+      if (box.top < 0 || box.bottom > window.innerHeight) {
+        target.scrollIntoView({ block: "center", inline: "nearest" });
+      }
+    }
+    const run = () => {
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+      frame.current = requestAnimationFrame(() => {
+        frame.current = null;
+        measure();
+      });
+    };
+    run();
+    window.addEventListener("resize", run);
+    window.addEventListener("scroll", run, true);
+    return () => {
+      window.removeEventListener("resize", run);
+      window.removeEventListener("scroll", run, true);
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+    };
+  }, [measure, open, step]);
+
+  if (!open) {
+    return null;
+  }
+
   const current = STEPS[step] ?? STEPS[0]!;
   const last = step === STEPS.length - 1;
+  const popoverWidth = Math.min(POPOVER_WIDTH, window.innerWidth - MARGIN * 2);
+  let popoverLeft = (window.innerWidth - popoverWidth) / 2;
+  let popoverTop = (window.innerHeight - POPOVER_HEIGHT) / 2;
+  if (rect) {
+    if (current.placement === "right") {
+      popoverLeft = rect.left + rect.width + GAP;
+      popoverTop = rect.top + 8;
+    } else if (current.placement === "left") {
+      popoverLeft = rect.left - popoverWidth - GAP;
+      popoverTop = rect.top + 8;
+    } else if (current.placement === "top") {
+      popoverLeft = rect.left + rect.width / 2 - popoverWidth / 2;
+      popoverTop = rect.top - POPOVER_HEIGHT - GAP;
+    } else {
+      popoverLeft = rect.left + rect.width / 2 - popoverWidth / 2;
+      popoverTop = rect.top + rect.height + GAP;
+    }
+    popoverLeft = clamp(popoverLeft, MARGIN, window.innerWidth - popoverWidth - MARGIN);
+    popoverTop = clamp(popoverTop, MARGIN, window.innerHeight - POPOVER_HEIGHT - MARGIN);
+  }
 
   return (
-    <Dialog open={open} title="使用指引" onClose={onClose}>
-      <div className="tour">
+    <div className="tour-layer" role="dialog" aria-label="使用指引" aria-modal="false">
+      {rect && (
+        <div
+          className="tour-spotlight"
+          style={{
+            left: `${rect.left - 4}px`,
+            top: `${rect.top - 4}px`,
+            width: `${rect.width + 8}px`,
+            height: `${rect.height + 8}px`,
+          }}
+          aria-hidden="true"
+        />
+      )}
+      <div
+        className="tour-popover"
+        style={{ left: `${popoverLeft}px`, top: `${popoverTop}px` }}
+        aria-live="polite"
+      >
         <p className="tour-eyebrow">
           新手指引 · 第 {step + 1} / {STEPS.length} 步
         </p>
@@ -85,6 +221,6 @@ export function OnboardingTour({ open, onClose }: OnboardingTourProps) {
           </button>
         </div>
       </div>
-    </Dialog>
+    </div>
   );
 }
