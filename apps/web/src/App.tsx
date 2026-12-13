@@ -174,7 +174,7 @@ export function App() {
           {route.name === "landing" && <HomePage />}
           {route.name === "library" && <LibraryPage />}
           {route.name === "video" && (
-            <VideoPage key={route.id} videoId={route.id} ownerId={auth.user.id} />
+            <VideoPage key={route.id} videoId={route.id} />
           )}
           {route.name === "transcript" && (
             <TranscriptPage

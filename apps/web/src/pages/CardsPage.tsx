@@ -12,6 +12,7 @@ import { CardGroupsSkeleton } from "../components/Skeleton";
 import {
   DownloadIcon,
   EditIcon,
+  EyeIcon,
   ExternalIcon,
   SearchIcon,
   StarIcon,
@@ -61,7 +62,10 @@ function imageInput(row: CardRow): CardImageInput {
 export function CardsPage() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [selectedVideo, setSelectedVideo] = useState<string>("all");
+  const [selectedVideo, setSelectedVideo] = useState<string>(() =>
+    new URLSearchParams(window.location.search).get("video") ?? "all",
+  );
+  const [hidingId, setHidingId] = useState<string | null>(null);
   const [kindFilter, setKindFilter] = useState<"all" | "learning" | ContentKind>("all");
   const [starredOnly, setStarredOnly] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
@@ -121,6 +125,20 @@ export function CardsPage() {
     } finally {
       starRequests.current.delete(row.card.id);
       setStarBusy(new Set(starRequests.current));
+    }
+  };
+
+  const hideCard = async (row: CardRow) => {
+    setHidingId(row.card.id);
+    setError(null);
+    try {
+      await patchCard(row.card.id, { status: "hidden" });
+      setRows((previous) => previous.filter((item) => item.card.id !== row.card.id));
+      catalog.refresh(true);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setHidingId(null);
     }
   };
 
@@ -201,6 +219,16 @@ export function CardsPage() {
             onClick={() => void toggleStar(row)}
           >
             <StarIcon filled={row.card.starred} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="隐藏卡片"
+            title="隐藏卡片"
+            disabled={hidingId === row.card.id}
+            onClick={() => void hideCard(row)}
+          >
+            <EyeIcon />
           </button>
         </header>
 

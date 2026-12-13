@@ -25,13 +25,11 @@ import {
   listKnowledgeBases,
   listTranscripts,
   getVideoState,
-  patchCard,
   patchVideo,
   retryJob,
   type SubtitleTrackInfo,
 } from "../api";
 import { ErrorBar, NoticeBar } from "../components/Bars";
-import { CardEditorDialog } from "../components/CardEditorDialog";
 import { EvidenceDrawer } from "../components/EvidenceDrawer";
 import { QaWorkbench } from "../components/QaWorkbench";
 import { DetailSkeleton } from "../components/Skeleton";
@@ -39,12 +37,10 @@ import {
   ChatIcon,
   ChevronIcon,
   DownloadIcon,
-  EditIcon,
   ExternalIcon,
   PlayIcon,
   PlusIcon,
   RefreshIcon,
-  StarIcon,
 } from "../components/icons";
 import {
   errorMessage,
@@ -58,7 +54,6 @@ import {
 } from "../lib/format";
 import { downloadCardImage, type CardImageInput } from "../lib/card-image";
 import { cardTypeLabel, contentKindOf } from "../lib/content-kind";
-import { forgetHiddenCard, rememberHiddenCard } from "../lib/hidden-cards";
 import { useNow, useVisibleInterval } from "../lib/use-visible-interval";
 import { Link } from "../router";
 
@@ -212,9 +207,6 @@ interface CardNoteProps {
   card: LearningCard;
   videoUrl: string;
   videoTitle: string;
-  onStar: (card: LearningCard) => void;
-  onHide: (card: LearningCard) => void;
-  onEdit: (card: LearningCard) => void;
   onEvidence: (card: LearningCard) => void;
 }
 
@@ -235,15 +227,7 @@ function cardImageInput(card: LearningCard, videoTitle: string): CardImageInput 
   };
 }
 
-function CardNote({
-  card,
-  videoUrl,
-  videoTitle,
-  onStar,
-  onHide,
-  onEdit,
-  onEvidence,
-}: CardNoteProps) {
+function CardNote({ card, videoUrl, videoTitle, onEvidence }: CardNoteProps) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const first = card.evidence[0];
@@ -254,19 +238,6 @@ function CardNote({
     <article className="card" id={`card-${card.id}`}>
       <header className="card-head">
         <span className={`card-type is-${card.type}`}>{cardTypeLabel(contentKindOf({ title: videoTitle }), card.type)}</span>
-        <span className="spacer" />
-        <button
-          type="button"
-          className={`icon-btn${card.starred ? " is-on" : ""}`}
-          aria-label={card.starred ? "取消收藏" : "收藏"}
-          aria-pressed={card.starred}
-          onClick={() => onStar(card)}
-        >
-          <StarIcon filled={card.starred} />
-        </button>
-        <button type="button" className="icon-btn" aria-label="编辑卡片" onClick={() => onEdit(card)}>
-          <EditIcon />
-        </button>
       </header>
 
       <h3 className="card-title">{card.user_title ?? card.title}</h3>
@@ -317,10 +288,6 @@ function CardNote({
           <DownloadIcon />
           存为图片
         </button>
-        <span className="spacer" />
-        <button type="button" className="btn btn-quiet btn-sm" onClick={() => onHide(card)}>
-          隐藏
-        </button>
       </footer>
 
       {open && (
@@ -345,10 +312,9 @@ function CardNote({
 
 interface VideoPageProps {
   videoId: string;
-  ownerId: string;
 }
 
-export function VideoPage({ videoId, ownerId }: VideoPageProps) {
+export function VideoPage({ videoId }: VideoPageProps) {
   const [learning, setLearning] = useState<LearningResult | null>(null);
   const [tracks, setTracks] = useState<SubtitleTrackInfo[] | null>(null);
   const [progress, setProgress] = useState<VideoProgress | null>(null);
@@ -366,7 +332,6 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
   const [busy, setBusy] = useState(false);
   const [drawerCard, setDrawerCard] = useState<LearningCard | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [editing, setEditing] = useState<LearningCard | null>(null);
   const [allKbs, setAllKbs] = useState<KnowledgeBaseSummary[]>([]);
   const [memberships, setMemberships] = useState<KnowledgeBaseSummary[]>([]);
   const [kbBusy, setKbBusy] = useState<string | null>(null);
@@ -602,60 +567,6 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
     }
   };
 
-  const updateCard = (cardId: string, patch: Partial<LearningCard>) => {
-    setLearning((previous) =>
-      previous
-        ? {
-            ...previous,
-            cards: previous.cards.map((card) =>
-              card.id === cardId ? { ...card, ...patch } : card,
-            ),
-            saved_cards: previous.saved_cards?.map((card) =>
-              card.id === cardId ? { ...card, ...patch } : card,
-            ),
-          }
-        : previous,
-    );
-  };
-
-  const toggleStar = async (card: LearningCard) => {
-    const next = !card.starred;
-    updateCard(card.id, { starred: next });
-    try {
-      const updated = await patchCard(card.id, { starred: next });
-      updateCard(card.id, { starred: updated.starred });
-    } catch (caught) {
-      updateCard(card.id, { starred: card.starred });
-      setActionError(errorMessage(caught));
-    }
-  };
-
-  const hideCard = async (card: LearningCard) => {
-    setDrawerOpen(false);
-    setDrawerCard(null);
-    setLearning((previous) =>
-      previous
-        ? {
-            ...previous,
-            cards: previous.cards.filter((item) => item.id !== card.id),
-            saved_cards: previous.saved_cards?.filter((item) => item.id !== card.id),
-          }
-        : previous,
-    );
-    rememberHiddenCard(ownerId, { cardId: card.id, videoId, title: card.user_title ?? card.title });
-    try {
-      await patchCard(card.id, { status: "hidden" });
-    } catch (caught) {
-      forgetHiddenCard(ownerId, card.id);
-      setActionError(errorMessage(caught));
-      try {
-        setLearning(await getLearning(videoId));
-      } catch {
-        // 保留当前视图，用户可刷新页面。
-      }
-    }
-  };
-
   const openDrawer = (card: LearningCard) => {
     if (closeTimer.current !== null) {
       window.clearTimeout(closeTimer.current);
@@ -675,8 +586,6 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
       closeTimer.current = null;
     }, 480);
   }, []);
-
-  const openEdit = (card: LearningCard) => setEditing(card);
 
   useEffect(() => {
     return () => {
@@ -1233,6 +1142,10 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
               <div className="block-head">
                 <h2 className="h2">要点</h2>
                 <span className="block-count">{cards.length} 张</span>
+                <span className="spacer" />
+                <Link className="btn btn-ghost btn-sm" to={`/cards?video=${videoId}`}>
+                  在卡片库管理
+                </Link>
               </div>
               {cards.length === 0 ? (
                 <p className="muted">暂时没有可展示的卡片，可能都已被隐藏。</p>
@@ -1244,9 +1157,6 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
                       card={card}
                       videoUrl={learning.video.original_url}
                       videoTitle={learning.video.title}
-                      onStar={(item) => void toggleStar(item)}
-                      onHide={(item) => void hideCard(item)}
-                      onEdit={openEdit}
                       onEvidence={openDrawer}
                     />
                   ))}
@@ -1281,8 +1191,7 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
                 <div className="cards">
                   {learning.saved_cards?.map((card) => (
                     <CardNote key={card.id} card={card} videoUrl={learning.video.original_url}
-                      videoTitle={learning.video.title} onStar={(item) => void toggleStar(item)}
-                      onHide={(item) => void hideCard(item)} onEdit={openEdit} onEvidence={openDrawer} />
+                      videoTitle={learning.video.title} onEvidence={openDrawer} />
                   ))}
                 </div>
               </section>
@@ -1434,10 +1343,6 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
         open={drawerOpen}
         onClose={closeDrawer}
       />
-
-      {editing && <CardEditorDialog key={editing.id} card={editing}
-        onSaved={(updated) => updateCard(updated.id, updated)}
-        onClose={() => setEditing(null)} />}
     </div>
   );
 }
