@@ -28,6 +28,18 @@
   filter: saturate(0.55);
 }
 
+.kb-advanced {
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+
+.kb-advanced > summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--muted);
+}
+
 .bento-actions {
   position: absolute;
   top: 0.55rem;

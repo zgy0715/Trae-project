@@ -14,6 +14,17 @@ def test_card_catalog_filters_notes_and_pages(qa_workspace):
     data = response.json()["data"]
     assert data["total"] == 8
     assert len(data["items"]) == 2
+    # 视频筛选条来自全量 facets，不能只包含当前页 2 张卡片涉及的视频。
+    facet_videos = {facet["video_id"] for facet in data["facets"]}
+    assert facet_videos == {
+        ctx["dataset"]["tcp"]["video_id"],
+        ctx["dataset"]["os"]["video_id"],
+    }
+    assert sum(facet["count"] for facet in data["facets"]) == 8
+    filtered = ctx["client"].get(
+        f"/api/v1/cards?video_id={ctx['dataset']['tcp']['video_id']}&limit=2"
+    ).json()["data"]
+    assert {facet["video_id"] for facet in filtered["facets"]} == facet_videos
     assert len(ctx["client"].get("/api/v1/cards?limit=2&offset=6").json()["data"]["items"]) == 2
     search = ctx["client"].get("/api/v1/cards?q=期末考试").json()["data"]
     assert search["total"] == 1

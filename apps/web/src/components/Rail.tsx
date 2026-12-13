@@ -1,7 +1,5 @@
-import type { WebUser } from "../api";
 import { preloadRoute, type PageModuleName } from "../route-modules";
 import { Link, type Route } from "../router";
-import { AccountMenu } from "./AccountMenu";
 import { FlowMark } from "./Brand";
 import {
   CardIcon,
@@ -9,7 +7,6 @@ import {
   HomeIcon,
   LibraryIcon,
   SettingsIcon,
-  TimelineIcon,
   VideoIcon,
 } from "./icons";
 
@@ -19,7 +16,6 @@ const NAV = [
   { to: "/knowledge", name: "knowledge", label: "知识库", icon: LibraryIcon },
   { to: "/cards", name: "cards", label: "卡片库", icon: CardIcon },
   { to: "/conversations", name: "conversations", label: "对话", icon: ChatIcon },
-  { to: "/jobs", name: "jobs", label: "任务", icon: TimelineIcon },
   { to: "/settings", name: "settings", label: "设置", icon: SettingsIcon },
 ] as const;
 
@@ -45,13 +41,11 @@ function isActive(route: Route, name: string): boolean {
 
 interface RailProps {
   route: Route;
-  user: WebUser;
-  onLogout: () => void;
   expanded: boolean;
 }
 
 /** 左侧导航：默认 64px 图标，展开后带文字；窄屏时同一份导航渲染成底部 tab。 */
-export function Rail({ route, user, onLogout, expanded }: RailProps) {
+export function Rail({ route, expanded }: RailProps) {
   return (
     <>
       <aside className="app-rail">
@@ -80,11 +74,6 @@ export function Rail({ route, user, onLogout, expanded }: RailProps) {
             );
           })}
         </nav>
-
-        <div className="rail-account">
-          {expanded && <span className="rail-account-name">{user.username}</span>}
-          <AccountMenu user={user} onLogout={onLogout} />
-        </div>
       </aside>
 
       <nav className="tabbar" aria-label="主导航">

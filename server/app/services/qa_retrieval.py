@@ -20,6 +20,10 @@ _OVERVIEWS = {
     "总结一下", "总结", "概括一下", "这个视频讲了什么", "这些视频讲了什么",
     "总结这个视频", "总结这些视频", "总结这个知识库", "总结当前知识库",
 }
+# 概览型问题本来就该由模型汇总多条字幕，不要求问题词逐字出现在证据里。
+_OVERVIEW_INTENT = re.compile(
+    r"(核心|主题|总结|概括|概览|讲了什么|主要内容|关键概念|关键点|整体结构|知识框架)"
+)
 
 
 def normalized(text: str) -> str:
@@ -58,7 +62,7 @@ def question_relevant(question: str, pack: list[EvidenceItem]) -> bool:
     if not pack:
         return False
     clean = re.sub(r"[\s？?。！!]", "", question)
-    if clean in _OVERVIEWS:
+    if clean in _OVERVIEWS or _OVERVIEW_INTENT.search(clean):
         return True
     # 相关性依据实际字幕；生成的卡片内容不能让资料外的问题凭空变得可答。
     haystack = normalized(" ".join(item.text for item in pack))

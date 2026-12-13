@@ -27,6 +27,7 @@ import { AccountMenu } from "./AccountMenu";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 import { GlobalSearch } from "./GlobalSearch";
 import { CloseIcon } from "./icons";
+import { OnboardingTour } from "./OnboardingTour";
 import { Rail } from "./Rail";
 import { ResizableSplit } from "./ResizableSplit";
 import { ViewMenu } from "./ViewMenu";
@@ -82,6 +83,22 @@ interface AppShellProps {
  */
 export function AppShell({ user, route, onLogout, children }: AppShellProps) {
   const [prefs, setPrefs] = useState<LayoutPrefs>(() => readLayout());
+  const tourKey = `knowflow.tour.v1.${user.id}`;
+  const [tourOpen, setTourOpen] = useState(() => {
+    try {
+      return localStorage.getItem(tourKey) !== "1";
+    } catch {
+      return true;
+    }
+  });
+  const closeTour = useCallback(() => {
+    try {
+      localStorage.setItem(tourKey, "1");
+    } catch {
+      // 隐私模式下写不了本地存储，本次关掉即可。
+    }
+    setTourOpen(false);
+  }, [tourKey]);
   const [viewport, setViewport] = useState(() => window.innerWidth);
   const [provided, setProvided] = useState({ context: false, evidence: false });
   const [contextOpen, setContextOpen] = useState(true);
@@ -215,7 +232,7 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
         <div className="route-progress" key={key} aria-hidden="true">
           <span />
         </div>
-        <Rail route={route} user={user} onLogout={onLogout} expanded={railExpanded} />
+        <Rail route={route} expanded={railExpanded} />
 
         <header className="topbar app-topbar">
           <div className="topbar-inner">
@@ -247,7 +264,7 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
                   evidenceVisible ? closeEvidence() : openEvidence()
                 }
               />
-              <AccountMenu user={user} onLogout={onLogout} />
+              <AccountMenu user={user} onLogout={onLogout} onTour={() => setTourOpen(true)} />
             </div>
           </div>
         </header>
@@ -316,6 +333,7 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
           />
         )}
       </div>
+      <OnboardingTour open={tourOpen} onClose={closeTour} />
     </PanelProvider>
   );
 }

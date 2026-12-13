@@ -96,15 +96,35 @@
   opacity: 0;
 }
 
-/* 卡片操作放左上角，避开右上角的解析状态与时长。 */
+/* 卡片操作放左上角，默认隐藏，悬停/键盘聚焦才出现，避免压住封面文字。 */
 .media-actions {
   left: 0.55rem;
   right: auto;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-2) var(--ease);
 }
 
+.media-card:hover .media-actions,
+.media-actions:focus-within,
+.media-actions[data-open="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 菜单向上展开，不再盖住当前卡片的标题和摘要。 */
 .media-actions .media-menu {
-  left: 0;
+  top: auto;
   right: auto;
+  bottom: calc(100% + 4px);
+  left: 0;
+}
+
+@media (hover: none) {
+  .media-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .media-archived {

@@ -139,6 +139,7 @@ function VideoCard({
 
       <div
         className="media-actions bento-actions"
+        data-open={menuOpen}
         onClick={(event) => event.stopPropagation()}
         onPointerDown={(event) => event.stopPropagation()}
       >

@@ -74,7 +74,7 @@ const STAGE_LABELS: Record<JobStage, string> = {
   loading_transcript: "读取字幕",
   quick: "速览",
   detailed: "章节",
-  cards: "要点卡片",
+  cards: "要点",
   validating: "证据校验",
 };
 
@@ -245,7 +245,10 @@ function CardNote({
   onEvidence,
 }: CardNoteProps) {
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const first = card.evidence[0];
+  const body = card.user_explanation ?? card.explanation;
+  const long = body.length > 160;
 
   return (
     <article className="card" id={`card-${card.id}`}>
@@ -267,7 +270,16 @@ function CardNote({
       </header>
 
       <h3 className="card-title">{card.user_title ?? card.title}</h3>
-      <p className="card-text">{card.user_explanation ?? card.explanation}</p>
+      <p className={`card-text${long && !expanded ? " is-clamped" : ""}`}>{body}</p>
+      {long && (
+        <button
+          type="button"
+          className="btn btn-quiet btn-sm card-expand"
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded ? "收起" : "展开全文"}
+        </button>
+      )}
       {card.user_note && <p className="card-note">备注：{card.user_note}</p>}
 
       <footer className="card-foot">
@@ -1064,7 +1076,7 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
                 章节
               </button>
               <button type="button" className="outline-link" onClick={() => scrollToId("cards")}>
-                要点卡片
+                要点
               </button>
               <button type="button" className="outline-link" onClick={() => scrollToId("qa")}>
                 提问
@@ -1219,7 +1231,7 @@ export function VideoPage({ videoId, ownerId }: VideoPageProps) {
 
             <section className="block analysis-section is-cards" id="cards">
               <div className="block-head">
-                <h2 className="h2">要点卡片</h2>
+                <h2 className="h2">要点</h2>
                 <span className="block-count">{cards.length} 张</span>
               </div>
               {cards.length === 0 ? (

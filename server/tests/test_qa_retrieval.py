@@ -4,8 +4,21 @@ from hashlib import sha256
 
 from app.models import CardEvidence, TranscriptSegment
 from app.services.qa import FakeQaClient, build_evidence_pack, run_qa
+from app.services.qa_retrieval import EvidenceItem, question_relevant
 from conftest import web_headers
 from test_qa import add_video, create_kb
+
+
+def test_overview_question_can_reach_model_without_literal_match():
+    pack = [
+        EvidenceItem(
+            index=1, segment_id="seg-1", video_id="video-1", kb_id="kb-1",
+            video_title="示例视频", part_key="1", start_seconds=0, end_seconds=1,
+            text="这段在讲虚化、通灵和忍者", card_title="", concepts=[],
+        )
+    ]
+    assert question_relevant("这个知识库里最核心的几个主题是什么？", pack)
+    assert not question_relevant("量子力学的波函数坍缩是什么？", pack)
 
 
 def test_unreferenced_subtitle_can_answer_question(qa_workspace):

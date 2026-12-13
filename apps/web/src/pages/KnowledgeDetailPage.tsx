@@ -69,6 +69,7 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
   const [graphCard, setGraphCard] = useState<LearningCard | null>(null);
   const [graphVideo, setGraphVideo] = useState<LearningVideo | null>(null);
   const [graphOpen, setGraphOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [graphNotice, setGraphNotice] = useState<string | null>(null);
   const graphCloseTimer = useRef<number | null>(null);
   const [exportConfirm, setExportConfirm] = useState<"markdown" | "json" | null>(null);
@@ -374,18 +375,6 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
       <ErrorBar message={error} onDismiss={() => setError(null)} />
       <NoticeBar message={notice} onDismiss={() => setNotice(null)} />
 
-      <KnowledgeGraph
-        kbId={kb.id}
-        onNodeSelect={handleGraphNode}
-        onEdgeSelect={handleGraphEdge}
-        onCardEvidence={(cardId) => void openGraphEvidence(cardId)}
-      />
-      {graphNotice && (
-        <p className="inline-note" role="status" style={{ marginTop: "0.5rem" }}>
-          {graphNotice}
-        </p>
-      )}
-
       <section className="block" id="kb-videos">
         <div className="block-head">
           <h2 className="h2">视频</h2>
@@ -490,12 +479,33 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
         />
       </section>
 
-      <CrossKbPanel
-        kbId={kb.id}
-        kbName={kb.name}
-        onGraphNode={handleGraphNode}
-        onGraphEdge={handleGraphEdge}
-      />
+      <details
+        className="block kb-advanced"
+        onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}
+      >
+        <summary>高级：主题图谱与跨库候选</summary>
+        {advancedOpen && (
+          <div className="stack" style={{ marginTop: "1rem" }}>
+            <KnowledgeGraph
+              kbId={kb.id}
+              onNodeSelect={handleGraphNode}
+              onEdgeSelect={handleGraphEdge}
+              onCardEvidence={(cardId) => void openGraphEvidence(cardId)}
+            />
+            {graphNotice && (
+              <p className="inline-note" role="status">
+                {graphNotice}
+              </p>
+            )}
+            <CrossKbPanel
+              kbId={kb.id}
+              kbName={kb.name}
+              onGraphNode={handleGraphNode}
+              onGraphEdge={handleGraphEdge}
+            />
+          </div>
+        )}
+      </details>
 
       <AddVideosDialog
         kbId={kbId}

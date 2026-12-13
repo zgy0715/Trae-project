@@ -5,6 +5,19 @@
 
 /* ---------- 要点卡片（无边框，靠左侧细线） ---------- */
 
+.card-text.is-clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.card-expand {
+  justify-self: start;
+  margin-top: -0.25rem;
+  padding-inline: 0;
+}
+
 .cards {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

@@ -378,9 +378,13 @@ export function listCards(params: { limit?: number; offset?: number; q?: string;
   if (params.starred) query.set("starred", "true");
   if (params.videoId) query.set("video_id", params.videoId);
   if (params.kind) query.set("kind", params.kind);
-  return requestData<{ items: { card: LearningCard; video: LearningVideo }[]; total: number; limit: number; offset: number }>(
-    `/api/v1/cards?${query}`, { signal },
-  );
+  return requestData<{
+    items: { card: LearningCard; video: LearningVideo }[];
+    total: number;
+    limit: number;
+    offset: number;
+    facets: { video_id: string; title: string; part_number: number | null; count: number }[];
+  }>(`/api/v1/cards?${query}`, { signal });
 }
 
 export interface LinkImportRow {

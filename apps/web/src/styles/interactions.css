@@ -171,6 +171,52 @@ html { scrollbar-gutter: stable; }
   padding-top: clamp(1.6rem, 2.8vw, 2.4rem);
 }
 
+/* 新手指引 */
+.tour {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 32rem;
+}
+
+.tour-eyebrow {
+  font-size: var(--text-sm);
+  color: var(--faint);
+}
+
+.tour-title {
+  font-size: 1.15rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.tour-body {
+  color: var(--ink-2);
+  line-height: 1.75;
+}
+
+.tour-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.tour-dots span {
+  width: 1.5rem;
+  height: 3px;
+  border-radius: var(--r-pill);
+  background: var(--line-2);
+}
+
+.tour-dots span.is-current {
+  background: var(--accent);
+}
+
+.tour-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.25rem;
+}
+
 /* 页头：小号分区眉标 + 细分隔线，给每个控制台页面一个稳定的起点。 */
 .page-head {
   position: relative;

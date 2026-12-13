@@ -7,8 +7,9 @@ import type {
   QaThreadSummary,
 } from "@knowflow/contracts";
 
-import { askQuestion, getQaThread, listQaThreads } from "../../api";
+import { askQuestion, getQaThread, listKnowledgeBases, listQaThreads } from "../../api";
 import { ErrorBar } from "../Bars";
+import { Composer } from "../Composer";
 import { EvidenceRail } from "../EvidenceRail";
 import { SidebarIcon } from "../icons";
 import { errorMessage, formatDateTime } from "../../lib/format";
@@ -42,6 +43,8 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
   const [activeMessageId, setActiveMessageId] = useState<string | null>(null);
   const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
   const [listOpen, setListOpen] = useState(false);
+  const [composeScopes, setComposeScopes] = useState<{ id: string; name: string }[] | null>(null);
+  const [composeScopeId, setComposeScopeId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const scrollOnLoadRef = useRef(false);
 
@@ -94,6 +97,24 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
   useEffect(() => {
     void loadThreads();
   }, [loadThreads]);
+
+  // 对话页空状态直接提问，不必先跳回首页。
+  useEffect(() => {
+    let active = true;
+    listKnowledgeBases()
+      .then((data) => {
+        if (!active) return;
+        const scopes = data.items.map((kb) => ({ id: kb.id, name: kb.name }));
+        setComposeScopes(scopes);
+        setComposeScopeId((current) => current ?? scopes[0]?.id ?? null);
+      })
+      .catch(() => {
+        if (active) setComposeScopes([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!threadId) {
@@ -198,6 +219,25 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
 
   const canAsk = Boolean(detail && detail.thread.scope.ids.length > 0);
 
+  const handleNewAsk = async (text: string) => {
+    if (!composeScopeId) {
+      setAskError("还没有可提问的知识库，先去知识库创建一个。");
+      return false;
+    }
+    setBusy(true);
+    setAskError(null);
+    try {
+      const response = await askQuestion({ type: "kb", ids: [composeScopeId] }, text, null);
+      navigate(`/conversations/${response.thread_id}`);
+      return true;
+    } catch (caught) {
+      setAskError(errorMessage(caught));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="chat-page">
       <ChatList
@@ -225,23 +265,37 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
       <main className="chat-main">
         {threadId === null && (
           <div className="chat-empty">
-            <h1 className="h2">对话</h1>
+            <h1 className="h2">开始一段新对话</h1>
             <p className="inline-note">
-              从左侧选一条会话继续追问，回答仍带字幕引用；想开新对话就回首页。
+              选一个知识库直接提问，回答会带字幕引用；也可以从左侧打开历史会话继续追问。
             </p>
-            <div className="row-wrap chat-empty-actions">
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm chat-empty-list"
-                onClick={() => setListOpen(true)}
-              >
-                <SidebarIcon />
-                会话列表
-              </button>
-              <Link className="btn btn-sm" to="/">
-                去首页提问
-              </Link>
-            </div>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm chat-empty-list"
+              onClick={() => setListOpen(true)}
+            >
+              <SidebarIcon />
+              会话列表
+            </button>
+            {composeScopes === null ? (
+              <p className="inline-note">正在读取知识库…</p>
+            ) : composeScopes.length === 0 ? (
+              <p className="inline-note">
+                还没有知识库，先<Link to="/knowledge">创建一个</Link>，再回来提问。
+              </p>
+            ) : (
+              <Composer
+                scopes={composeScopes}
+                scopeId={composeScopeId}
+                onScopeChange={setComposeScopeId}
+                onSubmit={handleNewAsk}
+                busy={busy}
+                placeholder="问这个知识库，例如：最核心的几个主题是什么？"
+                hint={
+                  askError ? <span className="inline-note">{askError}</span> : null
+                }
+              />
+            )}
           </div>
         )}
 

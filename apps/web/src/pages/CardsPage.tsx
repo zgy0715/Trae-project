@@ -128,26 +128,10 @@ export function CardsPage() {
   // 接口会同时检索生成原文与个人改写；页面不能再按当前显示文字二次过滤。
   const filteredRows = rows ?? [];
 
-  const videoTabs = useMemo(() => {
-    const map = new Map<
-      string,
-      { id: string; title: string; partNumber: number | null; count: number }
-    >();
-    for (const row of rows ?? []) {
-      const bucket = map.get(row.video.id);
-      if (bucket) {
-        bucket.count += 1;
-      } else {
-        map.set(row.video.id, {
-          id: row.video.id,
-          title: row.video.title,
-          partNumber: row.video.part_number,
-          count: 1,
-        });
-      }
-    }
-    return [...map.values()];
-  }, [rows]);
+  // 视频筛选来自服务端 facets（当前搜索条件下的全量来源视频），
+  // 不能只从当前页 30 张卡片里推导，否则换视频要先回到「全部视频」翻页。
+  const videoTabs = catalog.data?.facets ?? [];
+  const facetTotal = videoTabs.reduce((sum, tab) => sum + tab.count, 0);
 
   // 同名分 P 在筛选条里只显示标题会无法区分，重复时补上「第 N P」。
   const duplicatedTitles = useMemo(() => {
@@ -160,9 +144,9 @@ export function CardsPage() {
     );
   }, [videoTabs]);
 
-  const chipText = (video: { title: string; partNumber: number | null }): string =>
-    duplicatedTitles.has(video.title) && video.partNumber !== null
-      ? `${video.title} · ${partLabel(video.partNumber)}`
+  const chipText = (video: { title: string; part_number: number | null }): string =>
+    duplicatedTitles.has(video.title) && video.part_number !== null
+      ? `${video.title} · ${partLabel(video.part_number)}`
       : video.title;
 
   const groups = useMemo(() => {
@@ -189,15 +173,6 @@ export function CardsPage() {
       return next;
     });
   };
-
-  const stats = useMemo(() => {
-    const all = rows ?? [];
-    return {
-      total: all.length,
-      starred: all.filter((row) => row.card.starred).length,
-      videos: new Set(all.map((row) => row.video.id)).size,
-    };
-  }, [rows]);
 
   const renderCard = (row: CardRow) => {
     const first = row.card.evidence[0];
@@ -310,10 +285,7 @@ export function CardsPage() {
             <b>{total}</b> 张匹配卡片
           </span>
           <span>
-            <b>{stats.videos}</b> 个当前页来源视频
-          </span>
-          <span>
-            <b>{stats.starred}</b> 张当前页收藏
+            <b>{videoTabs.length}</b> 个来源视频
           </span>
         </p>
       )}
@@ -328,17 +300,17 @@ export function CardsPage() {
             onClick={() => { setSelectedVideo("all"); setOffset(0); }}
           >
             全部视频
-            <span className="n">{rows?.length ?? 0}</span>
+            <span className="n">{facetTotal}</span>
           </button>
           {videoTabs.map((video) => (
             <button
-              key={video.id}
+              key={video.video_id}
               type="button"
               role="tab"
-              aria-selected={selectedVideo === video.id}
-              className={selectedVideo === video.id ? "is-active" : undefined}
+              aria-selected={selectedVideo === video.video_id}
+              className={selectedVideo === video.video_id ? "is-active" : undefined}
               title={video.title}
-              onClick={() => { setSelectedVideo(video.id); setOffset(0); }}
+              onClick={() => { setSelectedVideo(video.video_id); setOffset(0); }}
             >
               <span className="chip-label">{chipText(video)}</span>
               <span className="n">{video.count}</span>

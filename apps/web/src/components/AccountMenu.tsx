@@ -3,15 +3,16 @@ import { useEffect, useRef, useState } from "react";
 import type { WebUser } from "../api";
 import { formatDateTime } from "../lib/format";
 import { navigate } from "../router";
-import { HomeIcon, LogoutIcon, SettingsIcon } from "./icons";
+import { HomeIcon, LogoutIcon, SettingsIcon, SparkIcon } from "./icons";
 
 interface AccountMenuProps {
   user: WebUser;
   onLogout: () => void;
+  onTour: () => void;
 }
 
 /** 账号菜单：rail 底部与移动端 topbar 共用同一份内容。 */
-export function AccountMenu({ user, onLogout }: AccountMenuProps) {
+export function AccountMenu({ user, onLogout, onTour }: AccountMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
@@ -72,6 +73,20 @@ export function AccountMenu({ user, onLogout }: AccountMenuProps) {
             产品介绍页
           </span>
           <span className="popnav-body">KnowFlow 是怎么工作的</span>
+        </button>
+        <button
+          type="button"
+          className="popnav-item"
+          onClick={() => {
+            setOpen(false);
+            onTour();
+          }}
+        >
+          <span className="popnav-title">
+            <SparkIcon />
+            使用指引
+          </span>
+          <span className="popnav-body">五步走完核心流程</span>
         </button>
         <button
           type="button"
