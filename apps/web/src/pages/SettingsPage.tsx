@@ -46,7 +46,12 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
   const [restoringId, setRestoringId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [section, setSection] = useState<"account" | "status" | "pairing" | "hidden">("account");
+  const [section, setSection] = useState<"account" | "status" | "pairing" | "hidden">(() => {
+    const requested = new URLSearchParams(window.location.search).get("section");
+    return requested === "status" || requested === "pairing" || requested === "hidden"
+      ? requested
+      : "account";
+  });
   const copiedTimer = useRef<number | null>(null);
   const hiddenRequest = useRef(0);
 

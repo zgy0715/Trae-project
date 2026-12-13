@@ -64,7 +64,7 @@ export function Rail({ route, expanded }: RailProps) {
                 to={item.to}
                 className={`rail-link${isActive(route, item.name) ? " is-active" : ""}`}
                 aria-label={item.label}
-                title={expanded ? undefined : item.label}
+                data-label={item.label}
                 onMouseEnter={preload}
                 onFocus={preload}
               >

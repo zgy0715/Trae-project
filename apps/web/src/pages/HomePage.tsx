@@ -208,7 +208,7 @@ export function HomePage() {
         <div className="home-shortcuts" data-tour="shortcuts">
           <button type="button" className="btn btn-accent btn-sm" onClick={() => setImportText("")}>+ 添加视频</button>
           <Link className="btn btn-ghost btn-sm" to="/cards">找收藏与笔记</Link>
-          <Link className="btn btn-ghost btn-sm" to="/settings">连接 B 站插件</Link>
+          <Link className="btn btn-ghost btn-sm" to="/settings?section=pairing">连接 B 站插件</Link>
         </div>
         {!loading && stats.parsed === 0 && !hasKbs && (
           <section className="home-start" aria-labelledby="home-start-title">

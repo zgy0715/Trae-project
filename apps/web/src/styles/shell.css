@@ -85,6 +85,7 @@
 }
 
 .rail-link {
+  position: relative;
   display: grid;
   place-items: center;
   width: 2.75rem;
@@ -94,6 +95,34 @@
   transition:
     background-color var(--dur-2) var(--ease),
     color var(--dur-2) var(--ease);
+}
+
+/* 收起侧栏时用即时文字提示，避免第一次用的人只看到一排图标。 */
+.rail-link::before {
+  content: attr(data-label);
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 10px);
+  z-index: 50;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition: opacity var(--dur-2) var(--ease);
+}
+
+.rail-link:hover::before,
+.rail-link:focus-visible::before {
+  opacity: 1;
+}
+
+.app-shell[data-rail="expanded"] .rail-link::before {
+  display: none;
 }
 
 .rail-link:hover {
