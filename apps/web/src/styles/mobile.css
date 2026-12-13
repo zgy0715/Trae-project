@@ -50,12 +50,26 @@
     font-size: 12px;
   }
 
-  /* 手机上筛选条改为换行，避免右边切掉半个字。 */
+  /* 手机上筛选条保持一行横向滚动，不要用换行把半个屏幕都占掉。 */
+  .filter-bar {
+    position: static;
+  }
+
   .filter-bar .segmented {
-    flex-wrap: wrap;
-    overflow-x: visible;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     -webkit-mask-image: none;
     mask-image: none;
+    scrollbar-width: none;
+  }
+
+  .filter-bar .segmented::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filter-bar .segmented button {
+    flex: none;
   }
 
   .transcript-lines {
