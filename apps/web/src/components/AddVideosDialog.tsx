@@ -6,7 +6,7 @@ import { addVideoToKnowledgeBase, listVideos } from "../api";
 import { ErrorBar } from "./Bars";
 import { Dialog } from "./Dialog";
 import { Pagination } from "./Pagination";
-import { errorMessage, partLabel } from "../lib/format";
+import { errorMessage, formatClock, partLabel } from "../lib/format";
 
 interface AddVideosDialogProps {
   kbId: string;
@@ -121,9 +121,13 @@ export function AddVideosDialog({
                 onChange={() => toggle(video.id)}
               />
               <span>
-                <strong>{video.title}</strong>
-                <span className="inline-note">
-                  {partLabel(video.part_number)} ·{" "}
+                <strong title={video.title}>{video.title}</strong>
+                <span className="inline-note" title={video.video_key}>
+                  {partLabel(video.part_number)}
+                  {video.duration_seconds
+                    ? ` · ${formatClock(video.duration_seconds)}`
+                    : ""}
+                  {" · "}
                   {video.segment_count > 0
                     ? `${video.segment_count} 段字幕`
                     : "尚无字幕"}

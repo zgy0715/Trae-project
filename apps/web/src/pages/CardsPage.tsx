@@ -34,18 +34,25 @@ const KIND_OPTIONS: { value: "all" | "learning" | ContentKind; label: string }[]
 
 
 export function CardsPage() {
+  const initialParams = useRef(new URLSearchParams(window.location.search)).current;
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [selectedVideo, setSelectedVideo] = useState<string>(() =>
-    new URLSearchParams(window.location.search).get("video") ?? "all",
+  const [query, setQuery] = useState(() => initialParams.get("q") ?? "");
+  const [selectedVideo, setSelectedVideo] = useState<string>(
+    () => initialParams.get("video") ?? "all",
   );
   const [hidingId, setHidingId] = useState<string | null>(null);
+  const activeChipRef = useRef<HTMLButtonElement | null>(null);
   const [hiddenNotice, setHiddenNotice] = useState<{ cardId: string; title: string } | null>(null);
   const hiddenNoticeTimer = useRef<number | null>(null);
   const [expandedCards, setExpandedCards] = useState<Set<string>>(() => new Set());
   const lastData = useRef<CardsPageData | null>(null);
-  const [kindFilter, setKindFilter] = useState<"all" | "learning" | ContentKind>("all");
-  const [starredOnly, setStarredOnly] = useState(false);
+  const [kindFilter, setKindFilter] = useState<"all" | "learning" | ContentKind>(() => {
+    const raw = initialParams.get("kind");
+    return KIND_OPTIONS.some((option) => option.value === raw)
+      ? (raw as "all" | "learning" | ContentKind)
+      : "all";
+  });
+  const [starredOnly, setStarredOnly] = useState(() => initialParams.get("starred") === "1");
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [visibleGroups, setVisibleGroups] = useState(INITIAL_GROUPS);
   const [drawerCard, setDrawerCard] = useState<LearningCard | null>(null);
@@ -54,7 +61,7 @@ export function CardsPage() {
   const [editing, setEditing] = useState<CardRow | null>(null);
 
   const [offset, setOffset] = useState(0);
-  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState(() => query.trim());
   const starRequests = useRef(new Set<string>());
   const [starBusy, setStarBusy] = useState<Set<string>>(new Set());
   const PAGE_SIZE = 30;
@@ -89,18 +96,25 @@ export function CardsPage() {
   }, [catalog.data]);
 
   useEffect(() => {
+    activeChipRef.current?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [selectedVideo, page?.facets?.length]);
+
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (selectedVideo === "all") {
-      params.delete("video");
-    } else {
-      params.set("video", selectedVideo);
-    }
+    if (selectedVideo === "all") params.delete("video");
+    else params.set("video", selectedVideo);
+    if (debouncedQuery) params.set("q", debouncedQuery);
+    else params.delete("q");
+    if (kindFilter === "all") params.delete("kind");
+    else params.set("kind", kindFilter);
+    if (starredOnly) params.set("starred", "1");
+    else params.delete("starred");
     const search = params.toString();
     const next = `/cards${search ? `?${search}` : ""}`;
     if (`${window.location.pathname}${window.location.search}` !== next) {
       window.history.replaceState(null, "", next);
     }
-  }, [selectedVideo]);
+  }, [debouncedQuery, kindFilter, selectedVideo, starredOnly]);
 
   // 换筛选条件后回到第一屏，避免「加载更多」的旧状态把首屏重新撑大。
   useEffect(() => {
@@ -273,6 +287,7 @@ export function CardsPage() {
               type="button"
               role="tab"
               aria-selected={selectedVideo === video.video_id}
+              ref={selectedVideo === video.video_id ? activeChipRef : undefined}
               className={selectedVideo === video.video_id ? "is-active" : undefined}
               title={video.title}
               onClick={() => { setSelectedVideo(video.video_id); setOffset(0); }}
@@ -343,7 +358,11 @@ export function CardsPage() {
             : <Link className="btn btn-ghost" to="/videos">去视频库</Link>} />
       )}
 
-      <div className="card-groups" data-pending={loading && page ? "true" : undefined}>
+      <div
+      className="card-groups"
+      data-pending={loading && page ? "true" : undefined}
+      aria-busy={loading}
+    >
       {groups.slice(0, visibleGroups).map((group) => {
         const filteredToOne = selectedVideo === group.videoId;
         const expanded = filteredToOne || expandedGroups.has(group.videoId);

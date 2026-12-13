@@ -21,7 +21,6 @@ type Filter = "all" | "done" | "running" | "failed" | "no_subtitle" | "watchlist
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "全部" },
-  { id: "watchlist", label: "待看" },
   { id: "done", label: "已解析" },
   { id: "running", label: "进行中" },
   { id: "failed", label: "失败" },
@@ -198,11 +197,12 @@ export function LibraryPage() {
     return raw ?? "";
   });
   const [debouncedQuery, setDebouncedQuery] = useState(query.trim());
-  const [filter, setFilter] = useState<Filter>(() =>
-    new URLSearchParams(window.location.search).get("filter") === "watchlist"
-      ? "watchlist"
-      : "all",
-  );
+  const [filter, setFilter] = useState<Filter>(() => {
+    const raw = new URLSearchParams(window.location.search).get("filter");
+    return FILTERS.some((item) => item.id === raw) || raw === "watchlist"
+      ? (raw as Filter)
+      : "all";
+  });
   const [offset, setOffset] = useState(0);
   const PAGE_SIZE = 24;
   useEffect(() => {
@@ -220,6 +220,19 @@ export function LibraryPage() {
       setOffset(Math.max(0, Math.ceil(catalog.data.total / PAGE_SIZE) - 1) * PAGE_SIZE);
     }
   }, [catalog.data, offset]);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (debouncedQuery) params.set("q", debouncedQuery);
+    else params.delete("q");
+    if (filter !== "all") params.set("filter", filter);
+    else params.delete("filter");
+    const search = params.toString();
+    const next = `/videos${search ? `?${search}` : ""}`;
+    if (`${window.location.pathname}${window.location.search}` !== next) {
+      window.history.replaceState(null, "", next);
+    }
+  }, [debouncedQuery, filter]);
+
   const serverCounts = catalog.data?.counts ?? {};
   const hasActiveJob = !queryPending && (videos ?? []).some((video) => video.active_job !== null);
   useVisibleInterval(catalog.refresh, 2500, hasActiveJob);
@@ -357,7 +370,7 @@ export function LibraryPage() {
             <b>{serverCounts.running ?? 0}</b> 正在整理
           </span>
           <span>
-            <b>{serverCounts.watchlist ?? 0}</b> 个待看
+            其中 <b>{serverCounts.watchlist ?? 0}</b> 个待看
           </span>
         </p>
       )}
@@ -379,6 +392,18 @@ export function LibraryPage() {
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            className={`tag${filter === "watchlist" ? " is-active" : ""}`}
+            aria-pressed={filter === "watchlist"}
+            onClick={() => {
+              setFilter((current) => (current === "watchlist" ? "all" : "watchlist"));
+              setOffset(0);
+              setMenuId(null);
+            }}
+          >
+            稍后看 <span className="n">{counts.watchlist ?? 0}</span>
+          </button>
           <span className="spacer" />
           <span className="inline-note">
             显示 {visible.length} / {total}
