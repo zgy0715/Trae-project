@@ -145,12 +145,19 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
     setActiveSegmentId(null);
   }, [detail]);
 
-  // 打开历史时停在顶部（从问题读起）；只有刚追问完才滚到最新一条。
+  // 桌面打开历史时停在顶部（从问题读起）；手机优先看到最新回答。
   useEffect(() => {
-    if (detail && scrollOnLoadRef.current) {
+    if (!detail) return;
+    if (scrollOnLoadRef.current) {
       scrollOnLoadRef.current = false;
       bottomRef.current?.scrollIntoView({ block: "nearest" });
+      return;
     }
+    if (!window.matchMedia("(max-width: 64rem)").matches) return;
+    const raf = window.requestAnimationFrame(() => {
+      bottomRef.current?.scrollIntoView({ block: "end" });
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, [detail]);
 
   // 切会话时收起手机端抽屉。
@@ -276,7 +283,7 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
             <div className="chat-empty-intro">
               <h1 className="h2">开始一段新对话</h1>
               <p className="inline-note">
-                选一个知识库直接提问，回答会带字幕引用；也可以从左侧打开历史会话继续追问。
+                选一个知识库直接提问，回答会带字幕引用；也可以从会话列表打开历史会话继续追问。
               </p>
               <button
                 type="button"

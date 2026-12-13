@@ -30,6 +30,14 @@
   gap: 0.4rem;
 }
 
+.chat-side-search {
+  width: 100%;
+}
+
+.chat-side-search input {
+  font-size: var(--text-sm);
+}
+
 .chat-side-title {
   font-size: var(--text-body);
   font-weight: 620;
@@ -506,5 +514,15 @@
   .chat-cite,
   .chat-composer {
     transition: none;
+  }
+}
+
+@media (max-width: 767px) {
+  /* 会话样式按需加载，放在本文件末尾才能覆盖基础尺寸。 */
+  .chat-cite,
+  .chat-cites-all,
+  .chat-suggest button {
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
   }
 }

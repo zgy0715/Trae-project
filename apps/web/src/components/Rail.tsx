@@ -64,6 +64,7 @@ export function Rail({ route, expanded }: RailProps) {
                 to={item.to}
                 className={`rail-link${isActive(route, item.name) ? " is-active" : ""}`}
                 aria-label={item.label}
+                aria-current={isActive(route, item.name) ? "page" : undefined}
                 data-label={item.label}
                 onMouseEnter={preload}
                 onFocus={preload}
@@ -84,6 +85,7 @@ export function Rail({ route, expanded }: RailProps) {
               key={item.to}
               to={item.to}
               className={`tabbar-link${isActive(route, item.name) ? " is-active" : ""}`}
+              aria-current={isActive(route, item.name) ? "page" : undefined}
               onMouseEnter={() => preloadRoute(item.name as PageModuleName)}
               onFocus={() => preloadRoute(item.name as PageModuleName)}
             >

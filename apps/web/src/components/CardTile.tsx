@@ -63,13 +63,18 @@ export function CardTile({
           {cardTypeLabel(contentKindOf(row.video), row.card.type)}
         </span>
         <span className="spacer" />
-        <button type="button" className="icon-btn" aria-label="编辑卡片" onClick={onEdit}>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={`编辑《${row.card.user_title ?? row.card.title}》`}
+          onClick={onEdit}
+        >
           <EditIcon />
         </button>
         <button
           type="button"
           className={`icon-btn${row.card.starred ? " is-on" : ""}`}
-          aria-label={row.card.starred ? "取消收藏" : "收藏"}
+          aria-label={`${row.card.starred ? "取消收藏" : "收藏"}《${row.card.user_title ?? row.card.title}》`}
           aria-pressed={row.card.starred}
           disabled={starBusy}
           onClick={onStar}
@@ -79,7 +84,7 @@ export function CardTile({
         <button
           type="button"
           className="icon-btn"
-          aria-label="隐藏这张卡片"
+          aria-label={`隐藏《${row.card.user_title ?? row.card.title}》`}
           title="隐藏卡片（可在设置里恢复）"
           disabled={hiding}
           onClick={onHide}

@@ -1,8 +1,8 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 
 import type { QaThreadSummary } from "@knowflow/contracts";
 
-import { CloseIcon, PlusIcon } from "../icons";
+import { CloseIcon, PlusIcon, SearchIcon } from "../icons";
 import { Link } from "../../router";
 
 function dayBucket(value: string): "今天" | "昨天" | "更早" {
@@ -45,9 +45,16 @@ export function ChatList({
   loadingMore = false,
   onLoadMore,
 }: ChatListProps) {
-  const ordered = [...(threads ?? [])].sort((left, right) =>
-    right.last_message_at.localeCompare(left.last_message_at),
-  );
+  const [filter, setFilter] = useState("");
+  const needle = filter.trim().toLowerCase();
+  const ordered = [...(threads ?? [])]
+    .filter(
+      (thread) =>
+        !needle ||
+        thread.title.toLowerCase().includes(needle) ||
+        thread.scope.label.toLowerCase().includes(needle),
+    )
+    .sort((left, right) => right.last_message_at.localeCompare(left.last_message_at));
   const groups: { label: string; items: QaThreadSummary[] }[] = [];
   for (const thread of ordered) {
     const label = dayBucket(thread.last_message_at);
@@ -77,6 +84,18 @@ export function ChatList({
         </button>
       </div>
 
+      <label className="search chat-side-search">
+        <SearchIcon />
+        <span className="sr-only">搜索对话</span>
+        <input
+          type="search"
+          value={filter}
+          onChange={(event) => setFilter(event.currentTarget.value)}
+          placeholder="搜索对话标题或范围"
+          autoComplete="off"
+        />
+      </label>
+
       {threads === null && (
         <div className="chat-side-loading" aria-busy="true">
           <span className="skeleton" style={{ height: "2.5rem", borderRadius: "0.75rem" }} />
@@ -89,6 +108,10 @@ export function ChatList({
 
       {threads !== null && threads.length === 0 && (
         <p className="inline-note">还没有对话。点「新对话」直接选知识库提问。</p>
+      )}
+
+      {threads !== null && threads.length > 0 && groups.length === 0 && (
+        <p className="inline-note">没有匹配的对话，换个关键词试试。</p>
       )}
 
       {groups.map((group) => (

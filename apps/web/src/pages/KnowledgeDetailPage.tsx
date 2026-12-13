@@ -23,6 +23,9 @@ import { ErrorBar, NoticeBar } from "../components/Bars";
 import { KbActionsMenu } from "../components/KbActionsMenu";
 import { KbDeleteDialog } from "../components/KbDeleteDialog";
 import { CrossKbPanel } from "../components/CrossKbPanel";
+import { KbConcepts } from "../components/KbConcepts";
+import { KbMetrics } from "../components/KbMetrics";
+import { KbSubnav } from "../components/KbSubnav";
 import { Dialog } from "../components/Dialog";
 import { EvidenceDrawer } from "../components/EvidenceDrawer";
 import { KnowledgeGraph } from "../components/KnowledgeGraph";
@@ -345,24 +348,12 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
         )}
       </header>
 
-      <div className="metrics" role="group" aria-label="知识库概览">
-        <div className="metric">
-          <span className="metric-value">{kb.video_count}</span>
-          <span className="metric-label">视频</span>
-        </div>
-        <div className="metric">
-          <span className="metric-value">{kb.card_count}</span>
-          <span className="metric-label">要点卡片</span>
-        </div>
-        <div className="metric">
-          <span className="metric-value">{kb.concepts.length}</span>
-          <span className="metric-label">主题</span>
-        </div>
-        <div className="metric is-accent">
-          <span className="metric-value">{crossConcepts}</span>
-          <span className="metric-label">跨视频主题</span>
-        </div>
-      </div>
+      <KbMetrics
+        videos={kb.video_count}
+        cards={kb.card_count}
+        concepts={kb.concepts.length}
+        crossConcepts={crossConcepts}
+      />
 
       {deleteConfirm && (
         <div className="banner" role="status" style={{ marginBottom: "1rem" }}>
@@ -374,6 +365,8 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
 
       <ErrorBar message={error} onDismiss={() => setError(null)} />
       <NoticeBar message={notice} onDismiss={() => setNotice(null)} />
+
+      <KbSubnav />
 
       <section className="block" id="kb-videos">
         <div className="block-head">
@@ -453,17 +446,7 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
         {kb.concepts.length === 0 ? (
           <p className="muted">视频有已发布的解析结果后，这里会出现跨视频主题。</p>
         ) : (
-          <div className="concepts">
-            {kb.concepts.map((concept) => (
-              <span className="concept" key={concept.name}>
-                {concept.name}
-                <span className="concept-count">
-                  {concept.card_count} 卡
-                  {concept.video_count > 1 ? ` · ${concept.video_count} 视频` : ""}
-                </span>
-              </span>
-            ))}
-          </div>
+          <KbConcepts concepts={kb.concepts} />
         )}
       </section>
 
@@ -480,6 +463,7 @@ export function KnowledgeDetailPage({ kbId }: KnowledgeDetailPageProps) {
       </section>
 
       <details
+        id="kb-advanced"
         className="block kb-advanced"
         onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}
       >

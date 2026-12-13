@@ -203,6 +203,25 @@ function toMarkdown(
   return lines.join("\n");
 }
 
+function toJson(learning: LearningResult, track: SubtitleTrackInfo | null): string {
+  const { video, analysis, quick_summary, detailed_summary } = learning;
+  return JSON.stringify(
+    {
+      exported_at: new Date().toISOString(),
+      video,
+      analysis,
+      subtitle_track: track,
+      quick_summary,
+      detailed_summary,
+      cards: learning.cards,
+      saved_cards: learning.saved_cards ?? [],
+      warnings: learning.warnings,
+    },
+    null,
+    2,
+  );
+}
+
 interface CardNoteProps {
   card: LearningCard;
   videoUrl: string;
@@ -795,6 +814,20 @@ export function VideoPage({ videoId }: VideoPageProps) {
               >
                 <DownloadIcon />
                 导出
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() =>
+                  download(
+                    `${learning.video.title}.json`,
+                    toJson(learning, latestTrack),
+                    "application/json;charset=utf-8",
+                  )
+                }
+                disabled={actionsDisabled}
+              >
+                JSON
               </button>
               <div className="menu is-float">
                 <button

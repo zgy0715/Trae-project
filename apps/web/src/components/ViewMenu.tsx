@@ -35,6 +35,7 @@ function Item({ icon: Icon, label, value, onClick, active }: ItemProps) {
   return (
     <button
       type="button"
+      role="menuitem"
       onClick={onClick}
       className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-secondary"
     >
@@ -64,6 +65,7 @@ export function ViewMenu(props: ViewMenuProps) {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);
+        rootRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
       }
     };
     document.addEventListener("pointerdown", onPointer);
@@ -80,7 +82,23 @@ export function ViewMenu(props: ViewMenuProps) {
   };
 
   return (
-    <div className="relative" ref={rootRef}>
+    <div
+      className="relative"
+      ref={rootRef}
+      onKeyDown={(event) => {
+        if (!open) return;
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        const items = Array.from(
+          rootRef.current?.querySelectorAll<HTMLButtonElement>('[role="menu"] button') ?? [],
+        );
+        if (items.length === 0) return;
+        event.preventDefault();
+        const current = items.indexOf(document.activeElement as HTMLButtonElement);
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        const next = (current + step + items.length) % items.length;
+        items[next]?.focus();
+      }}
+    >
       <Button
         type="button"
         variant="ghost"

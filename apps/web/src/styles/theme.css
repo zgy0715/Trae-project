@@ -98,6 +98,11 @@
 
 /* 暗色主题下，原先写死的浅色条/白底浮层需要跟着换。 */
 :root[data-theme="forest"] .topbar,
+:root[data-theme="forest"] .media-state {
+  background: rgba(14, 17, 22, 0.82);
+  color: #f3f7f4;
+}
+
 :root[data-theme="forest"] .app-topbar {
   background: rgba(7, 19, 14, 0.92);
 }

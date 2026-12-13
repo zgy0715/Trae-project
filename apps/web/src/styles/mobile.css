@@ -102,3 +102,24 @@
     gap: 1.25rem;
   }
 }
+
+/* 手机触控与桌面文案收尾 */
+@media (max-width: 767px) {
+  .global-search-foot {
+    display: none;
+  }
+
+  .icon-btn,
+  .media-actions .bento-menu-btn {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .chat-cite,
+  .chat-cites-all,
+  .evidence-chip,
+  .chat-suggest button {
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+  }
+}

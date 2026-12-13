@@ -28,6 +28,37 @@
   filter: saturate(0.55);
 }
 
+.kb-subnav {
+  position: sticky;
+  top: var(--topbar-h);
+  z-index: 10;
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.kb-subnav a {
+  padding: 0.35rem 0.65rem;
+  border-radius: var(--r-pill);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.kb-subnav a:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+#kb-videos,
+#kb-concepts,
+#kb-qa,
+#kb-advanced {
+  scroll-margin-top: calc(var(--topbar-h) + 3.5rem);
+}
+
 .kb-advanced {
   border-top: 1px solid var(--line);
   padding-top: 1rem;

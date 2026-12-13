@@ -172,6 +172,13 @@ html { scrollbar-gutter: stable; }
 }
 
 /* 新手指引：跟随真实元素的高亮 + 浮层 */
+.composer:focus-within,
+.global-search-field:focus-within {
+  box-shadow:
+    0 0 0 3px var(--accent-wash),
+    0 0 0 1px var(--accent);
+}
+
 .tour-layer {
   position: fixed;
   inset: 0;
