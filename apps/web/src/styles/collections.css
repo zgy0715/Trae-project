@@ -568,6 +568,19 @@
   letter-spacing: var(--track-head);
 }
 
+.note-text.is-clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.card-groups[data-pending="true"] {
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity var(--dur-2) var(--ease);
+}
+
 .note-text {
   font-size: var(--text-body);
   line-height: 1.75;

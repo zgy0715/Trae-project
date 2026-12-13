@@ -6,20 +6,13 @@ import { listCards, patchCard } from "../api";
 import { ErrorBar } from "../components/Bars";
 import { EmptyState } from "../components/EmptyState";
 import { CardEditorDialog } from "../components/CardEditorDialog";
+import { CardTile, type CardRow } from "../components/CardTile";
 import { EvidenceDrawer } from "../components/EvidenceDrawer";
 import { Pagination } from "../components/Pagination";
 import { CardGroupsSkeleton } from "../components/Skeleton";
-import {
-  DownloadIcon,
-  EditIcon,
-  EyeIcon,
-  ExternalIcon,
-  SearchIcon,
-  StarIcon,
-} from "../components/icons";
-import { downloadCardImage, type CardImageInput } from "../lib/card-image";
-import { CONTENT_KIND_LABELS, cardTypeLabel, contentKindOf } from "../lib/content-kind";
-import { errorMessage, formatRange, originalUrlAt, partLabel } from "../lib/format";
+import { SearchIcon } from "../components/icons";
+import { CONTENT_KIND_LABELS, contentKindOf } from "../lib/content-kind";
+import { errorMessage, partLabel } from "../lib/format";
 import { Link } from "../router";
 import { useCatalogPage } from "../lib/use-catalog-page";
 
@@ -27,6 +20,8 @@ import { useCatalogPage } from "../lib/use-catalog-page";
 // 剩余视频组用「加载更多」逐批展开，避免一次渲染整库卡片。
 const INITIAL_GROUPS = 3;
 const GROUP_LIMIT = 6;
+
+type CardsPageData = NonNullable<Awaited<ReturnType<typeof listCards>>>;
 
 const KIND_OPTIONS: { value: "all" | "learning" | ContentKind; label: string }[] = [
   { value: "all", label: "全部内容" },
@@ -37,27 +32,6 @@ const KIND_OPTIONS: { value: "all" | "learning" | ContentKind; label: string }[]
   { value: "other", label: "其他" },
 ];
 
-interface CardRow {
-  card: LearningCard;
-  video: LearningVideo;
-}
-
-function imageInput(row: CardRow): CardImageInput {
-  const first = row.card.evidence[0];
-  return {
-    title: row.card.user_title ?? row.card.title,
-    explanation: row.card.user_explanation ?? row.card.explanation,
-    typeLabel: cardTypeLabel(contentKindOf(row.video), row.card.type),
-    keyPoints: row.card.key_points,
-    videoTitle: row.video.title,
-    evidence: first
-      ? {
-          text: first.text,
-          timeLabel: formatRange(first.start_seconds, first.end_seconds),
-        }
-      : null,
-  };
-}
 
 export function CardsPage() {
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +40,8 @@ export function CardsPage() {
     new URLSearchParams(window.location.search).get("video") ?? "all",
   );
   const [hidingId, setHidingId] = useState<string | null>(null);
+  const [expandedCards, setExpandedCards] = useState<Set<string>>(() => new Set());
+  const lastData = useRef<CardsPageData | null>(null);
   const [kindFilter, setKindFilter] = useState<"all" | "learning" | ContentKind>("all");
   const [starredOnly, setStarredOnly] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
@@ -91,15 +67,38 @@ export function CardsPage() {
       kind: kindFilter === "all" ? undefined : kindFilter }, signal), "cards");
   const queryPending = query.trim() !== debouncedQuery;
   const hasFilter = Boolean(debouncedQuery || starredOnly || selectedVideo !== "all" || kindFilter !== "all");
-  const rows = queryPending ? null : catalog.data?.items ?? null;
-  const total = catalog.data?.total ?? 0;
+  // 切换筛选时保留上一份结果，避免整页闪回骨架屏；新结果回来后替换。
+  const page = catalog.data ?? lastData.current;
+  const loading = queryPending || catalog.loading;
+  const rows = queryPending ? null : page?.items ?? null;
+  const total = page?.total ?? 0;
   useEffect(() => {
     if (catalog.data && offset > 0 && offset >= catalog.data.total) {
       setOffset(Math.max(0, Math.ceil(catalog.data.total / PAGE_SIZE) - 1) * PAGE_SIZE);
     }
   }, [catalog.data, offset]);
   const setRows = (transform: (rows: CardRow[]) => CardRow[]) =>
-    catalog.update((page) => ({ ...page, items: transform(page.items) }));
+    catalog.update((current) => ({ ...current, items: transform(current.items) }));
+
+  useEffect(() => {
+    if (catalog.data) {
+      lastData.current = catalog.data;
+    }
+  }, [catalog.data]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (selectedVideo === "all") {
+      params.delete("video");
+    } else {
+      params.set("video", selectedVideo);
+    }
+    const search = params.toString();
+    const next = `/cards${search ? `?${search}` : ""}`;
+    if (`${window.location.pathname}${window.location.search}` !== next) {
+      window.history.replaceState(null, "", next);
+    }
+  }, [selectedVideo]);
 
   // 换筛选条件后回到第一屏，避免「加载更多」的旧状态把首屏重新撑大。
   useEffect(() => {
@@ -148,7 +147,7 @@ export function CardsPage() {
 
   // 视频筛选来自服务端 facets（当前搜索条件下的全量来源视频），
   // 不能只从当前页 30 张卡片里推导，否则换视频要先回到「全部视频」翻页。
-  const videoTabs = catalog.data?.facets ?? [];
+  const videoTabs = page?.facets ?? [];
   const facetTotal = videoTabs.reduce((sum, tab) => sum + tab.count, 0);
 
   // 同名分 P 在筛选条里只显示标题会无法区分，重复时补上「第 N P」。
@@ -192,98 +191,6 @@ export function CardsPage() {
     });
   };
 
-  const renderCard = (row: CardRow) => {
-    const first = row.card.evidence[0];
-    const kind = contentKindOf(row.video);
-    return (
-      <article className={`note-card is-${row.card.type}`} key={row.card.id}>
-        <header className="note-head">
-          <span className={`card-type is-${row.card.type}`}>
-            {cardTypeLabel(kind, row.card.type)}
-          </span>
-          <span className="spacer" />
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="编辑卡片"
-            onClick={() => openEdit(row)}
-          >
-            <EditIcon />
-          </button>
-          <button
-            type="button"
-            className={`icon-btn${row.card.starred ? " is-on" : ""}`}
-            aria-label={row.card.starred ? "取消收藏" : "收藏"}
-            aria-pressed={row.card.starred}
-            disabled={starBusy.has(row.card.id)}
-            onClick={() => void toggleStar(row)}
-          >
-            <StarIcon filled={row.card.starred} />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="隐藏卡片"
-            title="隐藏卡片"
-            disabled={hidingId === row.card.id}
-            onClick={() => void hideCard(row)}
-          >
-            <EyeIcon />
-          </button>
-        </header>
-
-        <h3 className="note-title">{row.card.user_title ?? row.card.title}</h3>
-        <p className="note-text">{row.card.user_explanation ?? row.card.explanation}</p>
-        {debouncedQuery && (row.card.user_title !== null || row.card.user_explanation !== null) && (
-          row.card.title.toLowerCase().includes(debouncedQuery.toLowerCase())
-          || row.card.explanation.toLowerCase().includes(debouncedQuery.toLowerCase())
-        ) && <p className="inline-note">原内容也匹配“{debouncedQuery}” · 可打开视频查看</p>}
-        {row.card.user_note && <p className="card-note">我的笔记：{row.card.user_note}</p>}
-        {row.card.previous_analysis && <p className="inline-note">之前保存的整理 · 原字幕证据保留</p>}
-
-        <footer className="note-foot">
-          {first && (
-            <a
-              className="evidence-chip"
-              href={originalUrlAt(row.video.original_url, first.start_seconds)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <ExternalIcon />
-              {formatRange(first.start_seconds, first.end_seconds)}
-            </a>
-          )}
-          <button
-            type="button"
-            className="btn btn-quiet btn-sm"
-            onClick={() => {
-              setDrawerCard(row.card);
-              setDrawerVideo(row.video);
-              setDrawerOpen(true);
-            }}
-          >
-            查看原话
-          </button>
-          <button
-            type="button"
-            className="btn btn-quiet btn-sm"
-            onClick={() =>
-              void downloadCardImage(
-                imageInput(row),
-                row.card.user_title ?? row.card.title,
-              ).catch(() => {
-                window.alert("生成卡片图失败，请刷新后重试。");
-              })
-            }
-          >
-            <DownloadIcon />
-            存为图片
-          </button>
-        </footer>
-      </article>
-    );
-  };
-
   return (
     <div>
       <header className="page-head">
@@ -313,7 +220,7 @@ export function CardsPage() {
             <b>{total}</b> 张匹配卡片
           </span>
           <span>
-            <b>{videoTabs.length}</b> 个来源视频
+            <b>{selectedVideo === "all" ? videoTabs.length : 1}</b> 个来源视频
           </span>
         </p>
       )}
@@ -378,13 +285,13 @@ export function CardsPage() {
 
       <ErrorBar message={error} onDismiss={() => setError(null)} />
 
-      {(queryPending || catalog.loading) && <CardGroupsSkeleton />}
+      {loading && !page && <CardGroupsSkeleton />}
       {!queryPending && catalog.error && <EmptyState
-        title={catalog.data ? "更新暂时失败，仍显示上次结果" : "暂时没能加载卡片"}
+        title={page ? "更新暂时失败，仍显示上次结果" : "暂时没能加载卡片"}
         body={catalog.error}
         actions={<button type="button" className="btn btn-ghost" onClick={catalog.reload}>重新加载</button>} />}
 
-      {!catalog.error && rows !== null && rows.length === 0 && (
+      {!loading && !catalog.error && rows !== null && rows.length === 0 && (
         <EmptyState title={hasFilter ? "没有匹配的卡片" : "还没有卡片"}
           body={hasFilter
             ? "换一个关键词，或清除筛选查看全部卡片。" : "视频整理完成后，要点卡片会出现在这里。"}
@@ -395,6 +302,7 @@ export function CardsPage() {
             : <Link className="btn btn-ghost" to="/videos">去视频库</Link>} />
       )}
 
+      <div className="card-groups" data-pending={loading && page ? "true" : undefined}>
       {groups.slice(0, visibleGroups).map((group) => {
         const filteredToOne = selectedVideo === group.videoId;
         const expanded = filteredToOne || expandedGroups.has(group.videoId);
@@ -421,7 +329,38 @@ export function CardsPage() {
               </Link>
             </header>
             <div className="card-group-grid">
-              {shown.map((card) => renderCard({ card, video: group.video }))}
+              {shown.map((card) => {
+                const row = { card, video: group.video };
+                return (
+                  <CardTile
+                    key={card.id}
+                    row={row}
+                    query={debouncedQuery}
+                    expanded={expandedCards.has(card.id)}
+                    starBusy={starBusy.has(card.id)}
+                    hiding={hidingId === card.id}
+                    onToggleExpand={() =>
+                      setExpandedCards((current) => {
+                        const next = new Set(current);
+                        if (next.has(card.id)) {
+                          next.delete(card.id);
+                        } else {
+                          next.add(card.id);
+                        }
+                        return next;
+                      })
+                    }
+                    onEdit={() => openEdit(row)}
+                    onStar={() => void toggleStar(row)}
+                    onHide={() => void hideCard(row)}
+                    onEvidence={() => {
+                      setDrawerCard(card);
+                      setDrawerVideo(group.video);
+                      setDrawerOpen(true);
+                    }}
+                  />
+                );
+              })}
             </div>
             {!filteredToOne && group.cards.length > GROUP_LIMIT && (
               <button
@@ -451,6 +390,7 @@ export function CardsPage() {
           </button>
         </div>
       )}
+      </div>
 
       <Pagination total={total} offset={offset} limit={PAGE_SIZE} busy={catalog.pending || queryPending} onChange={setOffset} />
 
