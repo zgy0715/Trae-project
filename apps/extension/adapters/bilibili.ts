@@ -47,6 +47,18 @@ export function cleanBilibiliTitle(rawTitle: string): string {
   return title;
 }
 
+/** 多 P 页面 h1 是合集名，document.title 才是当前分 P 标题；带章节编号时优先分 P。 */
+export function pickBilibiliTitle(
+  headingTitle: string | undefined,
+  documentTitle: string | undefined,
+): string {
+  const heading = cleanBilibiliTitle(headingTitle ?? "");
+  const document = cleanBilibiliTitle(documentTitle ?? "");
+  if (!heading) return document;
+  if (!document || document === heading) return heading;
+  return /^\d+(?:\.\d+)+/.test(document) ? document : heading;
+}
+
 export function isUsableTitle(title: string): boolean {
   const normalized = title.trim();
   return normalized.length > 0 && !GENERIC_TITLES.has(normalized.toLowerCase());
@@ -122,9 +134,7 @@ export function readBilibiliIdentity(observation: PageObservation): IdentityReso
   }
 
   const partKey = String(partNumber);
-  const title =
-    cleanBilibiliTitle(observation.headingTitle ?? "") ||
-    cleanBilibiliTitle(observation.documentTitle);
+  const title = pickBilibiliTitle(observation.headingTitle, observation.documentTitle);
   const uploaderName = observation.uploaderName?.trim() || undefined;
   const cid = observation.cid?.trim() || undefined;
 

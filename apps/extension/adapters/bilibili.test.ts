@@ -4,6 +4,7 @@ import {
   cleanBilibiliTitle,
   createBilibiliAdapter,
   isUsableTitle,
+  pickBilibiliTitle,
   readBilibiliIdentity,
 } from "./bilibili";
 import type { PageObservation } from "./types";
@@ -162,6 +163,23 @@ describe("B 站 URL 与 video_key 识别", () => {
     expect(result.status).toBe("ready");
     if (result.status !== "ready") return;
     expect(result.context.playerState).toBe("missing");
+  });
+});
+
+describe("标题选择", () => {
+  it("多 P 页面带章节编号的 document.title 优先于合集 h1", () => {
+    expect(
+      pickBilibiliTitle(
+        "王道计算机考研 操作系统",
+        "1.1.1+1.1.2 操作系统的概念、功能和目标_哔哩哔哩_bilibili",
+      ),
+    ).toBe("1.1.1+1.1.2 操作系统的概念、功能和目标");
+  });
+
+  it("普通页面仍优先使用页面 h1", () => {
+    expect(
+      pickBilibiliTitle("第2讲 拥塞控制", "计算机网络 第2讲_哔哩哔哩_bilibili"),
+    ).toBe("第2讲 拥塞控制");
   });
 });
 

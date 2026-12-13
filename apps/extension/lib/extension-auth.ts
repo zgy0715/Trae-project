@@ -491,6 +491,9 @@ export interface ExistingVideoState {
   videoId: string | null;
   analysisStatus: VideoListItem["analysis_status"] | "none";
   activeJobId: string | null;
+  lastError: VideoListItem["last_error"];
+  segmentCount: number;
+  durationSeconds: number | null;
 }
 
 /** 按 video_key 查这个视频是否已经建档/解析过，面板重开时用它恢复结果。 */
@@ -506,11 +509,21 @@ export async function findVideoState(
   );
   const match = data.items.find((item) => item.video_key === videoKey);
   if (!match) {
-    return { videoId: null, analysisStatus: "none", activeJobId: null };
+    return {
+      videoId: null,
+      analysisStatus: "none",
+      activeJobId: null,
+      lastError: null,
+      segmentCount: 0,
+      durationSeconds: null,
+    };
   }
   return {
     videoId: match.id,
     analysisStatus: match.analysis_status,
     activeJobId: match.active_job?.id ?? null,
+    lastError: match.last_error,
+    segmentCount: match.segment_count,
+    durationSeconds: match.duration_seconds,
   };
 }

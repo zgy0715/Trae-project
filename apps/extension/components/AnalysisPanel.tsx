@@ -224,6 +224,7 @@ export function AnalysisPanel({
         videoId: string | null;
         analysisStatus: string;
         activeJobId: string | null;
+        lastError?: { code: string; message: string } | null;
       };
       if (!state.videoId) {
         return;
@@ -231,6 +232,12 @@ export function AnalysisPanel({
       setVideoId(state.videoId);
       if (state.activeJobId) {
         void pollJob(state.activeJobId, state.videoId);
+        return;
+      }
+      if (state.analysisStatus === "failed") {
+        setError(
+          `上次解析失败：${state.lastError?.message ?? "原因未记录"}。可以重新读取字幕后再试。`,
+        );
         return;
       }
       if (state.analysisStatus === "succeeded") {
@@ -260,7 +267,7 @@ export function AnalysisPanel({
     );
   }
 
-  if (!track && !learning && !job && !busy) {
+  if (!track && !learning && !job && !busy && !error) {
     return (
       <div style={styles.body}>
         <p style={styles.note}>
