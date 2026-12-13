@@ -49,6 +49,20 @@ def test_search_empty_query_and_like_escaping(client, make_user, app) -> None:
     assert capped.json()["data"]["limit"] == 50
 
 
+def test_search_requires_all_space_separated_terms(client, make_user, app) -> None:
+    user = make_user("alice")
+    login(client, "alice")
+    seed_dataset(app, user.id)
+
+    both = client.get("/api/v1/search", params={"q": "拥塞 窗口"})
+    assert both.status_code == 200
+    assert both.json()["data"]["items"]
+
+    missing = client.get("/api/v1/search", params={"q": "拥塞 不存在"})
+    assert missing.status_code == 200
+    assert missing.json()["data"]["items"] == []
+
+
 def test_search_result_contract(client, make_user, app) -> None:
     user = make_user("alice")
     login(client, "alice")

@@ -120,7 +120,10 @@ def _scope_topics(
 
 def _refusal_answer(topics: list[str]) -> str:
     if topics:
-        return f"{REFUSED_ANSWER}。当前资料涉及的主题：{'、'.join(topics[:5])}。"
+        return (
+            f"{REFUSED_ANSWER}。当前资料主要涉及：{'、'.join(topics[:5])}。"
+            "可以换个问法，或换一个知识库。"
+        )
     return REFUSED_ANSWER
 
 

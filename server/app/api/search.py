@@ -1,7 +1,7 @@
 """字幕检索：顶栏搜索只读已落库字幕，按 owner 隔离。"""
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from ..api.deps import AuthContext, get_auth_context, get_db_session
@@ -49,13 +49,18 @@ def search_transcripts(
         .correlate(Video)
         .scalar_subquery()
     )
-    conditions = (
+    # 空格分隔的多个词必须同时命中，避免“拥塞 窗口”这类查询直接搜空。
+    tokens = [token for token in query.split() if token] or [query]
+    conditions = [
         TranscriptSegment.owner_id == owner_id,
         Video.owner_id == owner_id,
         TranscriptSegment.track_id == latest_track_id,
+    ]
+    conditions.extend(
         TranscriptSegment.normalized_text.like(
-            f"%{escape_like(query)}%", escape="\\"
-        ),
+            f"%{escape_like(token)}%", escape="\\"
+        )
+        for token in tokens
     )
     base = (
         select(TranscriptSegment, Video)
@@ -64,9 +69,15 @@ def search_transcripts(
         .where(*conditions)
     )
     total = int(db.scalar(select(func.count()).select_from(base.subquery())) or 0)
+    # 完整短语靠前；短语不连续时仍返回全部词命中的结果，再按视频和片段顺序。
+    phrase_at = func.instr(func.lower(TranscriptSegment.normalized_text), query.lower())
     rows = db.execute(
-        base.order_by(Video.created_at.desc(), TranscriptSegment.segment_index.asc())
-        .limit(limit).offset(offset)
+        base.order_by(
+            case((phrase_at == 0, 1), else_=0),
+            phrase_at,
+            Video.created_at.desc(),
+            TranscriptSegment.segment_index.asc(),
+        ).limit(limit).offset(offset)
     ).all()
     items = [
         {

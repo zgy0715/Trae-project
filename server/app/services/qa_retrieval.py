@@ -180,6 +180,7 @@ def build_evidence_pack(
         ).order_by(KnowledgeBaseVideo.added_at.asc())).all():
             memberships.setdefault(row.video_id, []).append(row.kb_id)
     tokens = question_tokens(question)
+    question_core = re.sub(r"[\s？?。！!]", "", question)
     seen: set[tuple[str, str, float]] = set()
     items: list[EvidenceItem] = []
     for segment, video in rows:
@@ -189,8 +190,13 @@ def build_evidence_pack(
         seen.add(key)
         title, concepts = hints.get(segment.id, ("", []))
         text = normalized(segment.normalized_text)
+        title_text = normalized(title)
+        concept_text = normalized(" ".join(concepts))
         score = sum(4 for token in tokens if token in text)
-        score += sum(1 for token in tokens if token in normalized(title))
+        score += sum(2 for token in tokens if token in title_text)
+        score += sum(2 for token in tokens if token in concept_text)
+        if question_core and question_core in text:
+            score += 8
         owned = (kb_map.get(video.id, []) if kb_map is not None else
             [kb_id] if kb_id else memberships.get(video.id, [])[:1])
         items.append(EvidenceItem(
@@ -201,7 +207,7 @@ def build_evidence_pack(
             text=segment.normalized_text, card_title=title, concepts=concepts, _score=score,
         ))
     items.sort(key=lambda item: (-item._score, item.video_id, item.start_seconds, item.segment_id))
-    if re.sub(r"[\s？?。！!]", "", question) in _OVERVIEWS:
+    if question_core in _OVERVIEWS or _OVERVIEW_INTENT.search(question_core):
         items = _overview(items)
     selected = _balanced(items, kb_map)
     # 只带完整原字幕片段；不因裁剪文本制造与引用原文不一致的证据。
