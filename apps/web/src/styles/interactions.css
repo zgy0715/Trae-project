@@ -68,7 +68,7 @@ html { scrollbar-gutter: stable; }
 }
 
 /* 页面不横移：切页时一次 200ms 的淡入 + 6px 上浮，接近常见产品路由过渡。 */
-.page-transition > * { animation: page-rise-in 200ms var(--ease) both; }
+.page-transition > * { animation: page-rise-in 200ms var(--ease) backwards; }
 @keyframes page-rise-in {
   from {
     opacity: 0;

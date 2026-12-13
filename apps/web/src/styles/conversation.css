@@ -457,13 +457,17 @@
     border-right: 1px solid var(--line);
     background: var(--surface);
     box-shadow: var(--shadow-overlay);
-    transform: translateX(-104%);
+    transform: translateX(-120%);
+    visibility: hidden;
+    pointer-events: none;
     transition: transform var(--dur-3) var(--ease);
     overflow-y: auto;
   }
 
   .chat-side.is-open {
     transform: none;
+    visibility: visible;
+    pointer-events: auto;
   }
 
   .chat-side-close {
@@ -487,7 +491,7 @@
 
   .chat-main {
     height: calc(100dvh - var(--topbar-h) - 9rem);
-    min-height: 22rem;
+    min-height: 0;
   }
 }
 
