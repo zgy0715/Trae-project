@@ -13,6 +13,7 @@ import { Composer } from "../Composer";
 import { EvidenceRail } from "../EvidenceRail";
 import { SidebarIcon } from "../icons";
 import { errorMessage, formatDateTime } from "../../lib/format";
+import { readLastKbId, writeLastKbId } from "../../lib/last-kb";
 import { PanelSlot, usePanels } from "../../lib/panels";
 import { Link, navigate } from "../../router";
 import { ChatComposer } from "./ChatComposer";
@@ -106,7 +107,13 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
         if (!active) return;
         const scopes = data.items.map((kb) => ({ id: kb.id, name: kb.name }));
         setComposeScopes(scopes);
-        setComposeScopeId((current) => current ?? scopes[0]?.id ?? null);
+        setComposeScopeId((current) => {
+          if (current) return current;
+          const last = readLastKbId();
+          return last && scopes.some((scope) => scope.id === last)
+            ? last
+            : scopes[0]?.id ?? null;
+        });
       })
       .catch(() => {
         if (active) setComposeScopes([]);
@@ -227,6 +234,7 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
     setBusy(true);
     setAskError(null);
     try {
+      writeLastKbId(composeScopeId);
       const response = await askQuestion({ type: "kb", ids: [composeScopeId] }, text, null);
       navigate(`/conversations/${response.thread_id}`);
       return true;
@@ -245,7 +253,7 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
         activeId={threadId}
         open={listOpen}
         error={listError}
-        onNew={() => navigate("/")}
+        onNew={() => navigate("/conversations")}
         onNavigate={() => setListOpen(false)}
         onClose={() => setListOpen(false)}
         total={threadTotal}
@@ -287,7 +295,10 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
               <Composer
                 scopes={composeScopes}
                 scopeId={composeScopeId}
-                onScopeChange={setComposeScopeId}
+                onScopeChange={(id) => {
+                  setComposeScopeId(id);
+                  writeLastKbId(id);
+                }}
                 onSubmit={handleNewAsk}
                 busy={busy}
                 placeholder="问这个知识库，例如：最核心的几个主题是什么？"

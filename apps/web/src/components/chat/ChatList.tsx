@@ -88,7 +88,7 @@ export function ChatList({
       {error && <p className="chat-side-error">{error}</p>}
 
       {threads !== null && threads.length === 0 && (
-        <p className="inline-note">还没有对话。点「新对话」回首页提问。</p>
+        <p className="inline-note">还没有对话。点「新对话」直接选知识库提问。</p>
       )}
 
       {groups.map((group) => (
