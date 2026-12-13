@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { KnowledgeBaseSummary, VideoListItem } from "@knowflow/contracts";
 
 import {
+  addVideoToKnowledgeBase,
   createAnalysis,
   deleteVideo,
   listKnowledgeBases,
@@ -11,15 +12,15 @@ import {
 } from "../api";
 import { ErrorBar } from "../components/Bars";
 import { EmptyState } from "../components/EmptyState";
+import { LibraryBatchBar } from "../components/LibraryBatchBar";
 import { LibraryFilters } from "../components/LibraryFilters";
-import { MediaMenu } from "../components/MediaMenu";
+import { LibraryVideoCard } from "../components/LibraryVideoCard";
 import { VideoDeleteDialog } from "../components/VideoDeleteDialog";
 import { SearchIcon } from "../components/icons";
 import { PosterGridSkeleton } from "../components/Skeleton";
 import { Pagination } from "../components/Pagination";
 import { ImportVideosDialog } from "../components/ImportVideosDialog";
-import { coverStyle } from "../lib/cover";
-import { errorMessage, formatClock, newIdempotencyKey, partLabel } from "../lib/format";
+import { errorMessage, newIdempotencyKey } from "../lib/format";
 import { useCatalogPage } from "../lib/use-catalog-page";
 import { useVisibleInterval } from "../lib/use-visible-interval";
 import { Link, navigate } from "../router";
@@ -34,164 +35,6 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "no_subtitle", label: "无字幕" },
   { id: "archived", label: "已归档" },
 ];
-
-function statusOf(video: VideoListItem): { label: string; tone: string } {
-  switch (video.analysis_status) {
-    case "succeeded":
-      return { label: "已解析", tone: "is-ok" };
-    case "failed":
-      return { label: "失败", tone: "is-error" };
-    case "processing": {
-      const progress = video.active_job?.progress;
-      return {
-        label: typeof progress === "number" ? `解析中 ${Math.round(progress * 100)}%` : "解析中",
-        tone: "is-processing",
-      };
-    }
-    case "queued":
-      return { label: "排队中", tone: "is-processing" };
-    default:
-      return video.subtitle_status === "ready" && video.segment_count > 0
-        ? { label: "待解析", tone: "is-idle" }
-        : { label: "无字幕", tone: "is-idle" };
-  }
-}
-
-function formatUpdated(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return "—";
-  }
-  return date.toLocaleString("zh-CN", {
-    hour12: false,
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-interface CardProps {
-  video: VideoListItem;
-  busy: boolean;
-  menuOpen: boolean;
-  onStart: (video: VideoListItem) => void;
-  onMenu: () => void;
-  onArchive: () => void;
-  onRestore: () => void;
-  onDelete: () => void;
-}
-
-function VideoCard({
-  video,
-  busy,
-  menuOpen,
-  onStart,
-  onMenu,
-  onArchive,
-  onRestore,
-  onDelete,
-}: CardProps) {
-  const status = statusOf(video);
-  const archived = Boolean(video.archived_at);
-  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
-  const canAnalyze = video.subtitle_status === "ready" && video.segment_count > 0;
-  const progress =
-    video.analysis_status === "processing" && typeof video.active_job?.progress === "number"
-      ? video.active_job.progress
-      : null;
-  const startable =
-    canAnalyze &&
-    !video.active_job &&
-    video.analysis_status !== "succeeded" &&
-    video.analysis_status !== "queued" &&
-    video.analysis_status !== "processing";
-  const headline =
-    video.quick_summary?.headline ??
-    (canAnalyze ? "还没有解析，打开后可以直接开始。" : "先在 B 站视频页用插件保存字幕。");
-
-  return (
-    <article
-      className={[
-        "media-card",
-        startable ? "has-action" : "",
-        archived ? "is-archived" : "",
-      ]
-        .filter(Boolean)
-        .join(" ")}
-      style={coverStyle(video.id)}
-    >
-      <Link className="media-main" to={`/videos/${video.id}`}>
-        <div className="media-poster">
-          <span className="media-poster-title">{video.title}</span>
-          <span className={`media-state ${status.tone}`}>{status.label}</span>
-                    {progress !== null && (
-            <span className="media-progress" aria-hidden="true">
-              <span style={{ transform: `scaleX(${Math.max(0.04, progress)})` }} />
-            </span>
-          )}
-        </div>
-        <div className="media-body">
-          <p className="media-head">{headline}</p>
-          <div className="media-meta">
-            <span>{partLabel(video.part_number)}</span>
-            {video.duration_seconds ? <span>{formatClock(video.duration_seconds)}</span> : null}
-            <span>{video.segment_count > 0 ? `${video.segment_count} 段字幕` : "尚无字幕"}</span>
-            {video.kb_names && video.kb_names.length > 0 && (
-              <span title={video.kb_names.join("、")}>
-                {video.kb_names.slice(0, 2).join(" · ")}
-                {video.kb_names.length > 2 ? ` +${video.kb_names.length - 2}` : ""}
-              </span>
-            )}
-            {archived && <span className="media-archived">已归档</span>}
-            <span>更新于 {formatUpdated(video.updated_at)}</span>
-          </div>
-        </div>
-      </Link>
-
-      <div
-        className="media-actions bento-actions"
-        data-open={menuOpen}
-        onClick={(event) => event.stopPropagation()}
-        onPointerDown={(event) => event.stopPropagation()}
-      >
-        <button
-          ref={menuButtonRef}
-          type="button"
-          className="bento-menu-btn"
-          aria-label={`${video.title} 的操作`}
-          aria-expanded={menuOpen}
-          onClick={onMenu}
-          disabled={busy}
-        >
-          ⋯
-        </button>
-      </div>
-
-      <MediaMenu
-        anchor={menuButtonRef}
-        open={menuOpen}
-        archived={archived}
-        busy={busy}
-        onArchive={onArchive}
-        onRestore={onRestore}
-        onDelete={onDelete}
-        onClose={onMenu}
-      />
-
-      {startable && (
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm media-action"
-          onClick={() => onStart(video)}
-          disabled={busy}
-        >
-          {busy ? "正在创建" : video.analysis_status === "failed" ? "重试解析" : "开始解析"}
-        </button>
-      )}
-    </article>
-  );
-}
 
 export function LibraryPage() {
   const [importOpen, setImportOpen] = useState(false);
@@ -225,6 +68,11 @@ export function LibraryPage() {
     () => new URLSearchParams(window.location.search).get("kb") ?? "",
   );
   const [kbs, setKbs] = useState<KnowledgeBaseSummary[] | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchKbId, setBatchKbId] = useState("");
+  const [batchNotice, setBatchNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -381,6 +229,70 @@ export function LibraryPage() {
     }
   };
 
+  const toggleSelect = (id: string, checked: boolean) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
+
+  const finishBatch = (message: string) => {
+    setBatchNotice(message);
+    setSelectedIds(new Set());
+    setSelectMode(false);
+    catalog.refresh(true);
+  };
+
+  const handleBatchArchive = async () => {
+    if (selectedIds.size === 0) return;
+    setBatchBusy(true);
+    setError(null);
+    try {
+      await Promise.all([...selectedIds].map((id) => patchVideo(id, true)));
+      finishBatch(`已归档 ${selectedIds.size} 个视频。`);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBatchBusy(false);
+    }
+  };
+
+  const handleBatchDelete = async () => {
+    if (selectedIds.size === 0) return;
+    if (!window.confirm(`删除选中的 ${selectedIds.size} 个视频？字幕、分析、卡片会一起清理，不能撤销。`)) {
+      return;
+    }
+    setBatchBusy(true);
+    setError(null);
+    try {
+      await Promise.all([...selectedIds].map((id) => deleteVideo(id)));
+      finishBatch(`已删除 ${selectedIds.size} 个视频。`);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBatchBusy(false);
+    }
+  };
+
+  const handleBatchAddToKb = async () => {
+    if (!batchKbId || selectedIds.size === 0) return;
+    setBatchBusy(true);
+    setError(null);
+    try {
+      await Promise.all(
+        [...selectedIds].map((id) => addVideoToKnowledgeBase(batchKbId, id)),
+      );
+      const kb = (kbs ?? []).find((item) => item.id === batchKbId);
+      finishBatch(`已把 ${selectedIds.size} 个视频加入「${kb?.name ?? "知识库"}」。`);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBatchBusy(false);
+    }
+  };
+
   const all = videos ?? [];
   const visible = all;
   const counts = serverCounts;
@@ -393,6 +305,17 @@ export function LibraryPage() {
         <div className="page-head-row">
           <h1 className="h1">视频库</h1>
           <button type="button" className="btn btn-sm" onClick={() => setImportOpen(true)}>+ 添加视频</button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              setSelectMode((value) => !value);
+              setSelectedIds(new Set());
+              setBatchNotice(null);
+            }}
+          >
+            {selectMode ? "退出批量" : "批量"}
+          </button>
           <label className="search" style={{ width: "min(22rem, 100%)" }}>
             <SearchIcon />
             <span className="sr-only">搜索视频</span>
@@ -479,6 +402,38 @@ export function LibraryPage() {
 
       <ErrorBar message={error} onDismiss={() => setError(null)} />
 
+      {batchNotice && (
+        <div className="banner" role="status" style={{ marginBottom: "1rem" }}>
+          <span className="banner-text">{batchNotice}</span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setBatchNotice(null)}>
+            知道了
+          </button>
+        </div>
+      )}
+
+      {selectMode && (
+        <LibraryBatchBar
+          selectedCount={selectedIds.size}
+          allCount={all.length}
+          kbs={kbs}
+          kbId={batchKbId}
+          busy={batchBusy}
+          onKb={setBatchKbId}
+          onSelectAll={() =>
+            setSelectedIds((current) =>
+              current.size === all.length ? new Set() : new Set(all.map((video) => video.id)),
+            )
+          }
+          onAddToKb={() => void handleBatchAddToKb()}
+          onArchive={() => void handleBatchArchive()}
+          onDelete={() => void handleBatchDelete()}
+          onCancel={() => {
+            setSelectMode(false);
+            setSelectedIds(new Set());
+          }}
+        />
+      )}
+
       {undoNotice && (
         <div className="banner" role="status" style={{ marginBottom: "1rem" }}>
           <span className="banner-text">
@@ -536,11 +491,14 @@ export function LibraryPage() {
       {videos !== null && visible.length > 0 && (
         <div className="media-grid">
           {visible.map((video) => (
-            <VideoCard
+            <LibraryVideoCard
               key={video.id}
               video={video}
-              busy={busyId === video.id || actionBusyId === video.id}
+              busy={batchBusy || busyId === video.id || actionBusyId === video.id}
               menuOpen={menuId === video.id}
+              selectable={selectMode}
+              selected={selectedIds.has(video.id)}
+              onSelect={(checked) => toggleSelect(video.id, checked)}
               onStart={(item) => void handleStart(item)}
               onMenu={() => setMenuId((current) => (current === video.id ? null : video.id))}
               onArchive={() => void handleArchive(video, true)}
