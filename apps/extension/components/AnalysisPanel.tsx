@@ -14,6 +14,7 @@ import {
 import type { VideoContextSession } from "../lib/video-context-session";
 import type { SubtitleDraftState } from "../lib/subtitles";
 import { formatClock } from "../lib/format";
+import { AnalysisCards } from "./AnalysisCards";
 import { PanelQa } from "./PanelQa";
 import { SaveToKnowledgeBase } from "./SaveToKnowledgeBase";
 import { submitDraftAnalysis } from "../lib/analysis-submission";
@@ -37,13 +38,25 @@ const STAGE_LABELS: Record<JobStage, string> = {
 
 const ERROR_LABELS: Record<string, string> = {
   LLM_NOT_CONFIGURED: "服务端还没有配置模型密钥。",
+  LLM_AUTH_FAILED: "模型鉴权失败，请检查服务端密钥。",
+  LLM_INSUFFICIENT_BALANCE: "模型账户余额不足，请充值或更换密钥。",
+  LLM_RATE_LIMITED: "模型服务限流，请稍后再试。",
+  LLM_REQUEST_REJECTED: "模型拒绝了这次请求，请检查内容后重试。",
   LLM_TIMEOUT: "模型响应超时，可以再试一次。",
   LLM_HTTP_ERROR: "模型服务暂时不可用。",
+  LLM_UNREACHABLE: "无法连接模型服务，请检查网络或代理。",
+  LLM_UNAVAILABLE: "模型服务暂时不可用，请稍后重试。",
+  LLM_RESPONSE_INVALID: "模型响应格式异常，可以重试。",
   JSON_INVALID: "模型输出格式异常。",
   LLM_OUTPUT_TRUNCATED: "模型输出被长度上限截断，结果不完整。",
   EVIDENCE_INVALID: "生成的章节或卡片证据不足，本次结果没有发布。",
   TRANSCRIPT_TOO_LONG: "字幕超过 5 万字，请换较短的视频。",
+  TRANSCRIPT_TOO_LARGE: "字幕文件过大，请换较短的视频。",
   SUBTITLE_NOT_FOUND: "这个视频还没有可用字幕。",
+  SUBTITLE_INVALID: "字幕内容不可用，请重新读取或上传 SRT / VTT。",
+  VIDEO_CONTEXT_MISMATCH: "页面视频与任务不一致，请重新读取。",
+  VIDEO_BUSY: "这个视频还有任务在进行中，请稍后再试。",
+  TOKEN_REVOKED: "扩展配对已失效，请到 Web 设置重新配对。",
 };
 
 interface AnalysisPanelProps {
@@ -78,7 +91,7 @@ export function AnalysisPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"quick" | "chapters" | "cards" | "qa">("cards");
-  const [expandedCards, setExpandedCards] = useState<Set<string>>(() => new Set());
+  const [overviewExpanded, setOverviewExpanded] = useState(false);
   const mountedRef = useRef(true);
   const submissionPending = useRef(false);
 
@@ -371,9 +384,26 @@ export function AnalysisPanel({
               {learning.quick_summary ? (
                 <>
                   {learning.detailed_summary.overview && (
-                    <p style={styles.overview}>
-                      {learning.detailed_summary.overview}
-                    </p>
+                    <div style={styles.block}>
+                      <p
+                        style={
+                          overviewExpanded || learning.detailed_summary.overview.length <= 160
+                            ? styles.overview
+                            : styles.overviewClamp
+                        }
+                      >
+                        {learning.detailed_summary.overview}
+                      </p>
+                      {learning.detailed_summary.overview.length > 160 && (
+                        <button
+                          type="button"
+                          style={styles.inlineLink}
+                          onClick={() => setOverviewExpanded((value) => !value)}
+                        >
+                          {overviewExpanded ? "收起" : "展开全文"}
+                        </button>
+                      )}
+                    </div>
                   )}
                   <p style={styles.headline}>{learning.quick_summary.headline}</p>
                   <div style={styles.summaryCard}>
@@ -456,72 +486,11 @@ export function AnalysisPanel({
           )}
 
           {tab === "cards" && (
-            <div style={styles.block}>
-              {learning.cards.length === 0 ? (
-                <div style={styles.block}>
-                  <p style={styles.note}>这次解析没有生成要点，可以看速览或重新读取。</p>
-                  <button type="button" style={styles.secondary} onClick={onReadSubtitles}>
-                    重新读取并整理
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <p style={styles.note}>
-                    点下面任意一条引用或时间，播放器会跳回视频那一刻核对原话。
-                  </p>
-                  {learning.cards.map((card) => {
-                    const body = card.user_explanation ?? card.explanation;
-                    const expanded = expandedCards.has(card.id);
-                    const long = body.length > 120;
-                    return (
-                      <div key={card.id} style={styles.row}>
-                        <span style={styles.rowTitle}>{card.user_title ?? card.title}</span>
-                        <span style={long && !expanded ? styles.rowTextClamp : styles.rowText}>
-                          {body}
-                        </span>
-                        {long && (
-                          <button
-                            type="button"
-                            style={styles.inlineLink}
-                            onClick={() =>
-                              setExpandedCards((current) => {
-                                const next = new Set(current);
-                                if (next.has(card.id)) {
-                                  next.delete(card.id);
-                                } else {
-                                  next.add(card.id);
-                                }
-                                return next;
-                              })
-                            }
-                          >
-                            {expanded ? "收起" : "展开全文"}
-                          </button>
-                        )}
-                        {card.evidence.slice(0, 2).map((segment) => (
-                          <button
-                            key={segment.segment_id}
-                            type="button"
-                            style={styles.quote}
-                            onClick={() => onSeek(segment.start_seconds)}
-                          >
-                            <span style={styles.quoteText}>{segment.text}</span>
-                            <span style={styles.quoteMeta}>
-                              {formatClock(segment.start_seconds)} · 点这里跳回视频
-                            </span>
-                          </button>
-                        ))}
-                        {card.evidence.length > 2 && (
-                          <span style={styles.note}>
-                            另有 {card.evidence.length - 2} 段字幕证据
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </>
-              )}
-            </div>
+            <AnalysisCards
+              cards={learning.cards}
+              onSeek={onSeek}
+              onReadSubtitles={onReadSubtitles}
+            />
           )}
 
           {tab === "qa" && <PanelQa videoId={videoId} onSeek={onSeek} />}

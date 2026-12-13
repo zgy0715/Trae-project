@@ -253,6 +253,15 @@ export const styles: Record<string, CSSProperties> = {
   },
   headline: { fontSize: "13.5px", fontWeight: 600, lineHeight: 1.55 },
   overview: { fontSize: "13px", color: INK_2, lineHeight: 1.65 },
+  overviewClamp: {
+    display: "-webkit-box",
+    overflow: "hidden",
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: 3,
+    fontSize: "13px",
+    color: INK_2,
+    lineHeight: 1.65,
+  },
   summaryCard: {
     display: "grid",
     gap: "6px",
