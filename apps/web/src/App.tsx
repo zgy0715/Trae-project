@@ -1,9 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 
-import { fetchMe, logout, type WebUser } from "./api";
+import { ApiRequestError, fetchMe, logout, type WebUser } from "./api";
 import { AppShell } from "./components/AppShell";
 import { Backdrop } from "./components/Backdrop";
 import { FlowMark } from "./components/Brand";
+import { errorMessage } from "./lib/format";
 import { clearCatalogCaches } from "./lib/use-catalog-page";
 import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -70,9 +71,12 @@ function Redirect({ to }: { to: string }) {
 export function App() {
   const route = useRoute();
   const [auth, setAuth] = useState<AuthState>({ status: "loading" });
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authAttempt, setAuthAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setAuthError(null);
     fetchMe()
       .then((data) => {
         if (active) {
@@ -83,15 +87,20 @@ export function App() {
           );
         }
       })
-      .catch(() => {
-        if (active) {
+      .catch((caught: unknown) => {
+        if (!active) return;
+        if (caught instanceof ApiRequestError && caught.status === 401) {
           setAuth({ status: "anonymous" });
+          return;
         }
+        // 断网/超时不能把人踢回登录页，保留外壳并给可重试提示。
+        setAuth({ status: "loading" });
+        setAuthError(errorMessage(caught));
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [authAttempt]);
 
   useEffect(() => {
     const handleUnauthorized = () => {
@@ -116,6 +125,28 @@ export function App() {
     setAuth({ status: "anonymous" });
     navigate("/");
   }, []);
+
+  if (authError) {
+    return (
+      <>
+        <Backdrop />
+        <div className="page-stack">
+          <div className="boot" role="alert">
+            <FlowMark size={32} decorative />
+            <p className="boot-label">无法连接服务器</p>
+            <p className="inline-note">{authError}</p>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setAuthAttempt((value) => value + 1)}
+            >
+              重试
+            </button>
+          </div>
+        </div>
+      </>
+    );
+  }
 
   const authed = auth.status === "authenticated";
   // `?landing=1` 让登录用户也能打开落地页；登录后 `/` 默认仍是工作台首页。
