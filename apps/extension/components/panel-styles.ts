@@ -302,6 +302,22 @@ export const styles: Record<string, CSSProperties> = {
   time: { fontVariantNumeric: "tabular-nums", fontSize: "13px", color: ACCENT_INK, flex: "none" },
   rowTitle: { fontSize: "12.5px", fontWeight: 600, lineHeight: 1.45 },
   rowText: { fontSize: "13px", color: INK_2, lineHeight: 1.55 },
+  rowTextClamp: {
+    display: "-webkit-box",
+    overflow: "hidden",
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: 3,
+    fontSize: "13px",
+    color: INK_2,
+    lineHeight: 1.55,
+  },
+  inlineLink: {
+    justifySelf: "start",
+    padding: 0,
+    fontSize: "13px",
+    lineHeight: 1.4,
+    color: ACCENT_INK,
+  },
   quote: {
     display: "grid",
     gap: "2px",
@@ -311,6 +327,12 @@ export const styles: Record<string, CSSProperties> = {
     background: BG_2,
     fontSize: "12px",
     color: INK_2,
+  },
+  quoteText: {
+    display: "-webkit-box",
+    overflow: "hidden",
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: 2,
   },
   quoteMeta: { fontSize: "13px", color: ACCENT_INK, textAlign: "left" },
   progress: {

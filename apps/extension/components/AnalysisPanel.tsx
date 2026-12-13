@@ -77,7 +77,8 @@ export function AnalysisPanel({
   const [learning, setLearning] = useState<LearningResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<"quick" | "chapters" | "cards" | "qa">("quick");
+  const [tab, setTab] = useState<"quick" | "chapters" | "cards" | "qa">("cards");
+  const [expandedCards, setExpandedCards] = useState<Set<string>>(() => new Set());
   const mountedRef = useRef(true);
   const submissionPending = useRef(false);
 
@@ -323,16 +324,34 @@ export function AnalysisPanel({
         </div>
       )}
 
-      {error && <p style={styles.errorText}>{error}</p>}
+      {error && (
+        <div style={styles.block}>
+          <p style={styles.errorText}>{error}</p>
+          <button
+            type="button"
+            style={styles.secondary}
+            onClick={() => {
+              if (track) {
+                void runAnalysis();
+              } else {
+                onReadSubtitles();
+              }
+            }}
+            disabled={busy || analyzing}
+          >
+            {track ? "重试解析" : "重新读取字幕"}
+          </button>
+        </div>
+      )}
 
       {learning && (
         <>
           <div style={styles.tabs}>
             {(
               [
-                ["quick", "速览"],
+                ["cards", "要点"],
                 ["chapters", "时间轴"],
-                ["cards", "卡片"],
+                ["quick", "速览"],
                 ["qa", "问答"],
               ] as const
             ).map(([id, label]) => (
@@ -439,29 +458,68 @@ export function AnalysisPanel({
           {tab === "cards" && (
             <div style={styles.block}>
               {learning.cards.length === 0 ? (
-                <p style={styles.note}>这次解析没有生成卡片。</p>
+                <div style={styles.block}>
+                  <p style={styles.note}>这次解析没有生成要点，可以看速览或重新读取。</p>
+                  <button type="button" style={styles.secondary} onClick={onReadSubtitles}>
+                    重新读取并整理
+                  </button>
+                </div>
               ) : (
-                learning.cards.map((card) => (
-                  <div key={card.id} style={styles.row}>
-                    <span style={styles.rowTitle}>{card.user_title ?? card.title}</span>
-                    <span style={styles.rowText}>
-                      {card.user_explanation ?? card.explanation}
-                    </span>
-                    {card.evidence.slice(0, 2).map((segment) => (
-                      <button
-                        key={segment.segment_id}
-                        type="button"
-                        style={styles.quote}
-                        onClick={() => onSeek(segment.start_seconds)}
-                      >
-                        <span>{segment.text}</span>
-                        <span style={styles.quoteMeta}>
-                          {formatClock(segment.start_seconds)} · 点这里跳回视频
+                <>
+                  <p style={styles.note}>
+                    点下面任意一条引用或时间，播放器会跳回视频那一刻核对原话。
+                  </p>
+                  {learning.cards.map((card) => {
+                    const body = card.user_explanation ?? card.explanation;
+                    const expanded = expandedCards.has(card.id);
+                    const long = body.length > 120;
+                    return (
+                      <div key={card.id} style={styles.row}>
+                        <span style={styles.rowTitle}>{card.user_title ?? card.title}</span>
+                        <span style={long && !expanded ? styles.rowTextClamp : styles.rowText}>
+                          {body}
                         </span>
-                      </button>
-                    ))}
-                  </div>
-                ))
+                        {long && (
+                          <button
+                            type="button"
+                            style={styles.inlineLink}
+                            onClick={() =>
+                              setExpandedCards((current) => {
+                                const next = new Set(current);
+                                if (next.has(card.id)) {
+                                  next.delete(card.id);
+                                } else {
+                                  next.add(card.id);
+                                }
+                                return next;
+                              })
+                            }
+                          >
+                            {expanded ? "收起" : "展开全文"}
+                          </button>
+                        )}
+                        {card.evidence.slice(0, 2).map((segment) => (
+                          <button
+                            key={segment.segment_id}
+                            type="button"
+                            style={styles.quote}
+                            onClick={() => onSeek(segment.start_seconds)}
+                          >
+                            <span style={styles.quoteText}>{segment.text}</span>
+                            <span style={styles.quoteMeta}>
+                              {formatClock(segment.start_seconds)} · 点这里跳回视频
+                            </span>
+                          </button>
+                        ))}
+                        {card.evidence.length > 2 && (
+                          <span style={styles.note}>
+                            另有 {card.evidence.length - 2} 段字幕证据
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </>
               )}
             </div>
           )}
