@@ -26,12 +26,14 @@ import { ErrorBar } from "../components/Bars";
 import { Composer } from "../components/Composer";
 import { HomeFirstRun } from "../components/HomeFirstRun";
 import { LearningDonut } from "../components/LearningDonut";
+import { RecentVideos } from "../components/RecentVideos";
 import { ImportVideosDialog } from "../components/ImportVideosDialog";
 import { EmptyState } from "../components/EmptyState";
 import { SkeletonBlock } from "../components/Skeleton";
 import { SourcePanel } from "../components/SourcePanel";
 import { errorMessage, formatClock, formatDateTime, partLabel } from "../lib/format";
 import { readLastKbId, writeLastKbId } from "../lib/last-kb";
+import { loadRecentVideos } from "../lib/recent-videos";
 import { PanelSlot, usePanels } from "../lib/panels";
 import { statusOf } from "../lib/video-status";
 import { Link } from "../router";
@@ -43,8 +45,11 @@ function extractBvid(text: string): string | null {
   return match?.[1] ?? null;
 }
 
-/** 登录后的工作台：一个大输入框 + 学习概览 + 继续看 / 工作区 / 对话 / 待看。 */
-export function HomePage() {
+interface HomePageProps {
+  userId: string;
+}
+
+export function HomePage({ userId }: HomePageProps) {
   const { openEvidence } = usePanels();
   const [kbs, setKbs] = useState<KnowledgeBaseSummary[] | null>(null);
   const [videos, setVideos] = useState<VideoListItem[] | null>(null);
@@ -62,6 +67,11 @@ export function HomePage() {
   const [citation, setCitation] = useState<QaCitation | null>(null);
   const [importText, setImportText] = useState<string | null>(null);
   const [overview, setOverview] = useState<LibraryOverview | null>(null);
+  const [recentVideos, setRecentVideos] = useState(() => loadRecentVideos(userId));
+
+  useEffect(() => {
+    setRecentVideos(loadRecentVideos(userId));
+  }, [userId]);
   const [paired, setPaired] = useState(false);
 
   const load = useCallback(async () => {
@@ -210,6 +220,7 @@ export function HomePage() {
           <Link className="btn btn-ghost btn-sm" to="/cards">找收藏与笔记</Link>
           <Link className="btn btn-ghost btn-sm" to="/settings?section=pairing">连接 B 站插件</Link>
         </div>
+        <RecentVideos videos={recentVideos} />
         {!loading && stats.parsed === 0 && !hasKbs && (
           <section className="home-start" aria-labelledby="home-start-title">
             <div className="home-start-head">

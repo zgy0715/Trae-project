@@ -221,6 +221,9 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
 
   return (
     <PanelProvider value={panels}>
+      <a className="skip-link" href="#main-content">
+        跳到主要内容
+      </a>
       <div
         className="app-shell"
         data-route={route.name}
@@ -285,7 +288,7 @@ export function AppShell({ user, route, onLogout, children }: AppShellProps) {
           />
         )}
 
-        <main className="console-main app-main">
+        <main className="console-main app-main" id="main-content">
           <div className="console-inner">{children}</div>
         </main>
 

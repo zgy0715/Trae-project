@@ -349,6 +349,31 @@ body.is-resizing {
   border: none;
 }
 
+/* ---------- 跳到主要内容 ---------- */
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 200;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: var(--text-sm);
+  transform: translateY(-160%);
+  transition: transform var(--dur-2) var(--ease);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.evidence-rail:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 /* ---------- 启动占位 ---------- */
 
 .boot {

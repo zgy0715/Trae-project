@@ -375,6 +375,7 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
                       type="button"
                       className="btn btn-ghost btn-sm"
                       onClick={() => void revokeToken(token.token_id)}
+                      aria-label={`撤销 ${token.client_name} 的配对`}
                       disabled={revokingId === token.token_id}
                     >
                       {revokingId === token.token_id ? "撤销中" : "撤销"}

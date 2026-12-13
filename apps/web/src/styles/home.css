@@ -219,6 +219,47 @@
   gap: var(--space-2);
 }
 
+.recent-strip {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.recent-title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.recent-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.recent-item {
+  display: grid;
+  gap: 2px;
+  min-width: 12rem;
+  max-width: 18rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.recent-item-title {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-item-meta {
+  font-size: 11px;
+  color: var(--faint);
+}
+
 .composer-scope {
   display: inline-flex;
   align-items: center;

@@ -202,10 +202,10 @@ export function App() {
         }
       >
         <div className="page-transition" key={routeKey(route)}>
-          {route.name === "landing" && <HomePage />}
+          {route.name === "landing" && <HomePage userId={auth.user.id} />}
           {route.name === "library" && <LibraryPage />}
           {route.name === "video" && (
-            <VideoPage key={route.id} videoId={route.id} />
+            <VideoPage key={route.id} videoId={route.id} userId={auth.user.id} />
           )}
           {route.name === "transcript" && (
             <TranscriptPage

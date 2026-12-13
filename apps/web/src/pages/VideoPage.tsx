@@ -53,6 +53,7 @@ import {
   partLabel,
 } from "../lib/format";
 import { downloadCardImage, type CardImageInput } from "../lib/card-image";
+import { rememberRecentVideo } from "../lib/recent-videos";
 import { cardTypeLabel, contentKindOf } from "../lib/content-kind";
 import { useNow, useVisibleInterval } from "../lib/use-visible-interval";
 import { Link } from "../router";
@@ -331,9 +332,10 @@ function CardNote({ card, videoUrl, videoTitle, onEvidence }: CardNoteProps) {
 
 interface VideoPageProps {
   videoId: string;
+  userId: string;
 }
 
-export function VideoPage({ videoId }: VideoPageProps) {
+export function VideoPage({ videoId, userId }: VideoPageProps) {
   const [learning, setLearning] = useState<LearningResult | null>(null);
   const [tracks, setTracks] = useState<SubtitleTrackInfo[] | null>(null);
   const [progress, setProgress] = useState<VideoProgress | null>(null);
@@ -378,6 +380,11 @@ export function VideoPage({ videoId }: VideoPageProps) {
         listTranscripts(videoId),
       ]);
       setLearning(learningData);
+      rememberRecentVideo(userId, {
+        id: videoId,
+        title: learningData.video.title,
+        partNumber: learningData.video.part_number,
+      });
       setTracks(trackList);
       void getVideoProgress(videoId)
         .then(setProgress)
@@ -412,7 +419,7 @@ export function VideoPage({ videoId }: VideoPageProps) {
     } finally {
       setLoading(false);
     }
-  }, [videoId]);
+  }, [userId, videoId]);
 
   useEffect(() => {
     void load();

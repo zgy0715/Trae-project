@@ -201,6 +201,11 @@ export function ChatWorkspace({ threadId }: ChatWorkspaceProps) {
     setActiveMessageId(message.id);
     setActiveSegmentId(citation?.segment_id ?? null);
     openEvidence();
+    window.requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLElement>(".app-evidence .evidence-rail")
+        ?.focus({ preventScroll: true });
+    });
     if (citation) {
       window.requestAnimationFrame(() => {
         document

@@ -115,7 +115,11 @@ export function EvidenceRail({
 }: EvidenceRailProps) {
   const ordered = [...citations].sort((left, right) => left.index - right.index);
   return (
-    <aside className="evidence-rail" aria-label="证据与字幕溯源">
+    <aside
+      className="evidence-rail"
+      aria-label="证据与字幕溯源"
+      tabIndex={-1}
+    >
       <header className="evidence-rail-head">
         <span className="evidence-rail-title">证据 / 字幕溯源</span>
         <span className="evidence-count mono">{citations.length}</span>
