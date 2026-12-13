@@ -112,12 +112,34 @@
   pointer-events: auto;
 }
 
-/* 菜单向上展开，不再盖住当前卡片的标题和摘要。 */
-.media-actions .media-menu {
-  top: auto;
-  right: auto;
-  bottom: calc(100% + 4px);
-  left: 0;
+/* 菜单 portal 到 body，压在吸顶筛选栏之上。 */
+.media-menu-portal {
+  position: fixed;
+  z-index: 200;
+  display: grid;
+  gap: 1px;
+  min-width: 8rem;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+
+.media-menu-portal button {
+  padding: 7px 10px;
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.media-menu-portal button:hover {
+  background: var(--surface-2);
+}
+
+.media-menu-portal button.is-danger {
+  color: var(--danger);
 }
 
 @media (hover: none) {

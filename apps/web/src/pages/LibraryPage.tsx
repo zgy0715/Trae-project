@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { VideoListItem } from "@knowflow/contracts";
 
@@ -6,6 +6,7 @@ import { createAnalysis, deleteVideo, listVideos, patchVideo } from "../api";
 import { ErrorBar } from "../components/Bars";
 import { Dialog } from "../components/Dialog";
 import { EmptyState } from "../components/EmptyState";
+import { MediaMenu } from "../components/MediaMenu";
 import { SearchIcon } from "../components/icons";
 import { PosterGridSkeleton } from "../components/Skeleton";
 import { Pagination } from "../components/Pagination";
@@ -87,6 +88,7 @@ function VideoCard({
 }: CardProps) {
   const status = statusOf(video);
   const archived = Boolean(video.archived_at);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const canAnalyze = video.subtitle_status === "ready" && video.segment_count > 0;
   const progress =
     video.analysis_status === "processing" && typeof video.active_job?.progress === "number"
@@ -117,10 +119,7 @@ function VideoCard({
         <div className="media-poster">
           <span className="media-poster-title">{video.title}</span>
           <span className={`media-state ${status.tone}`}>{status.label}</span>
-          {video.duration_seconds ? (
-            <span className="media-duration">{formatClock(video.duration_seconds)}</span>
-          ) : null}
-          {progress !== null && (
+                    {progress !== null && (
             <span className="media-progress" aria-hidden="true">
               <span style={{ transform: `scaleX(${Math.max(0.04, progress)})` }} />
             </span>
@@ -130,6 +129,7 @@ function VideoCard({
           <p className="media-head">{headline}</p>
           <div className="media-meta">
             <span>{partLabel(video.part_number)}</span>
+            {video.duration_seconds ? <span>{formatClock(video.duration_seconds)}</span> : null}
             <span>{video.segment_count > 0 ? `${video.segment_count} 段字幕` : "尚无字幕"}</span>
             {archived && <span className="media-archived">已归档</span>}
             <span>更新于 {formatUpdated(video.updated_at)}</span>
@@ -144,6 +144,7 @@ function VideoCard({
         onPointerDown={(event) => event.stopPropagation()}
       >
         <button
+          ref={menuButtonRef}
           type="button"
           className="bento-menu-btn"
           aria-label={`${video.title} 的操作`}
@@ -153,29 +154,18 @@ function VideoCard({
         >
           ⋯
         </button>
-        {menuOpen && (
-          <div className="bento-menu media-menu" role="menu">
-            {archived ? (
-              <button type="button" role="menuitem" onClick={onRestore} disabled={busy}>
-                恢复
-              </button>
-            ) : (
-              <button type="button" role="menuitem" onClick={onArchive} disabled={busy}>
-                归档
-              </button>
-            )}
-            <button
-              type="button"
-              role="menuitem"
-              className="is-danger"
-              onClick={onDelete}
-              disabled={busy}
-            >
-              删除…
-            </button>
-          </div>
-        )}
       </div>
+
+      <MediaMenu
+        anchor={menuButtonRef}
+        open={menuOpen}
+        archived={archived}
+        busy={busy}
+        onArchive={onArchive}
+        onRestore={onRestore}
+        onDelete={onDelete}
+        onClose={onMenu}
+      />
 
       {startable && (
         <button
