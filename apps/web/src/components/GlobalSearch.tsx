@@ -263,7 +263,18 @@ export function GlobalSearch() {
   );
 
   return (
-    <div className="global-search" data-open={open} data-tour="search" ref={rootRef}>
+    <div
+      className="global-search"
+      data-open={open}
+      data-tour="search"
+      ref={rootRef}
+      onBlur={(event) => {
+        if (compact) return;
+        if (!rootRef.current?.contains(event.relatedTarget as Node | null)) {
+          closeSearch();
+        }
+      }}
+    >
       {!compact && (
         <label className="global-search-field">
           <SearchIcon />

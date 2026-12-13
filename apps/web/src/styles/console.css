@@ -136,8 +136,6 @@
     visibility var(--dur-2) linear;
 }
 
-.popnav:hover .popnav-panel,
-.popnav:focus-within .popnav-panel,
 .popnav.is-open .popnav-panel {
   opacity: 1;
   visibility: visible;
@@ -152,8 +150,6 @@
   transform-origin: top right;
 }
 
-.popnav.is-end:hover .popnav-panel,
-.popnav.is-end:focus-within .popnav-panel,
 .popnav.is-end.is-open .popnav-panel {
   transform: translate3d(0, 0, 0) scale(1);
 }

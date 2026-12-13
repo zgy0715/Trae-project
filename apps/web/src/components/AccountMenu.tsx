@@ -15,6 +15,7 @@ interface AccountMenuProps {
 export function AccountMenu({ user, onLogout, onTour }: AccountMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -27,7 +28,9 @@ export function AccountMenu({ user, onLogout, onTour }: AccountMenuProps) {
     };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.preventDefault();
         setOpen(false);
+        buttonRef.current?.focus();
       }
     };
     document.addEventListener("pointerdown", closeOnOutside);
@@ -39,8 +42,17 @@ export function AccountMenu({ user, onLogout, onTour }: AccountMenuProps) {
   }, [open]);
 
   return (
-    <div className={`popnav is-end${open ? " is-open" : ""}`} ref={rootRef}>
+    <div
+      className={`popnav is-end${open ? " is-open" : ""}`}
+      ref={rootRef}
+      onBlur={(event) => {
+        if (!rootRef.current?.contains(event.relatedTarget as Node | null)) {
+          setOpen(false);
+        }
+      }}
+    >
       <button
+        ref={buttonRef}
         type="button"
         className="avatar-btn"
         data-tour="account"
