@@ -6,7 +6,7 @@ import {
   PanelRight,
   SlidersHorizontal,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
 import { THEMES, useTheme } from "../lib/theme";
 import { cn } from "../lib/utils";
@@ -52,6 +52,7 @@ export function ViewMenu(props: ViewMenuProps) {
   const { theme, setTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -75,6 +76,27 @@ export function ViewMenu(props: ViewMenuProps) {
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const raf = window.requestAnimationFrame(() => {
+      menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [open]);
+
+  const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const items = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [],
+    );
+    if (items.length === 0) return;
+    event.preventDefault();
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    const next = (current + step + items.length) % items.length;
+    items[next]?.focus();
+  };
 
   const run = (action: () => void) => {
     action();
@@ -113,8 +135,10 @@ export function ViewMenu(props: ViewMenuProps) {
       </Button>
       {open && (
         <div
+          ref={menuRef}
           role="menu"
           aria-label="视图设置"
+          onKeyDown={onMenuKeyDown}
           className={cn(
             "absolute right-0 top-[calc(100%+0.5rem)] z-[70] w-60 rounded-xl border border-border bg-card p-1.5 shadow-xl",
             "animate-in fade-in-0 zoom-in-95",
