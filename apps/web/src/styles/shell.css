@@ -182,10 +182,21 @@
   top: 0;
   z-index: 30;
   height: var(--topbar-h);
+  /* 与主画布同列：上下文/证据栏展开时，顶栏内容和页面内容一起收窄。 */
+  display: grid;
+  grid-template-columns:
+    var(--context-col)
+    var(--context-split)
+    minmax(0, 1fr)
+    var(--evidence-split)
+    var(--evidence-col);
 }
 
 .app-topbar .topbar-inner {
+  grid-column: 3;
   height: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
 }
 
 .popnav-note {
