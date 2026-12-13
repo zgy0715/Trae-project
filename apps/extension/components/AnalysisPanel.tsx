@@ -340,20 +340,33 @@ export function AnalysisPanel({
       {error && (
         <div style={styles.block}>
           <p style={styles.errorText}>{error}</p>
-          <button
-            type="button"
-            style={styles.secondary}
-            onClick={() => {
-              if (track) {
-                void runAnalysis();
-              } else {
-                onReadSubtitles();
-              }
-            }}
-            disabled={busy || analyzing}
-          >
-            {track ? "重试解析" : "重新读取字幕"}
-          </button>
+          {job && (job.status === "queued" || job.status === "processing") && videoId ? (
+            <button
+              type="button"
+              style={styles.secondary}
+              onClick={() => {
+                setError(null);
+                void pollJob(job.id, videoId);
+              }}
+            >
+              继续等待这个任务
+            </button>
+          ) : (
+            <button
+              type="button"
+              style={styles.secondary}
+              onClick={() => {
+                if (track) {
+                  void runAnalysis();
+                } else {
+                  onReadSubtitles();
+                }
+              }}
+              disabled={busy || analyzing}
+            >
+              {track ? "重试解析" : "重新读取字幕"}
+            </button>
+          )}
         </div>
       )}
 

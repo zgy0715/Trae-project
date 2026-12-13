@@ -132,6 +132,8 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
   const [seekResult, setSeekResult] = useState<LocalSeekResult | null>(null);
   const [seekPending, setSeekPending] = useState(false);
   const [seekHistory, setSeekHistory] = useState<LocalSeekResult[]>([]);
+  const [seekNotice, setSeekNotice] = useState<{ success: boolean; text: string } | null>(null);
+  const seekNoticeTimer = useRef<number | null>(null);
   const [manualTarget, setManualTarget] = useState("");
   const [visibleCount, setVisibleCount] = useState(50);
   const [issuesExpanded, setIssuesExpanded] = useState(false);
@@ -179,6 +181,9 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
       mountedRef.current = false;
       draftController.invalidate();
       seekController.invalidate();
+      if (seekNoticeTimer.current !== null) {
+        window.clearTimeout(seekNoticeTimer.current);
+      }
     };
   }, [draftController, seekController]);
 
@@ -261,6 +266,14 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
       setSeekPending(false);
       setSeekResult(result);
       setSeekHistory((history) => [result, ...history].slice(0, 30));
+      const text = result.success
+        ? `已跳到 ${formatClock(result.actualSeconds ?? targetSeconds)}`
+        : `跳转失败${result.reason ? `：${REASON_LABELS[result.reason]}` : ""}`;
+      setSeekNotice({ success: result.success, text });
+      if (seekNoticeTimer.current !== null) {
+        window.clearTimeout(seekNoticeTimer.current);
+      }
+      seekNoticeTimer.current = window.setTimeout(() => setSeekNotice(null), 2400);
     },
     [seekController],
   );
@@ -491,6 +504,18 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
           </button>
         ))}
       </div>
+
+      {seekNotice && (
+        <div
+          role="status"
+          style={{
+            ...styles.seekToast,
+            ...(seekNotice.success ? styles.seekToastOk : styles.seekToastError),
+          }}
+        >
+          {seekNotice.text}
+        </div>
+      )}
 
       {tab === "analysis" && (
         <AnalysisPanel

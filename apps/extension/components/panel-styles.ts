@@ -344,6 +344,22 @@ export const styles: Record<string, CSSProperties> = {
     WebkitLineClamp: 2,
   },
   quoteMeta: { fontSize: "13px", color: ACCENT_INK, textAlign: "left" },
+  seekToast: {
+    position: "sticky",
+    top: "56px",
+    zIndex: 1,
+    margin: "0 14px 8px",
+    padding: "8px 10px",
+    border: "1px solid transparent",
+    borderRadius: "9px",
+    fontSize: "13px",
+  },
+  seekToastOk: { background: OK_WASH, borderColor: "rgba(15,122,85,.24)", color: OK },
+  seekToastError: {
+    background: DANGER_WASH,
+    borderColor: "rgba(192,57,43,.22)",
+    color: DANGER,
+  },
   progress: {
     height: "5px",
     borderRadius: "999px",
