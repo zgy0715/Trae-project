@@ -35,6 +35,8 @@ Desktop.ini
 
 # 本地浏览器验收临时文件（正式证据放 docs/）
 .screenshots/
+.cache/
+.trae/
 
 
 # 真实模型评估的原始 JSON：可重跑生成，仓库只提交 Markdown 报告
