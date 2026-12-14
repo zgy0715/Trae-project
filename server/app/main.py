@@ -58,6 +58,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.session_factory = session_factory
     app.state.pairing_attempts = {}
+    app.state.registration_attempts = {}
 
     app.add_middleware(
         CORSMiddleware,

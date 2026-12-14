@@ -1,5 +1,6 @@
 """账号与会话 API。"""
 
+import re
 from datetime import timezone
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -8,11 +9,15 @@ from sqlalchemy.orm import Session
 
 from ..api.deps import AuthContext, ensure_allowed_origin, get_auth_context, get_db_session, require_csrf
 from ..api.responses import envelope
+from ..core.errors import ApiError
 from ..core.security import generate_csrf_token
 from ..models import User
 from ..models.entities import utcnow
 from ..services.auth import (
+    add_audit,
     authenticate_user,
+    check_registration_rate,
+    create_user,
     create_user_session,
     revoke_extension_token,
     revoke_session,
@@ -20,10 +25,18 @@ from ..services.auth import (
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+_USERNAME_PATTERN = re.compile(r"^[\w.-]{2,32}$", re.UNICODE)
+
 
 class LoginRequest(BaseModel):
     username: str = Field(min_length=1, max_length=64)
     password: str = Field(min_length=1, max_length=256)
+
+
+class RegisterRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=256)
+    invite_code: str | None = Field(default=None, max_length=64)
 
 
 def iso_utc(value):  # type: ignore[no-untyped-def]
@@ -40,20 +53,9 @@ def user_out(user: User) -> dict:
     }
 
 
-@router.post("/login")
-def login(
-    payload: LoginRequest,
-    request: Request,
-    response: Response,
-    db: Session = Depends(get_db_session),
-) -> dict:
-    ensure_allowed_origin(request)
-    user = authenticate_user(db, payload.username, payload.password)
-    settings = request.app.state.settings
-    raw_session, _session = create_user_session(db, user, settings.session_days)
-    csrf_token = generate_csrf_token()
-    db.commit()
-
+def _set_session_cookies(
+    response: Response, settings, raw_session: str, csrf_token: str
+) -> None:  # type: ignore[no-untyped-def]
     response.set_cookie(
         settings.session_cookie_name,
         raw_session,
@@ -72,6 +74,81 @@ def login(
         secure=settings.cookie_secure,
         path="/",
     )
+
+
+@router.post("/login")
+def login(
+    payload: LoginRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db_session),
+) -> dict:
+    ensure_allowed_origin(request)
+    user = authenticate_user(db, payload.username, payload.password)
+    settings = request.app.state.settings
+    raw_session, _session = create_user_session(db, user, settings.session_days)
+    csrf_token = generate_csrf_token()
+    db.commit()
+
+    _set_session_cookies(response, settings, raw_session, csrf_token)
+    return envelope({"user": user_out(user), "csrf_token": csrf_token}, request)
+
+
+@router.get("/registration")
+def registration_info(request: Request) -> dict:
+    settings = request.app.state.settings
+    return envelope(
+        {
+            "enabled": settings.allow_registration,
+            "invite_required": bool(settings.registration_invite_code.strip()),
+        },
+        request,
+    )
+
+
+@router.post("/register", status_code=201)
+def register(
+    payload: RegisterRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db_session),
+) -> dict:
+    ensure_allowed_origin(request)
+    settings = request.app.state.settings
+    if not settings.allow_registration:
+        raise ApiError(
+            403, "REGISTRATION_DISABLED", "管理员未开放注册，请使用已有账号或联系管理员。"
+        )
+
+    check_registration_rate(
+        request.app.state.registration_attempts,
+        request.client.host if request.client else "unknown",
+        settings.registration_max_attempts,
+    )
+
+    username = payload.username.strip()
+    if not _USERNAME_PATTERN.match(username):
+        raise ApiError(
+            400,
+            "INVALID_REGISTER_INPUT",
+            "用户名需为 2–32 个字符，可用中文、字母、数字、下划线、点和短横线。",
+        )
+    if len(payload.password) < 8:
+        raise ApiError(400, "INVALID_REGISTER_INPUT", "密码至少需要 8 个字符。")
+
+    expected_invite = settings.registration_invite_code.strip()
+    if expected_invite and (payload.invite_code or "").strip() != expected_invite:
+        raise ApiError(403, "REGISTRATION_INVITE_INVALID", "邀请码不正确。")
+
+    user = create_user(db, username, payload.password)
+    add_audit(
+        db, user.id, "auth.registered", "user", user.id, {"username": user.username}
+    )
+    raw_session, _session = create_user_session(db, user, settings.session_days)
+    csrf_token = generate_csrf_token()
+    db.commit()
+
+    _set_session_cookies(response, settings, raw_session, csrf_token)
     return envelope({"user": user_out(user), "csrf_token": csrf_token}, request)
 
 

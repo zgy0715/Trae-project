@@ -8,6 +8,7 @@ import { errorMessage } from "./lib/format";
 import { clearCatalogCaches } from "./lib/use-catalog-page";
 import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
+import { RegisterPage } from "./pages/RegisterPage";
 import { routeModules } from "./route-modules";
 import { CONSOLE_HOME, navigate, routeKey, useRoute } from "./router";
 
@@ -172,6 +173,16 @@ export function App() {
   }
 
   if (!authed) {
+    if (route.name === "register") {
+      return (
+        <>
+          <Backdrop />
+          <div className="page-stack">
+            <RegisterPage next={CONSOLE_HOME} onAuthenticated={handleAuthenticated} />
+          </div>
+        </>
+      );
+    }
     const next =
       route.name === "login"
         ? CONSOLE_HOME
@@ -186,7 +197,7 @@ export function App() {
     );
   }
 
-  if (route.name === "login") {
+  if (route.name === "login" || route.name === "register") {
     return <Redirect to={CONSOLE_HOME} />;
   }
 

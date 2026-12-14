@@ -231,7 +231,7 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
           <header className="setting-head">
             <div>
               <h2 className="setting-title">账号</h2>
-              <p className="setting-hint">本地账号，不开放注册。</p>
+              <p className="setting-hint">账号数据按用户隔离。</p>
             </div>
           </header>
           <div className="setting-body is-split">

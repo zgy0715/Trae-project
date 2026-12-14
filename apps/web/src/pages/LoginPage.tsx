@@ -82,8 +82,7 @@ export function LoginPage({ next, onAuthenticated }: LoginPageProps) {
         </form>
 
         <p className="auth-foot">
-          账号由本地创建，不开放注册。首次使用请先在服务端运行{" "}
-          <code>scripts/create_user.py</code>。
+          还没有账号？<Link to="/register">注册一个</Link>。
         </p>
       </div>
     </div>

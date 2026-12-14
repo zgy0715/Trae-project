@@ -38,6 +38,26 @@ def create_user(db: Session, username: str, password: str) -> User:
     return user
 
 
+def check_registration_rate(
+    attempts: dict[str, list[datetime]],
+    client_key: str,
+    max_attempts: int,
+    window_minutes: int = 10,
+) -> None:
+    """按来源限流注册尝试，成功和失败都计数，避免公网被批量建号。"""
+    cutoff = utcnow() - timedelta(minutes=window_minutes)
+    recent = [item for item in attempts.get(client_key, []) if item >= cutoff]
+    if len(recent) >= max_attempts:
+        attempts[client_key] = recent
+        raise ApiError(
+            429,
+            "REGISTRATION_RATE_LIMITED",
+            f"注册尝试过多，请 {window_minutes} 分钟后再试。",
+        )
+    recent.append(utcnow())
+    attempts[client_key] = recent
+
+
 def authenticate_user(db: Session, username: str, password: str) -> User:
     user = db.scalar(select(User).where(User.username == username.strip()))
     if not user or not verify_password(user.password_hash, password):

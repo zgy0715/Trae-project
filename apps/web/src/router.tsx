@@ -11,6 +11,7 @@ import { routeModules, type PageModuleName } from "./route-modules";
 export type Route =
   | { name: "landing" }
   | { name: "login" }
+  | { name: "register" }
   | { name: "library" }
   | { name: "video"; id: string }
   | { name: "transcript"; id: string }
@@ -50,6 +51,9 @@ function parsePath(pathname: string): Route {
   }
   if (path === "/login") {
     return { name: "login" };
+  }
+  if (path === "/register") {
+    return { name: "register" };
   }
   if (path === "/settings") {
     return { name: "settings" };
@@ -92,6 +96,7 @@ function pageNameFor(route: Route): PageModuleName | null {
   switch (route.name) {
     case "landing":
     case "login":
+    case "register":
       return null;
     case "library":
       return "library";

@@ -180,6 +180,27 @@ export function login(username: string, password: string) {
   });
 }
 
+export interface RegistrationInfo {
+  enabled: boolean;
+  invite_required: boolean;
+}
+
+export function fetchRegistrationInfo() {
+  return request<RegistrationInfo>("/api/v1/auth/registration");
+}
+
+export function register(username: string, password: string, inviteCode?: string) {
+  videoDetailCache.clear();
+  return request<{ user: WebUser; csrf_token: string }>("/api/v1/auth/register", {
+    method: "POST",
+    body: JSON.stringify({
+      username,
+      password,
+      ...(inviteCode ? { invite_code: inviteCode } : {}),
+    }),
+  });
+}
+
 export function fetchMe() {
   return request<{ user: WebUser; auth_kind: string }>("/api/v1/auth/me");
 }
