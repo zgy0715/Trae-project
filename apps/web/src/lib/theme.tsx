@@ -1,4 +1,13 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { flushSync } from "react-dom";
 
 export type ThemeKey = "paper" | "mono" | "forest";
 
@@ -33,37 +42,70 @@ function readTheme(): ThemeKey {
   return "paper";
 }
 
+/** 只改根节点令牌，具体颜色由 CSS 变量派生，避免逐节点写内联样式。 */
+function applyTheme(root: HTMLElement, theme: ThemeKey): void {
+  root.dataset.theme = theme;
+  try {
+    localStorage.setItem(STORAGE_KEY, theme);
+  } catch {
+    // 只影响记忆，不影响当前会话。
+  }
+  // localStorage 可能被禁用或清理；Cookie 作为同源兜底，保证刷新不回退。
+  document.cookie = `knowflow_theme=${theme}; path=/; max-age=31536000; samesite=lax`;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  meta?.setAttribute(
+    "content",
+    theme === "forest" ? "#07130e" : theme === "mono" ? "#ffffff" : "#f7f3eb",
+  );
+}
+
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (callback: () => void) => unknown;
+};
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeKey>(readTheme);
 
   useEffect(() => {
-    const root = document.documentElement;
-    root.dataset.theme = theme;
-    try {
-      localStorage.setItem(STORAGE_KEY, theme);
-    } catch {
-      // 只影响记忆，不影响当前会话。
-    }
-    const meta = document.querySelector('meta[name="theme-color"]');
-    meta?.setAttribute(
-      "content",
-      theme === "forest" ? "#07130e" : theme === "mono" ? "#ffffff" : "#f7f3eb",
-    );
+    applyTheme(document.documentElement, theme);
   }, [theme]);
 
-  const setTheme = (next: ThemeKey) => {
-    if (next === theme) {
-      return;
-    }
-    const root = document.documentElement;
-    root.classList.add("theme-transitioning");
-    setThemeState(next);
-    window.setTimeout(() => root.classList.remove("theme-transitioning"), 280);
-  };
-
-  return (
-    <ThemeContext.Provider value={{ theme, setTheme }}>{children}</ThemeContext.Provider>
+  const setTheme = useCallback(
+    (next: ThemeKey) => {
+      if (next === theme) {
+        return;
+      }
+      const commit = () => {
+        const root = document.documentElement;
+        // 切换期间压掉各组件自己的颜色过渡，只保留 View Transition 的整页交叉淡入，
+        // 否则一次切换会同时启动数百条 CSS transition，主线程被样式重算拖住。
+        root.classList.add("theme-switching");
+        try {
+          // View Transition 回调要求同步完成 DOM 变更，否则截取的还是旧画面。
+          flushSync(() => {
+            applyTheme(root, next);
+            setThemeState(next);
+          });
+        } finally {
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => root.classList.remove("theme-switching"));
+          });
+        }
+      };
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const viewTransition = (document as ViewTransitionDocument).startViewTransition;
+      if (!reduce && typeof viewTransition === "function") {
+        viewTransition.call(document, commit);
+        return;
+      }
+      commit();
+    },
+    [theme],
   );
+
+  const value = useMemo(() => ({ theme, setTheme }), [theme, setTheme]);
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme(): ThemeApi {

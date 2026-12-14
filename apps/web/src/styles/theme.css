@@ -1,38 +1,5 @@
-/* 三套设计语言：纸白 / 极简 / 森林。组件只消费 tokens，主题只改 tokens。 */
-
-:root[data-theme="paper"] {
-  --bg: #f7f3eb;
-  --bg-2: #efe8dc;
-  --surface: #fffdf8;
-  --surface-2: #f3ede2;
-  --surface-3: #e8dfd0;
-  --overlay: rgba(36, 28, 20, 0.42);
-
-  --ink: #241f1a;
-  --ink-2: #544b41;
-  --muted: #7d7164;
-  --faint: #746858;
-
-  --line: rgba(60, 45, 30, 0.1);
-  --line-2: rgba(60, 45, 30, 0.16);
-  --line-3: rgba(60, 45, 30, 0.26);
-
-  --accent: #c45a3d;
-  --accent-ink: #9e3f27;
-  --accent-wash: rgba(196, 90, 61, 0.1);
-  --accent-line: rgba(196, 90, 61, 0.3);
-
-  --ok: #3f7d5b;
-  --ok-wash: rgba(63, 125, 91, 0.1);
-  --warn: #9a6206;
-  --warn-wash: rgba(154, 98, 6, 0.1);
-  --info: #6b5aa8;
-  --info-wash: rgba(107, 90, 168, 0.1);
-  --danger: #b44335;
-  --danger-wash: rgba(180, 67, 53, 0.09);
-
-  color-scheme: light;
-}
+/* 三套设计语言：纸白 / 极简 / 森林。组件只消费 tokens，主题只改 tokens。
+   纸白是默认主题，颜色值写在 tokens.css 的 :root，这里只声明其余两套。 */
 
 :root[data-theme="mono"] {
   --bg: #ffffff;
@@ -142,6 +109,7 @@
 }
 
 :root[data-theme="forest"] .timeline-seg.is-active,
+:root[data-theme="forest"] .stage-seg.is-active,
 :root[data-theme="forest"] .qa-cite-index:hover {
   color: #04120c;
 }
