@@ -119,6 +119,22 @@
   color: var(--ink-2);
 }
 
+/* 深色主题下 --ink 是浅色，白字压浅底会看不见。 */
+:root[data-theme="forest"] .chat-mark {
+  color: var(--bg);
+}
+
+/* 卡片操作按钮原先固定白底 + 浅色图标，森林主题下同样会看不见。 */
+:root[data-theme="forest"] .bento-menu-btn {
+  background: rgba(14, 32, 24, 0.72);
+  color: var(--ink-2);
+}
+
+:root[data-theme="forest"] .bento-menu-btn:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
 :root[data-theme="forest"] .app-shell::before {
   background:
     radial-gradient(34% 38% at 12% 20%, rgba(52, 211, 153, 0.08), transparent 70%),
