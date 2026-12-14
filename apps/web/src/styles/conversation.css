@@ -178,6 +178,7 @@
 
 .chat-main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 0.9rem;
   height: calc(100dvh - var(--topbar-h) - 6.5rem);
@@ -354,6 +355,7 @@
 
 .chat-composer {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.45rem;
   padding: 0.7rem 0.8rem;
   border: 1px solid var(--line-2);
@@ -389,6 +391,7 @@
   display: flex;
   align-items: center;
   gap: 0.6rem;
+  min-width: 0;
 }
 
 .chat-composer-bar .inline-note {
