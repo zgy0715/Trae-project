@@ -71,6 +71,16 @@
 - 本轮只做代码复核与自动化，不替代真实 B 站、真机、真实模型与用户反馈；这些项继续标「未执行」。
 - 固定交付包由 `package_delivery.py` 在本轮提交上生成，`manifest.json` 记录三个 ZIP 的 SHA-256，`acceptance` 字段保持 pending。
 
+## 2026-12-14 按账号模型配置（OpenAI 兼容 / Ollama）
+
+- 新增 `user_llm_configs`（迁移 `0014_user_llm_config`）：按 `owner_id` 隔离，保存 provider、base URL、model、是否发送 `response_format`、Key 密文与尾号。
+- Key 使用 Fernet 加密；密钥优先取 `MODEL_KEY_SECRET`，未设置时在 `data/.model_key` 生成；接口只返回是否已设置和尾号，不返回密文或明文。
+- Worker 按 `job.owner_id` 解析配置，问答按当前登录账号解析；没有个人配置时回退服务端 `.env` 默认。
+- 预设 DeepSeek / OpenAI / 通义千问 / 月之暗面 / 硅基流动 / OpenRouter / Ollama / 自定义 OpenAI 兼容地址；Ollama 与自建服务允许不填 Key。
+- 换厂商或接口地址不会复用上一个目标的 Key；URL 只允许 http/https，拒绝 userinfo、查询串与云元数据地址；测试连接用一次最小请求，失败保留错误码。
+- 验证：后端 271 passed（新增 19 项）；`pnpm test` Web 40 + 扩展 140；typecheck/build 通过；`smoke_local.py` 迁移与 12 项检查 exit 0；演示库已备份并升级到 `0014`，`integrity_check=ok`。
+- 未执行：真实第三方厂商与 Ollama 的端到端调用、真实模型质量、设置页真实浏览器交互；这些不写成通过。
+
 ## 完成与测试记录（R1～R8）
 
 完整自动化命令沿用 [正式验收标准](../02_验收标准.md#3-自动化基线)。修复先跑有意义的回归；小任务完成后提交；跨层里程碑再跑完整后端、扩展、类型检查和生产构建。需要补 Web 测试时先复用现有能力；新增依赖须另行批准。
