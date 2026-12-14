@@ -9,17 +9,17 @@
 
 | 项 | 填写 |
 | --- | --- |
-| 候选 commit / tag | |
-| 构建时间 | |
-| 测试日期 | |
-| 测试人 | |
-| 操作系统 | |
-| 浏览器 / 版本 | |
-| 扩展版本 / 扩展 ID | |
-| API 地址 / Web 地址 | |
-| 模型配置（provider / model） | |
-| 测试账号 | demo / demo-pass-12345 |
-| 是否备份演示库 | 是 / 否 |
+| 候选 commit / tag | `936c621`（docs: 增加全量验收清单），未 push |
+| 构建时间 | 2026-12-12 18:12（web `pnpm build` 成功） |
+| 测试日期 | 2026-12-12 |
+| 测试人 | Trae（开发侧执行，非独立验收方） |
+| 操作系统 | Windows 11 |
+| 浏览器 / 版本 | Edge 158.0.4370.61；自动化用 headless Edge 同版本；Chrome 未执行 |
+| 扩展版本 / 扩展 ID | Edge 中已加载 KnowFlow 面板（观察到侧边栏窗口）；扩展 ID 未在本次记录 |
+| API 地址 / Web 地址 | http://127.0.0.1:8000/api/v1 ；http://127.0.0.1:5173 |
+| 模型配置（provider / model） | deepseek / deepseek-chat（`LLM_PROVIDER=deepseek`） |
+| 测试账号 | demo / demo-pass-12345；另有 qa_b、qa_c、qa_d、qa_onb_* 与 qa_b 隔离账号 |
+| 是否备份演示库 | 是（`data/demo/knowflow.db.bak-20261212`，SQLite 在线备份，1482752 字节） |
 
 ### 0.1 环境准备
 
@@ -313,3 +313,8 @@ uv run --project server python server/scripts/create_user.py --username qa
 - 扩展只承诺 Edge / Chrome（Chromium MV3）；Firefox/Safari 未支持。
 - 产品介绍页演示卡是**交互示意**，不冒充真实后端数据。
 - 插件面板不提供评论、语音输入、点赞反馈；不要按这些判失败。
+
+## 20. 2026-12-12 执行记录（候选 `936c621`）
+
+94 项执行结果、缺陷、阻塞项与交接回执已移至
+[执行记录](acceptance-run-2026-12-12.md)。

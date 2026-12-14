@@ -96,3 +96,48 @@ pnpm test                                     126 passed
 pnpm typecheck                                通过
 pnpm build                                    通过
 ```
+
+## 全量复测（18:37 起，固定版本 c09f33a）
+
+> 按「所有项目重新测试、旧通过记录不继承」执行。详细报告与原始日志在
+> `data/retest-20261211/`（测试数据目录，不入仓）：`report.md`、`pytest.xml`、
+> `qa-full.md`、`api-security.md`。
+
+版本与包：HEAD `c09f33a`；三个 ZIP 的 SHA-256 与 `manifest.json` 一致；跟踪文件无改动。
+
+自动化（本版本）：
+
+```text
+uv run --project server pytest server/tests   首轮 227 passed；约 40 分钟后重跑 1 failed
+                                              （worker 进程用例，S3；同机真实 Worker 2s 领取任务，正常）
+pnpm test                                     Web 36 + 扩展 132 = 168 passed
+pnpm typecheck / pnpm build                   0 error / 成功
+smoke_local.py                                exit 0，12 项检查全过
+qa_eval_real（30 题）                          带引用 18/20；拒答 #14/#15；资料外 10/10 拒答；
+                                              越界引用 0；调用异常 0
+```
+
+隔离与安全：test_b 访问 test_a 的 video/kb/thread/card/export/graph 全部 404 且无内容泄漏；
+未登录 401；缺 CSRF 403；同 idempotency key 只落一个任务。55 项检查 0 失败。
+
+真实视口（Edge/Chrome 158 headless + CDP，1440/1024/390/360 × 六页）：
+24 个组合全部 `scrollWidth ≤ innerWidth`，页面 `h1` 均为对应页标题；
+200% 缩放六页无横向溢出；`prefers-reduced-motion` 下进场与看板动画均为 `none`。
+
+功能：顶栏搜索「拥塞」→ 8 命中 → 深链字幕页自动定位高亮；对话双栏 + E 编号证据栏；
+108 视频 5 页分页无重复；`/jobs` 无证据栏。
+
+真实 Edge 扩展：面板识别 `BV1YE411D7nH?p=2`（P2）通过；章节/卡片回跳 **阻塞**——
+面板在 shadow DOM 中，UIA 与合成点击无法命中，回跳 0/20 记为阻塞，不是失败。
+
+备份恢复：SQLite 在线备份 `integrity_check=ok`；恢复库独立启动、登录与 3 视频/3 知识库一致；
+未做逐表行列 diff。
+
+本轮缺陷：S2 一条（重复导入同一 BV/分 P 会用新标题覆盖已有标题，LIB-03）、S3 三条
+（QA #20 引用编号缺号；DELETE 知识库 200 与其它 204 不一致；worker 进程用例重跑不可重复，测试基础设施）。
+初测的弹窗焦点环、搜索框 Tab 两条经 CDP 真实按键复核为测试方法误差，已撤销。无 S0/S1。
+
+未测：真实手机、3～5 位用户试用、Chrome 扩展、5 单 P/3 分 P/字幕降级全矩阵、慢网/断网、
+30 题逐句人工核对、跨库审核 UI 全流程。
+
+结论：**不可放行**（未满足放行条件 1、6、7）；修复两条 S2 并补齐真实设备项后复测。

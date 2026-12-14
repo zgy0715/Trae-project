@@ -82,3 +82,44 @@ FIX-01~07：通过 __ / 7
 - 可能原因：同一 demo 库上曾同时存在多个 API/Worker 进程，加异常关机导致 WAL 未收口。
 - 防复发：同一 demo 库只允许一个 API + 一个 Worker；备份前先停服务；
   不直接复制运行中的主库，使用 SQLite backup API；异常退出后先 `integrity_check` 再启动。
+
+## 2026-12-14 收口复测（开发侧）
+
+执行人：Claude Code（开发侧自动化与代码复核，不替代独立验收）。
+
+### 自动化（本次真实命令）
+
+```text
+uv run --project server pytest -q                 252 tests collected，全通过，exit 0
+                                                  （仅 1 条已有 Starlette/httpx 弃用 warning）
+pnpm test                                         Web 40 passed；扩展 140 passed；exit 0
+pnpm typecheck                                    contracts / web / extension 全部 Done
+pnpm build                                        Web 与 MV3 扩展构建成功
+uv run --project server python server/scripts/smoke_local.py
+                                                  exit 0；migrations/login/pair/import/upload/
+                                                  worker/card rebuild/qa/export/revoke/backup 12 项通过
+```
+
+### 已知缺陷复核（代码级，本轮未跑真实浏览器）
+
+| 编号 | 复核方式 | 结果 |
+| --- | --- | --- |
+| DEF-07（S2） | `HomePage.tsx` 以「存在未撤销令牌」判定已连接，过滤 `revoked_at` | 已修（`2548bb5`），本轮代码复核；真实撤销流程未重跑 |
+| DEF-08（S3） | 森林主题的媒体状态徽标、章节 chip、登录卡、Hero 按钮与 Logo 已换主题 token | 已修；本轮补聊天标记与卡片菜单按钮两处浅底白字（`4295fb0`） |
+| DEF-09（S3） | `ViewMenu` 仅在 `contextProvided` 时显示上下文栏 | 按 2026-12-12「书面接受」处理，不显示空栏 |
+| DEF-10（S3） | 视频 Markdown 导出含字幕来源、文件名、段数、pipeline | 已修（`2548bb5`） |
+| DEF-11（S3） | 知识库详情提供「编辑名称」，PATCH 持久化 | 已修（`2548bb5`） |
+| DEF-12（S3） | 新会话正文与 chip 统一从 [1] 连续编号；旧会话不重写 | 已修（`62753ef`）；旧会话按书面接受保留 |
+
+### 仍未执行（不得写成通过）
+
+- 真实 B 站页面、真实播放器 20 次 seek、真实扩展面板；真实手机与屏幕阅读器。
+- 真实模型新问答（账户余额不足，HTTP 402）；3～5 位真实用户试用。
+- 因此本轮结论是「本地自动化与隔离冒烟通过、已知缺陷已修或书面接受」，
+  不等于真实环境验收全部通过。
+
+### 交付
+
+固定提交由本轮收尾提交确定；`package_delivery.py` 在该提交上重新构建并生成
+`data/releases/<commit前12位>/manifest.json`（源码/Web/MV3 三个 ZIP 与 SHA-256）。
+manifest 的 `acceptance` 字段继续标记真实浏览器、真机与用户反馈为 pending。
