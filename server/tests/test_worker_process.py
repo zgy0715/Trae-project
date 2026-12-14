@@ -82,7 +82,9 @@ def test_real_worker_process_recovers_after_forced_termination(
     first_log = ""
     second_log = ""
     try:
-        deadline = time.monotonic() + 15
+        # 真实子进程要重新导入应用并连接 SQLite；Windows 高负载下 15 秒会误判，
+        # 放宽到 60 秒，只验证“能抢占并恢复”，不把启动耗时当断言。
+        deadline = time.monotonic() + 60
         marker = tmp_path / "claimed.txt"
         while not marker.exists() and time.monotonic() < deadline:
             if first.poll() is not None:
@@ -102,7 +104,7 @@ def test_real_worker_process_recovers_after_forced_termination(
             stderr=subprocess.STDOUT,
             text=True,
         )
-        deadline = time.monotonic() + 20
+        deadline = time.monotonic() + 60
         job = job_data(client, job_id)
         while job["status"] != "succeeded" and time.monotonic() < deadline:
             if second.poll() is not None:
