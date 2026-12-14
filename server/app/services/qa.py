@@ -22,6 +22,7 @@ from .qa_model import (
     REFUSED_ANSWER, QA_MAX_QUESTION, QA_MAX_TOKENS, QA_TEMPERATURE, QA_PROMPT_VERSION,
     LLM_PASSTHROUGH_MESSAGES, QA_GENERATION_FAILED_MESSAGE, build_qa_client,
 )
+from .user_llm import LlmConfigError, resolve_llm_config
 
 def _scope_videos(
     db: Session, owner_id: str, scope_type: str, ids: list[str]
@@ -251,7 +252,11 @@ def run_qa(
         refused = True
         answer_text = _refusal_answer(topics)
     else:
-        qa_client = build_qa_client(settings, client)
+        try:
+            model_config = resolve_llm_config(db, settings, owner_id)
+        except LlmConfigError as exc:
+            raise ApiError(503, exc.code, exc.detail) from exc
+        qa_client = build_qa_client(settings, client, config=model_config)
         try:
             generated = qa_client.answer(
                 question=clean_question, pack=pack, topics=topics, history=history

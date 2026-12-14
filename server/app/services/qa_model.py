@@ -10,7 +10,13 @@ from typing import Any, Protocol
 
 from ..core.config import Settings
 from ..core.errors import ApiError
-from .llm import DeepSeekClient, LlmError
+from .llm import (
+    KEY_OPTIONAL_PROVIDERS,
+    DeepSeekClient,
+    LlmConfig,
+    LlmError,
+    server_llm_config,
+)
 from .qa_retrieval import EvidenceItem
 
 REFUSED_ANSWER = "已检索到的资料不足以回答这个问题"
@@ -26,8 +32,9 @@ LLM_PASSTHROUGH_MESSAGES: dict[str, str] = {
     "LLM_UNREACHABLE": "无法连接模型服务，请稍后重试。",
     "LLM_RATE_LIMITED": "模型服务限流，请稍后再试。",
     "LLM_UNAVAILABLE": "模型服务暂时不可用，请稍后重试。",
-    "LLM_AUTH_FAILED": "服务端模型密钥无效，请联系管理员。",
-    "LLM_INSUFFICIENT_BALANCE": "模型账户余额不足，请联系管理员充值。",
+    "LLM_AUTH_FAILED": "模型密钥无效或没有权限，请到「设置 → 模型」检查。",
+    "LLM_INSUFFICIENT_BALANCE": "模型账户余额不足，请到「设置 → 模型」充值或更换密钥/厂商。",
+    "LLM_CONFIG_INVALID": "模型配置无法读取，请到「设置 → 模型」重新保存。",
     "LLM_REQUEST_REJECTED": "模型服务拒绝了本次请求，请联系管理员检查模型配置。",
 }
 QA_GENERATION_FAILED_MESSAGE = "模型暂时无法生成回答，请稍后重试。"
@@ -149,10 +156,11 @@ class QaLlmError(LlmError):
 
 
 class DeepSeekQaClient:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, config: LlmConfig | None = None) -> None:
         self.settings = settings
-        self.model = settings.llm_model
-        self.client = DeepSeekClient(settings)
+        self.config = config or server_llm_config(settings)
+        self.model = self.config.model
+        self.client = DeepSeekClient(settings, config=self.config)
 
     def answer(
         self,
@@ -278,17 +286,24 @@ class DeepSeekQaClient:
         }
 
 
-def build_qa_client(settings: Settings, override: QaClient | None = None) -> QaClient:
+def build_qa_client(
+    settings: Settings,
+    override: QaClient | None = None,
+    *,
+    config: LlmConfig | None = None,
+) -> QaClient:
     if override is not None:
         return override
     if settings.llm_provider.strip().lower() == "fake":
         return FakeQaClient()
-    if not settings.llm_configured:
+    resolved = config or server_llm_config(settings)
+    if not resolved.api_key and resolved.provider not in KEY_OPTIONAL_PROVIDERS:
         raise ApiError(
             503,
             "LLM_NOT_CONFIGURED",
-            "未配置模型密钥，请在 server/.env 设置 DEEPSEEK_API_KEY",
+            "未配置模型密钥，请到 Web「设置 → 模型」填写，"
+            "或在 server/.env 设置 DEEPSEEK_API_KEY",
         )
-    return DeepSeekQaClient(settings)
+    return DeepSeekQaClient(settings, config=resolved)
 
 

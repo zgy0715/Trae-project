@@ -43,6 +43,7 @@ from .evidence import (
 )
 from .llm import LlmClient, LlmError, build_llm_client
 from .personal_cards import visible_cards
+from .user_llm import resolve_llm_config
 from .worker_health import queue_diagnosis
 
 logger = logging.getLogger("knowflow.analysis")
@@ -323,6 +324,7 @@ def _publish(
     job: AnalysisJob,
     clean: dict[str, Any],
     warnings: list[str],
+    model: str,
 ) -> str:
     # 重跑同一 job 时先删旧结果（级联卡片与证据）；其他已发布版本不动。
     for existing in db.scalars(
@@ -348,7 +350,7 @@ def _publish(
         subtitle_track_id=job.subtitle_track_id,
         job_id=job.id,
         pipeline_version=job.pipeline_version,
-        model=model_name(settings),
+        model=model,
         summary_json=json.dumps(summary, ensure_ascii=False),
         status="published",
         warnings_json=json.dumps(warnings, ensure_ascii=False),
@@ -426,10 +428,13 @@ def _run(
             "首版仅支持 5 万字以内字幕，请拆分视频或使用较短分 P。",
         )
 
+    model_config = resolve_llm_config(db, settings, job.owner_id)
     client = llm or build_llm_client(
-        settings, segment_ids=[segment.id for segment in segments]
+        settings,
+        segment_ids=[segment.id for segment in segments],
+        config=model_config,
     )
-    model = model_name(settings)
+    model = model_config.model
 
     _set_stage(db, job, "quick", 0.35)
     quick = _chat_json(db, job, client, "quick", segments, model)
@@ -445,7 +450,7 @@ def _run(
         cards=cards,
         allowed=segments,
     )
-    return _publish(db, settings, job, clean, warnings)
+    return _publish(db, settings, job, clean, warnings, model)
 
 
 def _fail(db: Session, job_id: str, code: str, message: str) -> None:

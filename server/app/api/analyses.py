@@ -24,6 +24,11 @@ from ..services.analysis_submission import (
     validate_reused_job,
 )
 from ..services.auth import add_audit
+from ..services.user_llm import (
+    LlmConfigError,
+    config_is_ready,
+    resolve_llm_config,
+)
 from .videos import get_owned_video
 
 router = APIRouter(tags=["analyses"])
@@ -39,8 +44,20 @@ class AnalysisCreate(BaseModel):
     client_page_key: str | None = Field(default=None, max_length=120)
 
 
-def _llm_ready(settings) -> bool:  # type: ignore[no-untyped-def]
-    return settings.llm_provider.strip().lower() == "fake" or settings.llm_configured
+def _llm_readiness(db: Session, settings, owner_id: str) -> tuple[bool, str, str]:  # type: ignore[no-untyped-def]
+    if settings.llm_provider.strip().lower() == "fake":
+        return True, "", ""
+    try:
+        config = resolve_llm_config(db, settings, owner_id)
+    except LlmConfigError as exc:
+        return False, exc.code, exc.detail
+    if config_is_ready(config):
+        return True, "", ""
+    return (
+        False,
+        "LLM_NOT_CONFIGURED",
+        "未配置模型密钥，请到 Web「设置 → 模型」填写，或在 server/.env 设置 DEEPSEEK_API_KEY",
+    )
 
 
 def _creation_payload(db: Session, job: AnalysisJob) -> dict:
@@ -134,10 +151,11 @@ def create_analysis(
         idempotency_key=payload.idempotency_key,
         pipeline_version=PIPELINE_VERSION,
     )
-    if not _llm_ready(settings):
+    ready, error_code, error_message = _llm_readiness(db, settings, context.user.id)
+    if not ready:
         job.status = "failed"
-        job.error_code = "LLM_NOT_CONFIGURED"
-        job.error_message = "未配置模型密钥，请在 server/.env 设置 DEEPSEEK_API_KEY"
+        job.error_code = error_code
+        job.error_message = error_message
         job.finished_at = utcnow()
 
     db.add(job)

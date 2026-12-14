@@ -1,4 +1,4 @@
-"""LLM 通道：DeepSeek OpenAI 兼容接口与测试 fake。"""
+"""LLM 通道：OpenAI 兼容接口（DeepSeek/通义/Ollama 等）与测试 fake。"""
 
 from __future__ import annotations
 
@@ -10,6 +10,34 @@ from typing import Protocol
 import httpx
 
 from ..core.config import Settings
+
+# 这些来源允许不带 API Key：本地 Ollama / LM Studio 和自建兼容服务。
+KEY_OPTIONAL_PROVIDERS = frozenset({"ollama", "custom"})
+
+
+@dataclass(frozen=True)
+class LlmConfig:
+    """一次模型调用的实际配置；source 区分服务端默认与账号自定义。"""
+
+    provider: str
+    base_url: str
+    model: str
+    api_key: str | None
+    json_mode: bool
+    source: str = "server"
+
+
+def server_llm_config(settings: Settings) -> LlmConfig:
+    provider = settings.llm_provider.strip().lower() or "deepseek"
+    if provider == "fake":
+        return LlmConfig("fake", "", "fake", None, False)
+    return LlmConfig(
+        provider=provider,
+        base_url=settings.llm_base_url.rstrip("/"),
+        model=settings.llm_model,
+        api_key=settings.deepseek_api_key.strip() or None,
+        json_mode=True,
+    )
 
 
 class LlmError(Exception):
@@ -84,17 +112,28 @@ class LlmClient(Protocol):
     ) -> ChatResult: ...
 
 
-class DeepSeekClient:
+class OpenAICompatibleClient:
+    """OpenAI 兼容的 /chat/completions 客户端。
+
+    默认使用服务端 Settings；传入 config 时按账号配置调用。
+    """
+
     def __init__(
         self,
         settings: Settings,
         *,
         transport: httpx.BaseTransport | None = None,
+        config: LlmConfig | None = None,
     ) -> None:
         self.settings = settings
-        self.model = settings.llm_model
+        self.config = config or server_llm_config(settings)
+        self.model = self.config.model
         # 测试注入 httpx.MockTransport；生产为 None，走默认网络。
         self.transport = transport
+
+    @property
+    def provider(self) -> str:
+        return self.config.provider
 
     def chat_json(
         self,
@@ -105,28 +144,29 @@ class DeepSeekClient:
         max_tokens: int,
         temperature: float,
     ) -> ChatResult:
-        if not self.settings.llm_configured:
+        if not self.config.api_key and self.provider not in KEY_OPTIONAL_PROVIDERS:
             raise LlmError(
                 "LLM_NOT_CONFIGURED",
-                "未配置模型密钥，请在 server/.env 设置 DEEPSEEK_API_KEY",
+                "未配置模型密钥，请到 Web「设置 → 模型」填写，"
+                "或在 server/.env 设置 DEEPSEEK_API_KEY",
             )
 
-        url = f"{self.settings.llm_base_url.rstrip('/')}/chat/completions"
+        url = f"{self.config.base_url.rstrip('/')}/chat/completions"
         payload = {
-            "model": self.settings.llm_model,
+            "model": self.config.model,
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
             "temperature": temperature,
             "max_tokens": max_tokens,
-            "response_format": {"type": "json_object"},
             "stream": False,
         }
-        headers = {
-            "Authorization": f"Bearer {self.settings.deepseek_api_key}",
-            "Content-Type": "application/json",
-        }
+        if self.config.json_mode:
+            payload["response_format"] = {"type": "json_object"}
+        headers = {"Content-Type": "application/json"}
+        if self.config.api_key:
+            headers["Authorization"] = f"Bearer {self.config.api_key}"
 
         last_error: Exception | None = None
         for attempt in range(self.settings.llm_max_retries + 1):
@@ -245,12 +285,21 @@ def build_llm_client(
     fixtures_dir: Path | None = None,
     *,
     segment_ids: list[str] | None = None,
+    config: LlmConfig | None = None,
 ) -> LlmClient:
     if settings.llm_provider.strip().lower() == "fake":
         return FakeLlmClient(fixtures_dir, segment_ids=segment_ids)
-    if not settings.llm_configured:
+    resolved = config or server_llm_config(settings)
+    if resolved.provider == "fake":
+        return FakeLlmClient(fixtures_dir, segment_ids=segment_ids)
+    if not resolved.api_key and resolved.provider not in KEY_OPTIONAL_PROVIDERS:
         raise LlmError(
             "LLM_NOT_CONFIGURED",
-            "未配置模型密钥，请在 server/.env 设置 DEEPSEEK_API_KEY",
+            "未配置模型密钥，请到 Web「设置 → 模型」填写，"
+            "或在 server/.env 设置 DEEPSEEK_API_KEY",
         )
-    return DeepSeekClient(settings)
+    return OpenAICompatibleClient(settings, config=resolved)
+
+
+# 兼容既有测试与调用方；实现已是通用 OpenAI 兼容客户端。
+DeepSeekClient = OpenAICompatibleClient

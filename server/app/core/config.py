@@ -46,9 +46,14 @@ class Settings(BaseSettings):
     llm_model: str = "deepseek-chat"
     llm_timeout_seconds: int = 60
     llm_max_retries: int = 1
+    # 不填时在 data 目录生成 .model_key，用来加密按账号保存的 API Key。
+    model_key_secret: str = ""
 
     @property
     def llm_configured(self) -> bool:
+        provider = self.llm_provider.strip().lower()
+        if provider in {"ollama", "custom"}:
+            return True
         return bool(self.deepseek_api_key.strip())
 
     @property

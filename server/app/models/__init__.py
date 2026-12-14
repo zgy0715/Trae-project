@@ -22,6 +22,7 @@ from .entities import (
     new_uuid,
     utcnow,
 )
+from .llm import UserLlmConfig
 from .progress import VideoProgress
 from .watchlist import WatchlistItem
 from .worker import WorkerHeartbeat
@@ -45,6 +46,7 @@ __all__ = [
     "SubtitleTrack",
     "TranscriptSegment",
     "User",
+    "UserLlmConfig",
     "UserSession",
     "Video",
     "VideoProgress",

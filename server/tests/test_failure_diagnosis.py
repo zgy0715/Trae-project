@@ -190,7 +190,7 @@ def test_qa_passes_model_error_code_through(qa_workspace) -> None:
                 client=_FailingQaClient(),
             )
     assert caught.value.code == "LLM_AUTH_FAILED"
-    assert caught.value.message == "服务端模型密钥无效，请联系管理员。"
+    assert caught.value.message == "模型密钥无效或没有权限，请到「设置 → 模型」检查。"
 
 
 def test_schema_outdated_detail_ignores_unrelated_db_errors() -> None:

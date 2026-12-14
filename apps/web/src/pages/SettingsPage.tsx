@@ -17,6 +17,7 @@ import {
   type WebUser,
 } from "../api";
 import { ErrorBar, NoticeBar } from "../components/Bars";
+import { ModelSettings } from "../components/ModelSettings";
 import { SkeletonBlock } from "../components/Skeleton";
 import { errorMessage, formatDateTime } from "../lib/format";
 import { Link } from "../router";
@@ -25,6 +26,8 @@ import {
   loadHiddenCards,
   type HiddenCardRef,
 } from "../lib/hidden-cards";
+
+type SettingsSection = "account" | "model" | "status" | "pairing" | "hidden";
 
 interface SettingsPageProps {
   user: WebUser;
@@ -46,9 +49,9 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
   const [restoringId, setRestoringId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [section, setSection] = useState<"account" | "status" | "pairing" | "hidden">(() => {
+  const [section, setSection] = useState<SettingsSection>(() => {
     const requested = new URLSearchParams(window.location.search).get("section");
-    return requested === "status" || requested === "pairing" || requested === "hidden"
+    return requested === "model" || requested === "status" || requested === "pairing" || requested === "hidden"
       ? requested
       : "account";
   });
@@ -203,6 +206,7 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
           {(
             [
               ["account", "账号"],
+              ["model", "模型"],
               ["status", "服务状态"],
               ["pairing", "扩展配对"],
               ["hidden", "隐藏的卡片"],
@@ -247,6 +251,8 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
             </div>
           </div>
         </section>
+
+        <ModelSettings userId={user.id} hidden={section !== "model"} />
 
         <section className="setting-card" hidden={section !== "status"}>
           <header className="setting-head">

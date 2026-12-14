@@ -164,7 +164,7 @@ async function request<T>(
   return body?.data;
 }
 
-async function requestData<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function requestData<T>(path: string, options: RequestInit = {}): Promise<T> {
   const data = await request<T>(path, options);
   if (data === undefined) {
     throw new ApiRequestError("EMPTY_RESPONSE", "服务端返回了空响应。", 200);
