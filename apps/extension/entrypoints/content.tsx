@@ -9,7 +9,10 @@ import { KnowFlowPanel } from "../components/KnowFlowPanel";
  * 本阶段不访问网络、不提交分析、不读取字幕。
  */
 export default defineContentScript({
-  matches: ["https://www.bilibili.com/video/*"],
+  matches: [
+    "https://www.bilibili.com/video/*",
+    "https://www.bilibili.com/zh-Hans/video/*",
+  ],
   runAt: "document_idle",
   main(ctx) {
     const host = document.createElement("div");

@@ -90,7 +90,10 @@ interface BilibiliFavorites {
 }
 
 export default defineContentScript({
-  matches: ["https://www.bilibili.com/video/*"],
+  matches: [
+    "https://www.bilibili.com/video/*",
+    "https://www.bilibili.com/zh-Hans/video/*",
+  ],
   world: "MAIN",
   runAt: "document_idle",
   main() {

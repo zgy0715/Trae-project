@@ -39,8 +39,8 @@ class Settings(BaseSettings):
     pairing_code_ttl_minutes: int = 5
     pairing_max_attempts: int = 5
     max_transcript_segments: int = 20_000
-    # 自助注册：默认开放；设为 false 关闭，设置邀请码后必须填写正确邀请码。
-    allow_registration: bool = True
+    # 自助注册：默认关闭，公网部署需显式开启；设置邀请码后必须填写正确邀请码。
+    allow_registration: bool = False
     registration_invite_code: str = ""
     registration_max_attempts: int = 10
 

@@ -20,6 +20,7 @@ def app(tmp_path):
         extension_origins=EXTENSION_ORIGIN,
         llm_provider="fake",
         deepseek_api_key="",
+        allow_registration=True,
     )
     application = create_app(settings)
     Base.metadata.create_all(application.state.engine)

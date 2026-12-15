@@ -8,6 +8,9 @@ export default defineConfig({
     version: "0.1.0",
     // ADR-013：仅新增 storage 保存配对令牌与 API 地址；不新增 tabs/scripting/cookies/all_urls。
     permissions: ["storage"],
-    host_permissions: ["https://www.bilibili.com/video/*"],
+    host_permissions: [
+      "https://www.bilibili.com/video/*",
+      "https://www.bilibili.com/zh-Hans/video/*",
+    ],
   },
 });

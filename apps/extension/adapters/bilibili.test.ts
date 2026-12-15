@@ -36,6 +36,17 @@ describe("B 站 URL 与 video_key 识别", () => {
     expect(result.context.title).toBe("计算机网络 第2讲");
   });
 
+  it("识别带语言前缀的 /zh-Hans/video/ 链接", () => {
+    const href = "https://www.bilibili.com/zh-Hans/video/BV1GJ411x7h7?p=2";
+    const result = readBilibiliIdentity(observation({ href }));
+
+    expect(result.status).toBe("ready");
+    if (result.status !== "ready") return;
+    expect(result.context.platformVideoId).toBe("BV1GJ411x7h7");
+    expect(result.context.partNumber).toBe(2);
+    expect(result.context.originalUrl).toBe(href);
+  });
+
   it("识别 ?p=2 分 P 并生成不同 video_key", () => {
     const result = readBilibiliIdentity(observation({ href: `${VIDEO_URL}?p=2` }));
 

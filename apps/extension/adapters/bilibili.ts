@@ -16,7 +16,7 @@ import type {
 
 const BILIBILI_HOSTS = new Set(["www.bilibili.com", "bilibili.com"]);
 const BV_PATTERN = /^BV[0-9A-Za-z]{10}$/;
-const VIDEO_PATH_PATTERN = /^\/video\/([^/]+)\/?$/;
+const VIDEO_PATH_PATTERN = /^\/(?:[A-Za-z]{2,3}(?:-[A-Za-z]{2,4})?\/)?video\/([^/]+)\/?$/;
 const PART_PATTERN = /^\d+$/;
 
 const GENERIC_TITLES = new Set([
@@ -107,7 +107,7 @@ export function readBilibiliIdentity(observation: PageObservation): IdentityReso
   if (!pathMatch) {
     return unsupported(
       "not_video_page",
-      "当前页面不是普通 B 站视频页；首版只支持 /video/BV... 页面。",
+      "当前页面不是普通 B 站视频页；首版只支持 /video/BV... 页面（含 /zh-Hans/ 前缀）。",
     );
   }
 

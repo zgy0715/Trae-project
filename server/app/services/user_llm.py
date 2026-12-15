@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import ipaddress
 import os
+import socket
 import time
 from dataclasses import dataclass
 from urllib.parse import urlsplit
@@ -127,7 +129,43 @@ def normalize_provider(value: str) -> str:
     return key
 
 
-def normalize_base_url(value: str) -> str:
+def _blocked_address(raw: str, *, allow_loopback: bool) -> bool:
+    try:
+        address = ipaddress.ip_address(raw)
+    except ValueError:
+        return True
+    if address.version == 6 and address.ipv4_mapped is not None:
+        address = address.ipv4_mapped
+    if allow_loopback and address.is_loopback:
+        return False
+    return (
+        address.is_private
+        or address.is_loopback
+        or address.is_link_local
+        or address.is_reserved
+        or address.is_multicast
+        or address.is_unspecified
+    )
+
+
+def _targets_blocked_address(host: str, provider: str) -> bool:
+    """自定义/自建地址必须落在公网；Ollama 只额外允许回环地址。
+
+    域名在保存和每次实际请求前都会解析一次，避免把内网地址或元数据服务
+    当成普通 OpenAI 兼容接口。
+    """
+    allow_loopback = provider == "ollama"
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except OSError:
+        # 解析不了的目标交给请求阶段报错，不在保存时误伤尚未上线的域名。
+        return False
+    return any(
+        _blocked_address(info[4][0], allow_loopback=allow_loopback) for info in infos
+    )
+
+
+def normalize_base_url(value: str, provider: str = "custom") -> str:
     text = (value or "").strip()
     if not text:
         raise LlmConfigError("LLM_BASE_URL_REQUIRED", "请填写模型接口地址。")
@@ -142,11 +180,15 @@ def normalize_base_url(value: str) -> str:
         raise LlmConfigError("LLM_BASE_URL_INVALID", "模型接口地址不能带用户名或密码。")
     if parts.query or parts.fragment:
         raise LlmConfigError("LLM_BASE_URL_INVALID", "模型接口地址不要带查询串或锚点。")
-    host = (parts.hostname or "").strip().lower()
+    host = (parts.hostname or "").strip().lower().rstrip(".")
     if not host:
         raise LlmConfigError("LLM_BASE_URL_INVALID", "模型接口地址缺少主机名。")
     if host in _BLOCKED_HOSTS:
         raise LlmConfigError("LLM_BASE_URL_INVALID", "不允许使用云元数据地址。")
+    if _targets_blocked_address(host, provider):
+        raise LlmConfigError(
+            "LLM_BASE_URL_INVALID", "模型接口地址指向内网或保留地址，已拒绝。"
+        )
     return text.rstrip("/")
 
 
@@ -234,7 +276,7 @@ def resolve_llm_config(
     )
     return LlmConfig(
         provider=row.provider,
-        base_url=row.base_url,
+        base_url=normalize_base_url(row.base_url, row.provider),
         model=row.model,
         api_key=api_key,
         json_mode=bool(row.json_mode),
@@ -254,7 +296,7 @@ def save_user_llm_config(
     json_mode: bool,
 ) -> UserLlmConfig:
     provider_key = normalize_provider(provider)
-    clean_base = normalize_base_url(base_url)
+    clean_base = normalize_base_url(base_url, provider_key)
     clean_model = normalize_model(model)
     row = db.get(UserLlmConfig, owner_id)
     target_changed = row is not None and (
@@ -316,7 +358,8 @@ def probe_llm_config(
     """用一次最小对话验证地址、模型与 Key；不写审计、不改配置。"""
     if not config.api_key and requires_key(config.provider):
         raise LlmError("LLM_NOT_CONFIGURED", "该厂商需要填写 API Key。")
-    url = f"{config.base_url.rstrip('/')}/chat/completions"
+    base_url = normalize_base_url(config.base_url, config.provider)
+    url = f"{base_url}/chat/completions"
     headers = {"Content-Type": "application/json"}
     if config.api_key:
         headers["Authorization"] = f"Bearer {config.api_key}"

@@ -159,6 +159,45 @@ def test_rejects_unsafe_or_invalid_base_urls(client, make_user, base_url):
     assert response.json()["error"]["code"].startswith("LLM_BASE_URL")
 
 
+@pytest.mark.parametrize(
+    "base_url",
+    [
+        "http://127.0.0.1:8000/v1",
+        "http://localhost:11434/v1",
+        "http://10.0.0.5/v1",
+        "http://169.254.169.254./v1",
+        "http://[::1]:8000/v1",
+    ],
+)
+def test_custom_provider_rejects_private_targets(client, make_user, base_url):
+    make_user("alice")
+    csrf = login(client, "alice")
+    response = client.put(
+        "/api/v1/settings/llm",
+        json=_payload(provider="custom", base_url=base_url, model="my-model"),
+        headers=web_headers(csrf),
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["error"]["code"] == "LLM_BASE_URL_INVALID"
+
+
+def test_ollama_can_use_loopback(client, make_user):
+    make_user("alice")
+    csrf = login(client, "alice")
+    response = client.put(
+        "/api/v1/settings/llm",
+        json=_payload(
+            provider="ollama",
+            base_url="http://127.0.0.1:11434/v1",
+            model="qwen2.5:7b",
+            api_key="",
+        ),
+        headers=web_headers(csrf),
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["data"]["personal"]["provider"] == "ollama"
+
+
 def test_key_encryption_round_trip_and_file(app):
     settings = Settings(data_dir=app.state.settings.data_dir, llm_provider="fake")
     token = encrypt_api_key(settings, "sk-round-trip-1234")
