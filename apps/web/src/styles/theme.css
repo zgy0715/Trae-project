@@ -7,6 +7,7 @@
   --surface: #ffffff;
   --surface-2: #f4f4f4;
   --surface-3: #e8e8e8;
+  --nav-scrolled-bg: rgba(255, 255, 255, 0.94);
   --overlay: rgba(0, 0, 0, 0.42);
 
   --ink: #111111;
@@ -32,6 +33,7 @@
   --surface: #0e2018;
   --surface-2: #12271d;
   --surface-3: #183326;
+  --nav-scrolled-bg: rgba(7, 19, 14, 0.92);
   --overlay: rgba(0, 0, 0, 0.62);
 
   --ink: #e8f3ec;
@@ -143,7 +145,7 @@
 
 :root[data-theme="paper"] .topbar,
 :root[data-theme="paper"] .lnav.is-scrolled {
-  background: rgba(247, 243, 235, 0.92);
+  background: var(--nav-scrolled-bg);
 }
 
 :root[data-theme="paper"] .filter-bar,

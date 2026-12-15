@@ -282,6 +282,14 @@ export function SettingsPage({ user, onLogout }: SettingsPageProps) {
                   <dd>{health.data.database === "ok" ? "SQLite 正常" : health.data.database}</dd>
                 </div>
                 <div>
+                  <dt>Worker</dt>
+                  <dd>
+                    {health.data.worker?.online
+                      ? `在线${health.data.worker.last_seen_at ? ` · ${formatDateTime(health.data.worker.last_seen_at)}` : ""}`
+                      : "离线"}
+                  </dd>
+                </div>
+                <div>
                   <dt>模型通道</dt>
                   <dd>
                     {health.data.llm.provider} / {health.data.llm.model}

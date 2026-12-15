@@ -57,6 +57,7 @@ export interface HealthData {
   version: string;
   phase: string;
   database: string;
+  worker: { online: boolean; last_seen_at: string | null };
   llm: HealthLlm;
 }
 

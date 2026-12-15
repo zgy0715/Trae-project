@@ -39,6 +39,16 @@ def test_import_is_idempotent_and_keeps_existing_title(client, make_user):
     assert client.get(f"/api/v1/knowledge-bases/{kb}").json()["data"]["video_count"] == 2
 
 
+def test_preview_flags_video_already_in_library(client, make_user):
+    make_user("alice")
+    csrf = login(client, "alice")
+    client.post("/api/v1/videos", json=VIDEOS[0], headers=web_headers(csrf))
+    item = post(client, csrf, "BV1GJ411x7h7", preview=True).json()["data"]["items"][0]
+    assert item["status"] == "ready"
+    assert item["existing"] is True
+    assert "已有" in item["message"]
+
+
 def test_bad_hosts_and_part_numbers_are_reported_per_item(client, make_user):
     make_user("alice")
     csrf = login(client, "alice")

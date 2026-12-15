@@ -2,10 +2,12 @@
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .deps import AuthContext, get_db_session, require_csrf
 from .responses import envelope
+from ..models import Video
 from ..services.auth import add_audit
 from ..services.knowledge import get_owned_kb
 from ..services.video_links import preview_links, save_links
@@ -26,7 +28,18 @@ def preview(
 ):
     if payload.kb_id:
         get_owned_kb(db, context.user.id, payload.kb_id)
-    return envelope({"items": preview_links(payload.text)}, request)
+    items = preview_links(payload.text)
+    keys = [item["video_key"] for item in items if item.get("video_key")]
+    existing = set()
+    if keys:
+        existing = set(
+            db.scalars(
+                select(Video.video_key).where(
+                    Video.owner_id == context.user.id, Video.video_key.in_(keys)
+                )
+            ).all()
+        )
+    return envelope({"items": preview_links(payload.text, existing)}, request)
 
 
 @router.post("/videos/link-imports")

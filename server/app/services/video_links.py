@@ -15,7 +15,9 @@ from ..models import Video
 BV = re.compile(r"BV[0-9A-Za-z]{10}")
 
 
-def preview_links(text: str) -> list[dict[str, Any]]:
+def preview_links(
+    text: str, existing_keys: set[str] | None = None
+) -> list[dict[str, Any]]:
     tokens = [item.strip("。；，、<>()[]（）") for item in re.split(r"[\s,;，；]+", text.strip()) if item]
     if not tokens:
         raise ApiError(422, "LINKS_REQUIRED", "先粘贴一个 BV 号或 B 站视频链接。")
@@ -23,6 +25,7 @@ def preview_links(text: str) -> list[dict[str, Any]]:
         raise ApiError(413, "TOO_MANY_LINKS", "每次最多导入 100 条，请分批粘贴。")
     result: list[dict[str, Any]] = []
     seen: set[str] = set()
+    existing_keys = existing_keys or set()
     for number, token in enumerate(tokens, 1):
         row: dict[str, Any] = {"index": number, "input": token, "status": "invalid", "message": "请使用完整 BV 号或 B 站视频链接。"}
         bvid = None
@@ -51,10 +54,20 @@ def preview_links(text: str) -> list[dict[str, Any]]:
                     row["message"] = "请先打开短链接，再复制地址栏里的完整视频链接。"
         if bvid:
             key = f"bilibili:{bvid}:{part}"
-            row.update({"bvid": bvid, "part_number": part, "video_key": key,
+            in_batch = key in seen
+            exists = key in existing_keys
+            if in_batch:
+                status, message = "duplicate", "这批输入里已包含该视频和分 P。"
+            elif exists:
+                # 已有视频仍允许保存到知识库，但必须提前说明不会重复建档。
+                status, message = "ready", "视频库已有该视频和分 P；保存不会重复创建。"
+            else:
+                status, message = "ready", "可以保存；打开视频后用插件读取字幕。"
+            row.update({
+                "bvid": bvid, "part_number": part, "video_key": key,
                 "original_url": f"https://www.bilibili.com/video/{bvid}/?p={part}",
-                "status": "duplicate" if key in seen else "ready",
-                "message": "这批输入里已包含该视频和分 P。" if key in seen else "可以保存；打开视频后用插件读取字幕。"})
+                "status": status, "existing": exists, "message": message,
+            })
             seen.add(key)
         result.append(row)
     return result

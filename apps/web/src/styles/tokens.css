@@ -21,6 +21,7 @@
   --surface: #fffdf8;
   --surface-2: #f3ede2;
   --surface-3: #e8dfd0;
+  --nav-scrolled-bg: rgba(247, 243, 235, 0.92);
   --overlay: rgba(36, 28, 20, 0.42);
 
   /* ---------- 文字（正文对比度 ≥ 4.5:1） ---------- */
