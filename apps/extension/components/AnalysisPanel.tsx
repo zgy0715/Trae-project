@@ -19,6 +19,7 @@ import { PanelQa } from "./PanelQa";
 import { useStaleLearningWarning } from "./useStaleLearningWarning";
 import { SaveToKnowledgeBase } from "./SaveToKnowledgeBase";
 import { submitDraftAnalysis } from "../lib/analysis-submission";
+import { pollAnalysisJob } from "../lib/analysis-poller";
 import { styles } from "./panel-styles";
 
 const STAGE_ORDER: JobStage[] = [
@@ -163,40 +164,32 @@ export function AnalysisPanel({
   const pollJob = async (jobId: string, targetVideoId: string) => {
     // 自动连播切走后，旧页面的轮询必须停下，不能把结果回填到新页面。
     const generation = session.generation;
-    for (let attempt = 0; attempt < 120; attempt += 1) {
-      const response = (await browser.runtime.sendMessage({
-        type: "GET_JOB",
-        requestId: crypto.randomUUID(),
-        jobId,
-      })) as ExtensionResponse;
-      if (!mountedRef.current || session.generation !== generation) {
-        return;
-      }
-      if (!response.ok) {
-        setError(response.error?.message ?? "进度暂时没能读取，请稍后重新打开面板。");
-        return;
-      }
-      const data = response.data as JobInfo;
-      setJob(data);
-      if (data.status === "succeeded") {
-        const result = (await browser.runtime.sendMessage({
-          type: "GET_LEARNING",
-          requestId: crypto.randomUUID(),
-          videoId: targetVideoId,
-        })) as ExtensionResponse;
-        if (mountedRef.current && session.generation === generation && result.ok) {
-          setLearning(result.data as LearningResult);
-          setJob(null);
-        }
-        return;
-      }
-      if (data.status === "failed") {
-        setError(
-          ERROR_LABELS[data.error?.code ?? ""] ?? data.error?.message ?? "解析没有完成。",
-        );
-        return;
-      }
-      await new Promise((resolve) => window.setTimeout(resolve, 1500));
+    const outcome = await pollAnalysisJob(
+      {
+        send: (message) => browser.runtime.sendMessage(message) as Promise<ExtensionResponse>,
+        newRequestId: () => crypto.randomUUID(),
+        sleep: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)),
+        isCurrent: () => mountedRef.current && session.generation === generation,
+        onJob: (data) => setJob(data),
+      },
+      jobId,
+      targetVideoId,
+    );
+    if (outcome.status === "stale" || !mountedRef.current || session.generation !== generation) {
+      return;
+    }
+    if (outcome.status === "learning") {
+      setLearning(outcome.learning);
+      setJob(null);
+      return;
+    }
+    if (outcome.status === "failed") {
+      setError(ERROR_LABELS[outcome.code] ?? (outcome.message || "解析没有完成。"));
+      return;
+    }
+    if (outcome.status === "error") {
+      setError(outcome.message);
+      return;
     }
     setError("解析超时，请稍后在 Web 控制台查看结果。");
   };
