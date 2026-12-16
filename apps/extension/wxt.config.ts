@@ -11,6 +11,9 @@ export default defineConfig({
     host_permissions: [
       "https://www.bilibili.com/video/*",
       "https://www.bilibili.com/zh-Hans/video/*",
+      // 决策 46：公网部署的 API 域名。解压加载的扩展 ID 随路径变化，CORS 白名单无法覆盖评审机器，
+      // 只放行这一个 API 域名，让后台 Service Worker 能直接调用；不使用 <all_urls>。
+      "http://8.148.235.160/*",
     ],
   },
 });

@@ -28,6 +28,7 @@ import { readPageSubtitles } from "../lib/page-subtitles";
 import { readProgressSnapshot } from "../lib/progress-reporter";
 import {
   contextToPayload,
+  DEFAULT_API_BASE_URL,
   trackToPayload,
   type ExtensionResponse,
   type PublicAuth,
@@ -139,7 +140,7 @@ function PanelBody({ session, context, version, backgroundStatus, generation }: 
   const [issuesExpanded, setIssuesExpanded] = useState(false);
   const [selectedFile, setSelectedFile] = useState<{ name: string; size: number } | null>(null);
   const [authInfo, setAuthInfo] = useState<PublicAuth | { connected: false } | null>(null);
-  const [apiBaseUrl, setApiBaseUrl] = useState("http://127.0.0.1:8000/api/v1");
+  const [apiBaseUrl, setApiBaseUrl] = useState(DEFAULT_API_BASE_URL);
   const [pairingCode, setPairingCode] = useState("");
   const [serverBusy, setServerBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);

@@ -14,6 +14,9 @@ import type { SubtitleTrack } from "./subtitles";
 
 const STORAGE_KEY = "knowflow.extension.auth.v1";
 
+/** 公网部署的 API 地址；本地开发在面板「更多」里改成 http://127.0.0.1:8000/api/v1。 */
+export const DEFAULT_API_BASE_URL = "http://8.148.235.160/api/v1";
+
 export interface StoredAuth {
   apiBaseUrl: string;
   token: string;
