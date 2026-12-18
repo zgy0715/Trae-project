@@ -223,7 +223,11 @@ async function handleRequest(message: ExtensionRequest): Promise<ExtensionRespon
  * Content Script 只发送页面上下文/字幕草稿，不接触令牌。
  */
 export default defineBackground(() => {
-  browser.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
+  browser.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+    // 只接受本扩展自身页面与 content script 发来的消息。
+    if (sender?.id !== browser.runtime.id) {
+      return false;
+    }
     if (!isRecord(message) || typeof message.type !== "string") {
       return false;
     }

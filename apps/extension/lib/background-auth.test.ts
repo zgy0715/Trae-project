@@ -17,7 +17,7 @@ beforeEach(async () => {
   auth = account("alice");
   vi.stubGlobal("defineBackground", (setup: () => void) => setup());
   vi.stubGlobal("browser", {
-    runtime: { onMessage: { addListener: (callback: typeof listener) => { listener = callback; } } },
+    runtime: { id: "knowflow-test-extension", onMessage: { addListener: (callback: typeof listener) => { listener = callback; } } },
     storage: { local: {
       get: async (key: string) => ({ [key]: auth }),
       remove: async () => { auth = null; },
@@ -31,10 +31,18 @@ beforeEach(async () => {
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
-function message(payload: object): Promise<Record<string, any>> {
-  return new Promise((resolve) => listener({ requestId: "request", ...payload }, {},
+function message(payload: object, sender: { id?: string } = { id: "knowflow-test-extension" }): Promise<Record<string, any>> {
+  return new Promise((resolve) => listener({ requestId: "request", ...payload }, sender,
     (data) => resolve(data as Record<string, any>)));
 }
+
+it("忽略不是本扩展发来的消息", async () => {
+  const handled = await new Promise<boolean>((resolve) => {
+    const accepted = listener({ type: "GET_AUTH_STATUS" }, { id: "other-extension" }, () => {});
+    resolve(accepted);
+  });
+  expect(handled).toBe(false);
+});
 
 it("同一视频切换账号后，上报使用各自的视频 ID", async () => {
   await message({ type: "REPORT_PROGRESS", videoKey: "bilibili:BV1GJ411x7h7:1", positionSeconds: 10 });

@@ -8,6 +8,8 @@ import subprocess
 import sys
 import time
 
+import pytest
+
 from test_analysis import analysis_count, create_video, job_data, submit, upload_track
 
 
@@ -45,6 +47,7 @@ def _stop_process(process: subprocess.Popen[str]) -> str:
     return process.communicate(timeout=5)[0] or ""
 
 
+@pytest.mark.slow
 def test_real_worker_process_recovers_after_forced_termination(
     tmp_path, client, make_user, app
 ) -> None:

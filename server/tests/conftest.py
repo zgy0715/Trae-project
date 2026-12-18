@@ -1,11 +1,18 @@
 import pytest
+from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 
+from app.core import security as security_module
 from app.core.config import Settings
 from app.core.security import hash_password
 from app.db import Base
 from app.main import create_app
 from app.models import User
+
+# 测试只验证行为，不验证工作因子；降低 Argon2 成本避免 280+ 用例被密码哈希拖慢。
+security_module._PASSWORD_HASHER = PasswordHasher(
+    time_cost=1, memory_cost=1024, parallelism=1
+)
 
 WEB_ORIGIN = "http://127.0.0.1:5173"
 EXTENSION_ORIGIN = "chrome-extension://gfoljookdpabgjajgahknggpbeabifia"

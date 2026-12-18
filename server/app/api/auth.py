@@ -16,9 +16,12 @@ from ..models.entities import utcnow
 from ..services.auth import (
     add_audit,
     authenticate_user,
+    check_login_rate,
     check_registration_rate,
+    clear_login_failures,
     create_user,
     create_user_session,
+    record_login_failure,
     revoke_extension_token,
     revoke_session,
 )
@@ -84,8 +87,25 @@ def login(
     db: Session = Depends(get_db_session),
 ) -> dict:
     ensure_allowed_origin(request)
-    user = authenticate_user(db, payload.username, payload.password)
     settings = request.app.state.settings
+    host = request.client.host if request.client else "unknown"
+    rate_keys = [
+        f"ip:{host}",
+        f"user:{payload.username.strip().lower()[:64]}",
+    ]
+    attempts = request.app.state.login_attempts
+    check_login_rate(
+        attempts,
+        rate_keys,
+        settings.login_max_attempts,
+        settings.login_window_minutes,
+    )
+    try:
+        user = authenticate_user(db, payload.username, payload.password)
+    except ApiError:
+        record_login_failure(attempts, rate_keys, settings.login_window_minutes)
+        raise
+    clear_login_failures(attempts, rate_keys)
     raw_session, _session = create_user_session(db, user, settings.session_days)
     csrf_token = generate_csrf_token()
     db.commit()

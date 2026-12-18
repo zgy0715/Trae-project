@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     allow_registration: bool = False
     registration_invite_code: str = ""
     registration_max_attempts: int = 10
+    # 登录失败按来源与账号双重限流，防止公网慢速爆破。
+    login_max_attempts: int = 10
+    login_window_minutes: int = 10
 
     llm_provider: str = "deepseek"
     deepseek_api_key: str = ""

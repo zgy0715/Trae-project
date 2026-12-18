@@ -58,6 +58,49 @@ def check_registration_rate(
     attempts[client_key] = recent
 
 
+def _recent_login_attempts(
+    attempts: dict[str, list[datetime]], client_key: str, window_minutes: int
+) -> list[datetime]:
+    cutoff = utcnow() - timedelta(minutes=window_minutes)
+    recent = [item for item in attempts.get(client_key, []) if item >= cutoff]
+    if recent:
+        attempts[client_key] = recent
+    else:
+        attempts.pop(client_key, None)
+    return recent
+
+
+def check_login_rate(
+    attempts: dict[str, list[datetime]],
+    keys: list[str],
+    max_attempts: int,
+    window_minutes: int,
+) -> None:
+    """登录前检查来源 IP 与账号的失败次数，超限返回 429。"""
+    for key in keys:
+        if len(_recent_login_attempts(attempts, key, window_minutes)) >= max_attempts:
+            raise ApiError(
+                429,
+                "LOGIN_RATE_LIMITED",
+                f"登录尝试过多，请 {window_minutes} 分钟后再试。",
+            )
+
+
+def record_login_failure(
+    attempts: dict[str, list[datetime]], keys: list[str], window_minutes: int
+) -> None:
+    now = utcnow()
+    for key in keys:
+        recent = _recent_login_attempts(attempts, key, window_minutes)
+        recent.append(now)
+        attempts[key] = recent
+
+
+def clear_login_failures(attempts: dict[str, list[datetime]], keys: list[str]) -> None:
+    for key in keys:
+        attempts.pop(key, None)
+
+
 def authenticate_user(db: Session, username: str, password: str) -> User:
     user = db.scalar(select(User).where(User.username == username.strip()))
     if not user or not verify_password(user.password_hash, password):

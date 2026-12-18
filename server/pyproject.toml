@@ -29,3 +29,6 @@ packages = ["app"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = [
+  "slow: 启动真实 Worker 子进程的回归用例（约 20 秒），快速集用 -m 'not slow' 排除",
+]

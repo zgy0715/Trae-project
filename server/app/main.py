@@ -35,6 +35,13 @@ from .db import create_db_engine, create_session_factory
 
 logger = logging.getLogger("knowflow.api")
 
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; "
+    "media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; "
+    "frame-ancestors 'none'"
+)
+
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     resolved_settings = settings or Settings()
@@ -59,6 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.session_factory = session_factory
     app.state.pairing_attempts = {}
     app.state.registration_attempts = {}
+    app.state.login_attempts = {}
 
     app.add_middleware(
         CORSMiddleware,
@@ -78,6 +86,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request.state.request_id = f"req_{uuid4().hex}"
         response = await call_next(request)
         response.headers["X-Request-Id"] = request.state.request_id
+        return response
+
+    @app.middleware("http")
+    async def apply_security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+        if request.url.scheme == "https" or resolved_settings.cookie_secure:
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         return response
 
     @app.exception_handler(ApiError)

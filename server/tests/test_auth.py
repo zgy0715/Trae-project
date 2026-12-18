@@ -29,6 +29,41 @@ def test_wrong_password_rejected(client, make_user):
     assert response.json()["error"]["code"] == "AUTH_INVALID_CREDENTIALS"
 
 
+def test_login_failures_are_rate_limited(client, app, make_user):
+    make_user("alice")
+    app.state.settings.login_max_attempts = 2
+    headers = {"Origin": WEB_ORIGIN}
+
+    for _ in range(2):
+        failed = client.post(
+            "/api/v1/auth/login",
+            json={"username": "alice", "password": "wrong"},
+            headers=headers,
+        )
+        assert failed.status_code == 401
+
+    blocked = client.post(
+        "/api/v1/auth/login",
+        json={"username": "alice", "password": "correct-password-123"},
+        headers=headers,
+    )
+    assert blocked.status_code == 429
+    assert blocked.json()["error"]["code"] == "LOGIN_RATE_LIMITED"
+
+
+def test_successful_login_clears_failure_count(client, app, make_user):
+    make_user("alice")
+    app.state.settings.login_max_attempts = 2
+    headers = {"Origin": WEB_ORIGIN}
+
+    wrong = {"username": "alice", "password": "wrong"}
+    right = {"username": "alice", "password": "correct-password-123"}
+    assert client.post("/api/v1/auth/login", json=wrong, headers=headers).status_code == 401
+    assert client.post("/api/v1/auth/login", json=right, headers=headers).status_code == 200
+    assert client.post("/api/v1/auth/login", json=wrong, headers=headers).status_code == 401
+    assert client.post("/api/v1/auth/login", json=right, headers=headers).status_code == 200
+
+
 def test_csrf_required_for_cookie_writes(client, make_user):
     make_user("alice")
     login(client, "alice")
